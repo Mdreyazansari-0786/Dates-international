@@ -30,9 +30,9 @@ export function Timeline({ order }: { order: Order }) {
           const done = i <= (currentIdx >= 0 ? currentIdx : lastFlowIdx);
           return (
             <li key={s} className="flex gap-3 sm:flex-col sm:gap-2">
-              <div className="flex flex-col items-center sm:flex-row">
+              <div className="flex flex-col items-center sm:h-3 sm:flex-row">
                 <span className={cx('h-3 w-3 shrink-0 rounded-full border-2', done ? 'border-ink bg-ink' : 'border-line bg-paper')} />
-                {i < flow.length - 1 && <span className={cx('w-px flex-1 sm:h-px sm:w-full', done && i < (currentIdx >= 0 ? currentIdx : lastFlowIdx) ? 'bg-ink' : 'bg-line')} style={{ minHeight: 24 }} />}
+                {i < flow.length - 1 && <span className={cx('min-h-6 w-px flex-1 sm:h-px sm:min-h-0 sm:w-full', done && i < (currentIdx >= 0 ? currentIdx : lastFlowIdx) ? 'bg-ink' : 'bg-line')} />}
               </div>
               <div className="pb-4 sm:pr-2">
                 <p className={cx('text-[12px] font-medium', !done && 'text-smoke')}>{ORDER_STATUS_LABEL[s]}</p>

@@ -40,7 +40,7 @@ export default function Checkout() {
       </div>
     );
   }
-  return <CheckoutForm key={user.uid} onInFlight={setInFlight} email0={user.email ?? profile?.email ?? ''} phone0={profile?.phone ?? user.phoneNumber ?? ''} saved={profile?.addresses ?? []} name0={profile?.name ?? user.displayName ?? ''} />;
+  return <CheckoutForm key={user.uid} onInFlight={setInFlight} email0={user.email ?? profile?.email ?? ''} phone0={profile?.phone || user.phoneNumber || (profile?.addresses ?? []).find((a) => a.isDefault)?.phone || profile?.addresses?.[0]?.phone || ''} saved={profile?.addresses ?? []} name0={profile?.name ?? user.displayName ?? ''} />;
 }
 
 function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: string; phone0: string; saved: Address[]; name0: string; onInFlight: (v: boolean) => void }) {
