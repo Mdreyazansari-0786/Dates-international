@@ -49,14 +49,22 @@ export async function newClient(opts: { admin?: boolean; owner?: boolean; consen
   return { app, auth, db, uid, email, call };
 }
 
+const madeProducts: string[] = [];
+
+/** Signs clients out and deletes the products this test file created, so they never show up in the dev storefront. */
 export async function cleanup() {
   await Promise.all(apps.splice(0).map((a) => deleteApp(a)));
+  for (const id of madeProducts.splice(0)) {
+    const vs = await adb.collection('productVariants').where('productId', '==', id).get();
+    await Promise.all([...vs.docs.map((d) => d.ref.delete()), adb.collection('products').doc(id).delete()]);
+  }
 }
 
 /** Creates an isolated product with one or more variants so tests never depend on seed data. */
 export async function makeProduct(opts: { price?: number; salePrice?: number | null; stock?: number[]; categoryId?: string } = {}) {
   const id = `test-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const stock = opts.stock ?? [5];
+  madeProducts.push(id);
   await adb.collection('products').doc(id).set({
     slug: id, sku: id.toUpperCase(), name: `Test Tee ${id.slice(-5)}`, description: 'Test product', gender: 'men',
     categoryId: opts.categoryId ?? 'men-t-shirts', price: opts.price ?? 150000, salePrice: opts.salePrice ?? null,

@@ -1,0 +1,30 @@
+import { callable } from '@/lib/firebase';
+import type { OrderStatus } from '@shared';
+
+export interface DashboardData {
+  totals: { orders: number; pending: number; delivered: number; cancelled: number; products: number; todaySales: number; todayOrders: number; sales30: number };
+  lowStock: { id: string; productId: string; sku: string; size: string; colour: string; stock: number }[];
+  recentOrders: { id: string; orderNumber: string; status: OrderStatus; total: number; paymentMethod: string; paymentStatus: string; name: string; createdAt: number }[];
+  attention: { id: string; orderNumber: string; note: string }[];
+  trend: { date: string; value: number }[];
+}
+export interface SalesReport {
+  range: { from: number; to: number };
+  summary: { orders: number; gross: number; discounts: number; refunds: number; refundsOnCancelled: number; cancelledValue: number; net: number; shippingAndFees: number; aov: number; prepaid: number; cod: number; cancelled: number; returned: number; unpaidOrFailed: number };
+  byDay: { date: string; orders: number; gross: number; net: number }[];
+  topProducts: { productId: string; name: string; units: number; revenue: number }[];
+  topCategories: { categoryId: string; units: number; revenue: number }[];
+}
+
+export const adminApi = {
+  dashboard: callable<void, DashboardData>('adminDashboard'),
+  salesReport: callable<{ from: number; to: number }, SalesReport>('salesReport'),
+  updateOrderStatus: callable<{ orderId: string; status: OrderStatus; note?: string }, { ok: boolean }>('adminUpdateOrderStatus'),
+  adjustStock: callable<{ variantId: string; mode: 'set' | 'delta'; value: number; note?: string }, { stock: number }>('adminAdjustStock'),
+  refund: callable<{ orderId: string; amount: number; returnId?: string | null; note?: string }, { ok: boolean; refundId: string }>('adminRefund'),
+  updateReturn: callable<{ returnId: string; status: 'approved' | 'rejected' | 'picked_up' | 'received'; note?: string }, { ok: boolean }>('adminUpdateReturn'),
+  createShipment: callable<{ orderId: string; courierId?: number | null; weightKg?: number | null }, { ok: boolean; awb: string; courierName?: string; already?: boolean }>('adminCreateShipment'),
+  shipmentAction: callable<{ orderId: string; action: 'label' | 'manifest' | 'pickup' | 'track' | 'cancel' }, { url?: string; ok?: boolean; status?: string }>('adminShipmentAction'),
+  releaseStock: callable<{ orderId: string }, { ok: boolean }>('adminReleaseStock'),
+  setAdminRole: callable<{ email: string; admin: boolean }, { ok: boolean }>('setAdminRole'),
+};

@@ -187,7 +187,7 @@ export const PRODUCTS = P.map((row, i) => {
       { label: 'Origin', value: 'Designed in Ludhiana, made in India' },
       { label: 'Style code', value: sku },
     ],
-    tags: [gender, sub, garment, ...colours],
+    tags: [gender, sub, garment, ...colours, ...(['shirt', 'dress', 'trousers', 'skirt', 'top'].includes(garment) ? ['seasonal'] : [])],
     featured: flagSet.has('featured'),
     newArrival: flagSet.has('new'),
     bestSeller: flagSet.has('best'),

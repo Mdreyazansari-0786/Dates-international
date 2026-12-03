@@ -65,7 +65,7 @@ http.createServer(async (req, res) => {
     if (body.webhook !== false) webhook = await fireRazorpayWebhook(pay.status === 'captured' ? 'payment.captured' : 'payment.failed', { payment: { entity: { ...pay, notes: o.notes } } });
     if (pay.status !== 'captured') return json(res, 200, { failed: true, error: pay.error_description, webhook });
     const signature = createHmac('sha256', KEY_SECRET).update(`${o.id}|${pay.id}`).digest('hex');
-    return json(res, 200, { razorpay_order_id: o.id, razorpay_payment_id: pay.id, razorpay_signature: body.tamper ? signature.replace(/^./, '0') : signature, webhook });
+    return json(res, 200, { razorpay_order_id: o.id, razorpay_payment_id: pay.id, razorpay_signature: body.tamper ? (signature[0] === '0' ? '1' : '0') + signature.slice(1) : signature, webhook });
   }
   json(res, 404, { error: { description: `mock: no route ${req.method} ${p}` } });
 }).listen(7071, '127.0.0.1', () => console.log('mock Razorpay  → http://127.0.0.1:7071/v1'));

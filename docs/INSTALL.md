@@ -1,0 +1,62 @@
+# Installation (local development)
+
+## Requirements
+- Node.js 22 and npm 10+
+- Java 11+ (needed by the Firestore emulator)
+- No Firebase project or API keys are needed for local work. Everything runs on the emulators (project id `demo-dates`) and on local test doubles.
+
+## Steps
+
+```bash
+npm run install:all     # root, web/ and functions/ dependencies
+npm run setup           # copies functions/secret.local.example → functions/.secret.local
+                        # and web/.env.example → web/.env.local (never overwrites existing files)
+```
+
+Then run these in separate terminals:
+
+| Terminal | Command | What it does |
+| --- | --- | --- |
+| 1 | `npm run mocks` | Starts `scripts/mock-gateways.mjs`: fake Razorpay on :7071 and fake Shiprocket on :7072. These are **test doubles**: they sign responses and fire webhooks the way the real services do, so the server code paths run end to end. |
+| 2 | `npm run emulators:fresh` | Auth :9099, Firestore :8080, Functions :5001, Storage :9199, Emulator UI :4000. Use `npm run emulators` to persist data in `.emulator-data/`. |
+| 3 | `npm run seed` | Loads categories, 46 demo products with variants and stock, coupons (`WELCOME10`, `DENIM15`, `DATES500`), settings, and the demo users. |
+| 4 | `npm run dev` | Vite dev server at http://localhost:5173 |
+
+The functions are bundled from `functions/src` into `functions/lib`. After changing back-end code, run `npm --prefix functions run build`; the emulator picks up the new bundle.
+
+### Demo accounts (emulator only)
+- Customer: `customer@dates.test` / `dates-customer-123`
+- Store owner (admin + owner): `owner@dates.test` / `dates-owner-123`, then open http://localhost:5173/admin
+
+### Paying locally
+When the app runs against the emulators, "Pay" opens a clearly labelled **Local payment simulator** instead of Razorpay Checkout. You choose success or failure. The result still goes through the real server checks (HMAC signature and a gateway lookup). The simulator only appears when `VITE_USE_EMULATORS=true` **and** the key is `rzp_test_emulator`, so it can never show in production.
+
+## Project layout
+
+```
+shared/        Types, constants, pricing maths and order-status machine shared by web and functions
+functions/     Cloud Functions (TypeScript → esbuild bundle in lib/)
+  src/checkout.ts   quote, createOrder, verifyPayment, razorpayWebhook, cancel, expiry job
+  src/shipments.ts  Shiprocket shipment / AWB / label / pickup / tracking webhook
+  src/admin.ts      admin callables, refunds, returns, dashboard, salesReport, roles
+  src/customer.ts   profile, newsletter, reviews, support form, chatbot
+  src/background.ts Firestore triggers, abandoned cart, low-stock digest
+  src/seo.ts        server-rendered meta for /product/*, sitemap.xml, robots.txt
+  test/integration  emulator test-suite (Vitest)
+web/           React storefront and admin (Vite)
+  src/hero         3D hero (React Three Fiber) + fallback
+  src/pages        storefront pages, account area, help
+  src/admin        admin panel (lazy-loaded)
+scripts/       seed, catalogue/image generation, mock gateways, admin bootstrap
+brand/         DATES logo sources
+firestore.rules, storage.rules, firestore.indexes.json, firebase.json
+```
+
+## Useful commands
+| Command | Purpose |
+| --- | --- |
+| `npm run typecheck` | Type-check web and functions |
+| `npm run build` | Build functions, build web, and copy the HTML shell used by the SEO function |
+| `npm test` | Build functions and run the integration suite inside a fresh emulator (`firebase emulators:exec`). Run `npm run mocks` first. |
+| `npm run test:int` | Run the integration suite against emulators that are already running |
+| `npm run images` | Regenerate the demo product imagery (each image carries the DATES logo) |

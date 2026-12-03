@@ -1,0 +1,72 @@
+# API and environment configuration
+
+There are two places configuration lives. **Never mix them up.**
+
+| Where | Visible to | Use for |
+| --- | --- | --- |
+| `web/.env.local` (`VITE_*`) | **Every visitor's browser** | Public identifiers only: Firebase web config, region, site URL |
+| Cloud Functions params and secrets | Server only | Razorpay secret, webhook secrets, Shiprocket login, email API key |
+
+## 1. Web app (`web/.env.local`, copy from `web/.env.example`)
+
+| Variable | Production value |
+| --- | --- |
+| `VITE_USE_EMULATORS` | `false` |
+| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID` | From Firebase console → Project settings → Your apps → Web app. (These are public identifiers, not secrets.) |
+| `VITE_FUNCTIONS_REGION` | `asia-south1` |
+| `VITE_SITE_URL` | e.g. `https://www.dates.in` |
+| `VITE_MOCK_RAZORPAY_BASE` | remove (emulator only) |
+
+The Razorpay **key id** (public) is not configured in the web app. The server returns it with each order, so it always matches the server's key secret.
+
+## 2. Cloud Functions parameters (non-secret)
+Put these in `functions/.env.<project-id>` (committed is fine; nothing here is secret) or answer the prompts on first deploy.
+
+| Param | Example | Purpose |
+| --- | --- | --- |
+| `RAZORPAY_KEY_ID` | `rzp_live_xxxxxxxx` | Public key id (use `rzp_test_…` while testing) |
+| `SITE_URL` | `https://www.dates.in` | Links in emails, sitemap, canonical URLs |
+| `EMAIL_PROVIDER` | `resend` | `resend` sends real email. `log` only records to `notifications` with status `skipped`. |
+| `EMAIL_FROM` | `DATES <orders@dates.in>` | Must be a domain verified with the email provider |
+| `ADMIN_ALERT_EMAIL` | `ops@dates.in` | New-order alerts and the daily low-stock digest |
+| `SHIPROCKET_PICKUP_LOCATION` | `Ludhiana Warehouse` | Must match the pickup location **nickname** in Shiprocket exactly |
+| `SHIPROCKET_PICKUP_PINCODE` | `141008` | Origin for serviceability checks |
+
+`functions/.env.demo-dates` holds the emulator-only values (mock gateway URLs). It only applies to the `demo-dates` project.
+
+## 3. Cloud Functions secrets (Secret Manager)
+```bash
+firebase functions:secrets:set RAZORPAY_KEY_SECRET
+firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET
+firebase functions:secrets:set SHIPROCKET_EMAIL
+firebase functions:secrets:set SHIPROCKET_PASSWORD
+firebase functions:secrets:set SHIPROCKET_WEBHOOK_TOKEN
+firebase functions:secrets:set EMAIL_API_KEY
+```
+For the emulator, `functions/.secret.local` holds **fake** values that only match the mock gateways (created by `npm run setup`, git-ignored).
+
+## 4. Razorpay
+1. Dashboard → Account & Settings → API Keys → generate a **Test** key pair first. Set `RAZORPAY_KEY_ID` (param) and `RAZORPAY_KEY_SECRET` (secret).
+2. Dashboard → Webhooks → Add:
+   - URL: `https://asia-south1-<project-id>.cloudfunctions.net/razorpayWebhook`
+   - Secret: a long random string. Store the same value as `RAZORPAY_WEBHOOK_SECRET`.
+   - Events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`
+3. Payment methods (UPI, cards, net banking, wallets) are enabled in the Razorpay dashboard. Checkout shows whatever is active on the account.
+4. Run the [TESTING.md](TESTING.md) payment checklist in test mode, then switch to live keys.
+
+## 5. Shiprocket
+1. Create an **API user** (Settings → API → Configure → Create API user). It must be a different email from the main login. Set `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD` secrets. The server exchanges them for a token and caches it.
+2. Settings → Pickup addresses: add the Ludhiana warehouse (PIN **141008**). Use its **nickname** as `SHIPROCKET_PICKUP_LOCATION`.
+3. Settings → API → Webhooks: URL `https://asia-south1-<project-id>.cloudfunctions.net/shiprocketWebhook`. Set the token to a random string and store it as `SHIPROCKET_WEBHOOK_TOKEN` (sent in the `x-api-key` header).
+4. Until Shiprocket is configured, checkout still works. The PIN check reports "couriers not configured", and admin shipping actions explain what is missing.
+
+## 6. Email (Resend)
+1. Create a Resend account and verify the sending domain (SPF/DKIM DNS records).
+2. Set `EMAIL_PROVIDER=resend`, `EMAIL_FROM`, and the `EMAIL_API_KEY` secret.
+3. Emails sent: order confirmation, payment failed, shipped (with tracking), delivered, cancelled, refund, return updates, abandoned cart (opt-in only), new-order alert and low-stock digest to the admin.
+
+## 7. Firebase Authentication providers
+Firebase console → Authentication → Sign-in method:
+- **Email/Password**: enable.
+- **Google**: enable and set the support email. Add your domain under Settings → Authorised domains.
+- **Phone**: enable. Phone OTP uses reCAPTCHA (invisible) and needs the **Blaze** plan for SMS beyond the free quota. Add test numbers in the console for QA.

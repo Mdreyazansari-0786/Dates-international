@@ -260,7 +260,8 @@ describe('admin reports & abandoned carts', () => {
     expect(d.trend).toHaveLength(30);
     const rep = await admin.call<any>('salesReport', { from: Date.now() - 86400000, to: Date.now() + 60000 });
     const s = rep.summary;
-    expect(s.net).toBe(s.gross - s.discounts - s.refunds - s.cancelledValue);
+    expect(s.net).toBe(s.gross - s.discounts - s.cancelledValue - (s.refunds - s.refundsOnCancelled));
+    expect(s.refundsOnCancelled).toBeLessThanOrEqual(s.refunds);
     expect(s.orders).toBe(s.prepaid + s.cod);
   });
 

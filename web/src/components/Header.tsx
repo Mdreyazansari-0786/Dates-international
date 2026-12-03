@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { useCart } from '@/context/Cart';
+import { useAuth } from '@/context/Auth';
+import { useWishlist } from '@/context/Wishlist';
+import { useSite, subcategoriesOf } from '@/context/Settings';
+import { IconBag, IconChevron, IconClose, IconHeart, IconMenu, IconSearch, IconUser } from './Icons';
+import { Modal } from './Modal';
+import { cx } from '@/lib/util';
+
+const GENDERS = [
+  { id: 'women', label: 'Women' },
+  { id: 'men', label: 'Men' },
+  { id: 'kids', label: 'Kids' },
+] as const;
+
+export function Logo({ light }: { light?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.png 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />
+      <span className={cx('text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>DATES</span>
+    </span>
+  );
+}
+
+export function Header() {
+  const { pathname } = useLocation();
+  const overHero = pathname === '/';
+  const [scrolled, setScrolled] = useState(false);
+  const [mega, setMega] = useState<string | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [search, setSearch] = useState(false);
+  const cart = useCart();
+  const wl = useWishlist();
+  const { user } = useAuth();
+  const { settings, categories } = useSite();
+  const closeTimer = useRef<number>(0);
+
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 40);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  useEffect(() => { setMega(null); setMobile(false); setSearch(false); }, [pathname]);
+
+  const transparent = overHero && !scrolled && !mega;
+  const tone = transparent ? 'text-white' : 'text-ink';
+
+  return (
+    <>
+      {settings.announcement && (
+        <div className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-white/90">{settings.announcement}</div>
+      )}
+      <header
+        className={cx('sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'bg-paper/95 backdrop-blur border-b border-line', overHero && '-mb-[72px]')}
+        onMouseLeave={() => { closeTimer.current = window.setTimeout(() => setMega(null), 120); }}
+        onMouseEnter={() => clearTimeout(closeTimer.current)}
+      >
+        <div className={cx('container-x flex h-[72px] items-center justify-between gap-4', tone)}>
+          <div className="flex flex-1 items-center gap-2 lg:gap-8">
+            <button type="button" className="-ml-2 p-2 lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu"><IconMenu /></button>
+            <nav aria-label="Primary" className="hidden lg:block">
+              <ul className="flex items-center gap-7 text-[12px] font-medium uppercase tracking-[0.2em]">
+                {GENDERS.map((g) => (
+                  <li key={g.id} onMouseEnter={() => setMega(g.id)}>
+                    <NavLink to={`/shop/${g.id}`} className={({ isActive }) => cx('py-6 transition-opacity hover:opacity-60', isActive && 'border-b border-current')} onFocus={() => setMega(g.id)}>{g.label}</NavLink>
+                  </li>
+                ))}
+                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/new" className="py-6 hover:opacity-60">New In</NavLink></li>
+                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/sale" className="py-6 hover:opacity-60">Sale</NavLink></li>
+              </ul>
+            </nav>
+          </div>
+          <Link to="/" aria-label="DATES home" className="shrink-0"><Logo light={transparent} /></Link>
+          <div className="flex flex-1 items-center justify-end gap-0.5 sm:gap-2">
+            <button type="button" className="p-2" onClick={() => setSearch(true)} aria-label="Search"><IconSearch /></button>
+            <Link to={user ? '/account' : '/login'} className="hidden p-2 sm:block" aria-label={user ? 'My account' : 'Sign in'}><IconUser /></Link>
+            <Link to="/account/wishlist" className="relative hidden p-2 sm:block" aria-label={`Wishlist (${wl.ids.length})`}>
+              <IconHeart />
+              {wl.ids.length > 0 && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-champagne-dark" />}
+            </Link>
+            <button type="button" className="relative p-2" onClick={() => cart.setDrawerOpen(true)} aria-label={`Bag, ${cart.count} items`}>
+              <IconBag />
+              {cart.count > 0 && <span className={cx('absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold', transparent ? 'bg-white text-ink' : 'bg-ink text-white')}>{cart.count}</span>}
+            </button>
+          </div>
+        </div>
+
+        {/* desktop mega menu */}
+        {mega && (
+          <div className="absolute inset-x-0 top-full hidden border-b border-line bg-paper lg:block">
+            <div className="container-x grid grid-cols-[1fr_1fr_1.4fr] gap-10 py-10">
+              <div>
+                <p className="eyebrow mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
+                <ul className="space-y-3 text-[15px]">
+                  <li><Link to={`/shop/${mega}`} className="hover:underline underline-offset-4">View all</Link></li>
+                  {subcategoriesOf(categories, mega).map((c) => (
+                    <li key={c.id}><Link to={`/shop/${mega}/${c.slug}`} className="hover:underline underline-offset-4">{c.name}</Link></li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="eyebrow mb-5">Highlights</p>
+                <ul className="space-y-3 text-[15px]">
+                  <li><Link to={`/collections/new?gender=${mega}`} className="hover:underline underline-offset-4">New arrivals</Link></li>
+                  <li><Link to={`/collections/bestsellers?gender=${mega}`} className="hover:underline underline-offset-4">Best sellers</Link></li>
+                  <li><Link to={`/collections/sale?gender=${mega}`} className="hover:underline underline-offset-4">Sale</Link></li>
+                  <li><Link to="/help/size-guide" className="hover:underline underline-offset-4">Size guide</Link></li>
+                </ul>
+              </div>
+              <Link to={`/shop/${mega}`} className="group relative block aspect-[16/9] overflow-hidden bg-bone">
+                <img src={`/images/editorial/category-${mega}.webp`} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                <span className="absolute bottom-5 left-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white">Discover {mega} →</span>
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* mobile navigation */}
+      <Modal open={mobile} onClose={() => setMobile(false)} title="Menu" side="left">
+        <MobileNav />
+      </Modal>
+
+      <SearchOverlay open={search} onClose={() => setSearch(false)} />
+    </>
+  );
+}
+
+function MobileNav() {
+  const { categories } = useSite();
+  const { user } = useAuth();
+  const [open, setOpen] = useState<string | null>('women');
+  return (
+    <nav aria-label="Mobile" className="px-6 py-4">
+      {GENDERS.map((g) => (
+        <div key={g.id} className="border-b border-line">
+          <button type="button" className="flex w-full items-center justify-between py-4 text-[14px] font-medium uppercase tracking-[0.18em]" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id}>
+            {g.label}<IconChevron dir={open === g.id ? 'up' : 'down'} size={16} />
+          </button>
+          {open === g.id && (
+            <ul className="space-y-3 pb-5 pl-1 text-[15px]">
+              <li><Link to={`/shop/${g.id}`}>View all</Link></li>
+              {subcategoriesOf(categories, g.id).map((c) => <li key={c.id}><Link to={`/shop/${g.id}/${c.slug}`}>{c.name}</Link></li>)}
+            </ul>
+          )}
+        </div>
+      ))}
+      <ul className="space-y-4 py-6 text-[15px]">
+        <li><Link to="/collections/new">New in</Link></li>
+        <li><Link to="/collections/sale">Sale</Link></li>
+        <li><Link to="/collections/seasonal">Seasonal edit</Link></li>
+        <li><Link to={user ? '/account' : '/login'}>{user ? 'My account' : 'Sign in / Register'}</Link></li>
+        <li><Link to="/account/wishlist">Wishlist</Link></li>
+        <li><Link to="/help/contact">Help &amp; contact</Link></li>
+      </ul>
+    </nav>
+  );
+}
+
+function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 30); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, onClose]);
+  if (!open) return null;
+  const suggestions = ['Jeans', 'Hoodies', 'Linen shirt', 'Dresses', 'Kids t-shirts', 'Jackets'];
+  return (
+    <div className="fixed inset-0 z-[70] bg-paper" role="dialog" aria-modal="true" aria-label="Search">
+      <div className="container-x flex h-[72px] items-center justify-end">
+        <button type="button" onClick={onClose} aria-label="Close search" className="p-2"><IconClose /></button>
+      </div>
+      <div className="container-x max-w-3xl pt-10">
+        <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`); }} role="search">
+          <label htmlFor="site-search" className="eyebrow">Search DATES</label>
+          <div className="mt-4 flex items-center gap-4 border-b border-ink pb-3">
+            <IconSearch size={26} />
+            <input id="site-search" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="What are you looking for?" className="w-full bg-transparent text-2xl outline-none md:text-4xl display" autoComplete="off" />
+          </div>
+        </form>
+        <p className="eyebrow mt-10">Popular</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {suggestions.map((s) => <Link key={s} to={`/search?q=${encodeURIComponent(s)}`} className="border border-line px-4 py-2 text-sm hover:border-ink">{s}</Link>)}
+        </div>
+      </div>
+    </div>
+  );
+}

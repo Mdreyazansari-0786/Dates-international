@@ -37,6 +37,16 @@ describe('Firestore security rules', () => {
     await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), recoverySentAt: 0 }, { merge: true })).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('customers can keep using their bag after the server marks it converted or reminded', async () => {
+    const a = await newClient();
+    await adb.collection('carts').doc(a.uid).set({ items: [], convertedAt: Date.now(), recoverySentAt: Date.now(), updatedAt: Date.now() });
+    // This is exactly how the storefront writes the bag (merge keeps server-owned fields untouched).
+    await setDoc(doc(a.db, 'carts', a.uid), { items: [{ productId: 'p', variantId: 'v', qty: 1 }], updatedAt: Date.now() }, { merge: true });
+    expect((await getDoc(doc(a.db, 'carts', a.uid))).data()!.items).toHaveLength(1);
+    // A full overwrite would drop server-owned fields and is refused.
+    await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now() })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
   it('admins manage catalogue but stock still goes through the audited function', async () => {
     const admin = await newClient({ admin: true });
     const p = await makeProduct({ stock: [3] });

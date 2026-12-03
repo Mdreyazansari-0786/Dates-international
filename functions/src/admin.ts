@@ -238,8 +238,13 @@ export const salesReport = onCall({ region: REGION }, async (req) => {
   const gross = confirmed.reduce((s, o) => s + o.pricing.subtotal, 0);
   const discounts = confirmed.reduce((s, o) => s + o.pricing.discount, 0);
   const shipping = confirmed.reduce((s, o) => s + o.pricing.shipping + o.pricing.codFee, 0);
-  const refundTotal = refunds.docs.filter((d) => d.data().status === 'processed').reduce((s, d) => s + (d.data().amount as number), 0);
-  const cancelledValue = confirmed.filter((o) => o.status === 'cancelled').reduce((s, o) => s + o.pricing.subtotal - o.pricing.discount, 0);
+  const processed = refunds.docs.map((d) => d.data()).filter((r) => r.status === 'processed');
+  const refundTotal = processed.reduce((s, r) => s + (r.amount as number), 0);
+  const cancelledOrders = confirmed.filter((o) => o.status === 'cancelled');
+  const cancelledValue = cancelledOrders.reduce((s, o) => s + o.pricing.subtotal - o.pricing.discount, 0);
+  // A refund on a cancelled order is already excluded via cancelledValue — do not subtract it twice.
+  const cancelledIds = new Set(cancelledOrders.map((o) => o.id));
+  const refundsOnCancelled = processed.filter((r) => cancelledIds.has(r.orderId as string)).reduce((s, r) => s + (r.amount as number), 0);
 
   const byDay = new Map<string, { date: string; orders: number; gross: number; net: number }>();
   const products = new Map<string, { productId: string; name: string; units: number; revenue: number }>();
@@ -265,8 +270,8 @@ export const salesReport = onCall({ region: REGION }, async (req) => {
     range: { from, to },
     summary: {
       orders: confirmed.length,
-      gross, discounts, refunds: refundTotal, cancelledValue,
-      net: gross - discounts - refundTotal - cancelledValue,
+      gross, discounts, refunds: refundTotal, refundsOnCancelled, cancelledValue,
+      net: gross - discounts - cancelledValue - (refundTotal - refundsOnCancelled),
       shippingAndFees: shipping,
       aov: live.length ? Math.round(live.reduce((s, o) => s + o.pricing.total, 0) / live.length) : 0,
       prepaid, cod, cancelled, returned,

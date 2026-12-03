@@ -1,7 +1,7 @@
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { REGION, EMAIL_SECRETS, ADMIN_ALERT_EMAIL, SITE_URL, cfg, db, FieldValue, getSettings, logger } from './lib/core';
-import { sendMessage, statusEmail, layout } from './lib/email';
+import { sendMessage, statusEmail, layout, esc } from './lib/email';
 import { formatINR, type Order, type Product } from '../../shared';
 
 /** Email the customer on every meaningful status change, keep sold counts in sync. */
@@ -84,13 +84,13 @@ export async function runAbandonedCartRecovery(now = Date.now()) {
     const products = await db.getAll(...cart.items.slice(0, 6).map((i) => db.collection('products').doc(i.productId)));
     const rows = products.filter((p) => p.exists).map((p) => {
       const d = p.data() as Product;
-      return `<tr><td style="padding:6px 0"><img src="${cfg(SITE_URL)}${d.images[0]?.url ?? ''}" width="64" style="display:block"/></td><td style="padding-left:12px;font-size:13px">${d.name}<br/><span style="color:#777">${formatINR(d.salePrice ?? d.price)}</span></td></tr>`;
+      return `<tr><td style="padding:6px 0"><img src="${cfg(SITE_URL)}${d.images[0]?.url ?? ''}" width="64" style="display:block"/></td><td style="padding-left:12px;font-size:13px">${esc(d.name)}<br/><span style="color:#777">${formatINR(d.salePrice ?? d.price)}</span></td></tr>`;
     }).join('');
     const link = `${cfg(SITE_URL)}/cart?utm_source=email&utm_campaign=abandoned_cart`;
     const res = await sendMessage({
       to: u.email, userId: doc.id, template: 'abandoned_cart', dedupeKey: `cart_${doc.id}_${cart.updatedAt}`,
       subject: 'Still thinking it over?',
-      html: layout('Your bag is waiting', `<p style="font-size:14px">Hi ${u.name?.split(' ')[0] || 'there'}, the pieces you chose are still in your bag — while stock lasts.</p><table>${rows}</table><p style="margin-top:20px"><a href="${link}" style="background:#0b0b0b;color:#fff;padding:12px 22px;text-decoration:none;font-size:13px">RETURN TO BAG</a></p><p style="font-size:11px;color:#888">You received this because you opted in to DATES emails. Manage preferences in your account.</p>`),
+      html: layout('Your bag is waiting', `<p style="font-size:14px">Hi ${esc(u.name?.split(' ')[0] || 'there')}, the pieces you chose are still in your bag — while stock lasts.</p><table>${rows}</table><p style="margin-top:20px"><a href="${link}" style="background:#0b0b0b;color:#fff;padding:12px 22px;text-decoration:none;font-size:13px">RETURN TO BAG</a></p><p style="font-size:11px;color:#888">You received this because you opted in to DATES emails. Manage preferences in your account.</p>`),
     });
     await doc.ref.update({ recoverySentAt: now });
     await db.collection('abandonedCarts').doc(`${doc.id}_${cart.updatedAt}`).set({ userId: doc.id, items: cart.items, cartUpdatedAt: cart.updatedAt, emailStatus: res.status, at: now });
@@ -106,7 +106,7 @@ export const lowStockDigest = onSchedule({ region: REGION, schedule: 'every day 
   const settings = await getSettings();
   const snap = await db.collection('productVariants').where('stock', '<=', settings.lowStockThreshold).orderBy('stock').limit(100).get();
   if (snap.empty) return;
-  const rows = snap.docs.map((d) => `<tr><td style="font-size:12px;padding:4px 8px">${d.data().sku}</td><td style="font-size:12px;padding:4px 8px">${d.data().colour} / ${d.data().size}</td><td style="font-size:12px;padding:4px 8px"><b>${d.data().stock}</b></td></tr>`).join('');
+  const rows = snap.docs.map((d) => `<tr><td style="font-size:12px;padding:4px 8px">${esc(String(d.data().sku))}</td><td style="font-size:12px;padding:4px 8px">${esc(`${d.data().colour} / ${d.data().size}`)}</td><td style="font-size:12px;padding:4px 8px"><b>${d.data().stock}</b></td></tr>`).join('');
   await sendMessage({
     to, template: 'low_stock', dedupeKey: `lowstock_${new Date().toISOString().slice(0, 10)}`,
     subject: `Low stock: ${snap.size} variants`,

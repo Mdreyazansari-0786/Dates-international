@@ -1,0 +1,30 @@
+# Pending credentials and decisions (store owner)
+
+Nothing below has been invented or filled with placeholders that pretend to work. Until each item is provided, the matching feature runs only against local test doubles (development) or reports itself as "not configured" (production).
+
+| # | Item | Needed for | Where it goes | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Firebase project on the **Blaze** plan (region asia-south1) | Everything in production | `firebase use`, `web/.env.local` | ⏳ Pending |
+| 2 | Firebase web app config | Storefront connecting to the project | `web/.env.local` (`VITE_FIREBASE_*`) | ⏳ Pending |
+| 3 | Auth providers enabled: Email, Google, Phone; authorised domain | Sign-in | Firebase console | ⏳ Pending |
+| 4 | Razorpay **test** key id + secret | Test-mode payments | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | ⏳ Pending |
+| 5 | Razorpay webhook secret (test, later live) | Reliable payment confirmation and refunds | `RAZORPAY_WEBHOOK_SECRET` secret | ⏳ Pending |
+| 6 | Razorpay **live** keys (after KYC) | Real payments | same as 4–5 | ⏳ Pending |
+| 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets | ⏳ Pending |
+| 8 | Shiprocket pickup address nickname for the Ludhiana 141008 warehouse | Shipment creation | `SHIPROCKET_PICKUP_LOCATION` param | ⏳ Pending (default `Ludhiana Warehouse` must match exactly) |
+| 9 | Shiprocket webhook token | Tracking updates | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
+| 10 | Email provider (Resend) API key + verified sending domain | Customer and admin emails | `EMAIL_API_KEY` secret, `EMAIL_PROVIDER=resend`, `EMAIL_FROM` | ⏳ Pending (emails are logged, not sent) |
+| 11 | Admin alert email | New-order alerts, low-stock digest | `ADMIN_ALERT_EMAIL` param | ⏳ Pending |
+| 12 | Domain name + DNS access | Production URL, SEO, auth domain, email | Firebase Hosting, `SITE_URL`, `VITE_SITE_URL` | ⏳ Pending |
+| 13 | Store owner's email | First owner/admin account | `scripts/make-admin.mjs` | ⏳ Pending |
+| 14 | Business details: legal name, address, GSTIN, HSN codes, support phone and email | Invoices, footer, legal pages | Admin → Settings; invoice template | ⏳ Pending |
+| 15 | Reviewed legal text: privacy policy, terms, returns policy | Compliance | `web/src/pages/help/Help.tsx` | ⏳ Pending (current text is a reasonable draft, not legal advice) |
+| 16 | Real product photography, real catalogue and stock | Launch | Admin → Products | ⏳ Pending (demo catalogue uses generated images) |
+| 17 | Instagram handle / feed source | Instagram section | Footer link + section | ⏳ Pending (section links to a placeholder profile) |
+
+## External verification still to do
+These integrations are **implemented and tested only against local test doubles**. Each needs a pass with real credentials ([TESTING.md](TESTING.md)):
+- Razorpay: order creation, Checkout (UPI, cards, net banking, wallets), signature verification, payment fetch, webhooks, refunds
+- Shiprocket: auth token, serviceability, adhoc order creation, AWB assignment, label, manifest, pickup, tracking, webhook payload format, cancellation
+- Resend: email delivery and domain authentication
+- Firebase phone auth (reCAPTCHA plus SMS delivery in India) and Google sign-in on the production domain

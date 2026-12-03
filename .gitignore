@@ -26,3 +26,4 @@ pubsub-debug.log
 # test output
 test-results/
 playwright-report/
+*.tsbuildinfo
