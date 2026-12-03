@@ -10,6 +10,7 @@ import NotFound from './NotFound';
 
 const COLLECTIONS: Record<string, { title: string; intro: string; sort?: string }> = {
   new: { title: 'New Arrivals', intro: 'The latest pieces from the DATES studio.' },
+  featured: { title: 'Featured', intro: 'Editor’s picks from the current DATES collection.' },
   bestsellers: { title: 'Best Sellers', intro: 'The pieces our customers come back for.', sort: 'popular' },
   trending: { title: 'Trending Now', intro: 'What is moving fastest this week.', sort: 'popular' },
   sale: { title: 'Sale', intro: 'Selected styles at reduced prices, while stock lasts.' },
@@ -31,6 +32,7 @@ export default function Collection() {
     const load = async () => {
       switch (slug) {
         case 'new': return listProducts({ kind: 'flag', flag: 'newArrival' }, 200);
+        case 'featured': return listProducts({ kind: 'flag', flag: 'featured' }, 200);
         case 'bestsellers': return listProducts({ kind: 'bestSellers' }, 200);
         case 'trending': return listProducts({ kind: 'trending' }, 60);
         case 'seasonal': return listProducts({ kind: 'tag', tag: 'seasonal' }, 200);

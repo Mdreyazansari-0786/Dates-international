@@ -24,7 +24,7 @@ export function Modal({ open, onClose, title, children, side, wide }: { open: bo
         className={cx(
           'absolute flex flex-col bg-paper outline-none shadow-2xl',
           side ? cx('inset-y-0 w-full max-w-[460px]', side === 'right' ? 'right-0 animate-[slideL_.35s_var(--ease-luxe)]' : 'left-0 animate-[slideR_.35s_var(--ease-luxe)]')
-            : cx('left-1/2 top-1/2 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2', wide ? 'max-w-3xl' : 'max-w-lg'),
+            : cx('left-1/2 top-1/2 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 animate-[pop_.2s_var(--ease-luxe)]', wide ? 'max-w-3xl' : 'max-w-lg'),
         )}
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
@@ -33,7 +33,7 @@ export function Modal({ open, onClose, title, children, side, wide }: { open: bo
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
       </div>
-      <style>{`@keyframes fade{from{opacity:0}}@keyframes slideL{from{transform:translateX(100%)}}@keyframes slideR{from{transform:translateX(-100%)}}`}</style>
+      <style>{`@keyframes fade{from{opacity:0}}@keyframes slideL{from{transform:translateX(100%)}}@keyframes slideR{from{transform:translateX(-100%)}}@keyframes pop{from{opacity:0;transform:scale(.96)}}`}</style>
     </div>,
     document.body,
   );

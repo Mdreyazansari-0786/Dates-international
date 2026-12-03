@@ -1,103 +1,137 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { gsap } from 'gsap';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useSite } from '@/context/Settings';
-import type { Figure } from './HeroScene';
-import { cx } from '@/lib/util';
-import { ResponsiveImage } from '@/components/media/ResponsiveImage';
-import { categoryImage } from '@/config/imageAssets';
+import { HERO_VIDEO } from '@/config/imageAssets';
+import { gsap, EASE_OUT, reducedMotion } from '@/lib/motion';
+import { IconArrow, IconPlay } from '@/components/Icons';
 
-const HeroScene = lazy(() => import('./HeroScene'));
-
-const CTAS: { id: Figure; label: string }[] = [
-  { id: 'men', label: 'Shop Men' },
-  { id: 'women', label: 'Shop Women' },
-  { id: 'kids', label: 'Shop Kids' },
+const SHOP = [
+  { to: '/shop/men', label: 'Shop Men' },
+  { to: '/shop/women', label: 'Shop Women' },
+  { to: '/shop/kids', label: 'Shop Kids' },
 ];
 
-function canUse3D() {
-  if (typeof window === 'undefined') return false;
-  if (window.matchMedia('(max-width: 767px)').matches) return false; // lightweight mobile fallback
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
-  if (nav.connection?.saveData || (nav.deviceMemory && nav.deviceMemory < 4)) return false;
-  try {
-    const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch { return false; }
-}
+const IconPause = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>
+);
 
+/**
+ * Cinematic hero: the DATES campaign film (owner-supplied) as a full-bleed banner.
+ * - muted, looping, playsInline; poster shown until the first frame is ready, then crossfades in
+ * - pause/play control (WCAG 2.2.2), and it pauses itself when scrolled out of view or the tab is hidden
+ * - reduced motion: no autoplay, the poster still is shown with a play button
+ * - smaller 540p encode on narrow screens or Save-Data
+ */
 export function Hero() {
   const { settings } = useSite();
-  const nav = useNavigate();
-  const [use3D] = useState(canUse3D);
-  const [active, setActive] = useState<Figure | null>(null);
-  const copy = useRef<HTMLElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const media = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const userPaused = useRef(false);
+  const [src] = useState(() => {
+    if (typeof window === 'undefined') return HERO_VIDEO.desktop;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    return saveData || window.matchMedia('(max-width: 767px)').matches ? HERO_VIDEO.mobile : HERO_VIDEO.desktop;
+  });
 
+  // autoplay (unless reduced motion), pause when off-screen or tab hidden
   useEffect(() => {
-    if (!copy.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const v = video.current;
+    if (!v) return;
+    const tryPlay = () => { if (!userPaused.current && !reducedMotion()) v.play().catch(() => setPlaying(false)); };
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) tryPlay(); else v.pause(); }, { threshold: 0.2 });
+    io.observe(v);
+    const onVis = () => { if (document.hidden) v.pause(); else if (v.getBoundingClientRect().bottom > 0) tryPlay(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+
+  // entrance choreography + gentle scroll parallax on the film (background layer only)
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
     const ctx = gsap.context(() => {
-      gsap.from('[data-hero]', { y: 40, opacity: 0, duration: 1.4, ease: 'power4.out', stagger: 0.12, delay: 0.25 });
-      gsap.from('[data-hero-word]', { yPercent: 100, duration: 1.6, ease: 'power4.out', delay: 0.1 });
-    }, copy);
+      if (reducedMotion()) {
+        gsap.from('[data-hero-fade]', { opacity: 0, duration: 0.4, ease: 'none', stagger: 0.05 });
+        return;
+      }
+      const tl = gsap.timeline({ defaults: { ease: EASE_OUT } });
+      tl.from('[data-hero-word]', { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.15)
+        .from('[data-hero-fade]', { opacity: 0, y: 16, duration: 0.8, stagger: 0.07 }, 0.45);
+      gsap.to(media.current, { yPercent: 12, scale: 1.06, ease: 'none', scrollTrigger: { trigger: el, start: 'top top', end: 'bottom top', scrub: 0.5 } });
+    }, el);
     return () => ctx.revert();
   }, []);
 
+  const toggle = () => {
+    const v = video.current;
+    if (!v) return;
+    if (v.paused) { userPaused.current = false; void v.play(); } else { userPaused.current = true; v.pause(); }
+  };
+
+  const words = settings.hero.title.split(/\s+/).filter(Boolean);
+
   return (
-    <section ref={copy} className="relative h-[100svh] min-h-[620px] overflow-hidden bg-ink text-white" aria-label="DATES — featured collections">
-      {/* oversized wordmark behind the models */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center overflow-hidden">
-        <span data-hero-word className="select-none font-semibold leading-none tracking-[0.12em] text-white/[0.05] text-[30vw] md:text-[24vw]">DATES</span>
+    <section ref={root} className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
+      <div ref={media} className="absolute inset-0 will-change-transform">
+        <img src={HERO_VIDEO.poster} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+        <video
+          ref={video}
+          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
+          style={{ opacity: ready ? 1 : 0 }}
+          src={src}
+          poster={HERO_VIDEO.poster}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden
+          tabIndex={-1}
+          onCanPlay={() => setReady(true)}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+        />
       </div>
 
-      {use3D ? (
-        <Suspense fallback={<FallbackStage active={active} />}>
-          <div className="absolute inset-0">
-            <HeroScene active={active} onHover={setActive} onSelect={(f) => nav(`/shop/${f}`)} />
-          </div>
-        </Suspense>
-      ) : (
-        <FallbackStage active={active} />
-      )}
+      {/* legibility: darken the bottom-left where the copy sits (keeps text ≥ 4.5:1 over any frame) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/25" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-black/10 to-transparent" />
 
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/40 md:from-black/75 md:via-black/10 md:to-black/30" />
+      <div className="container-x relative flex h-full flex-col justify-end pb-6 md:pb-20">
+        <p data-hero-fade className="eyebrow mb-3 !text-champagne md:mb-5">{settings.hero.eyebrow}</p>
+        <h1 className="display max-w-4xl text-[48px] leading-[0.95] sm:text-[84px] lg:text-[120px]">
+          {words.map((w, i) => (
+            <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+              <span data-hero-word className="inline-block">{w}{i < words.length - 1 ? ' ' : ''}</span>
+            </span>
+          ))}
+        </h1>
+        <p data-hero-fade className="mt-3 max-w-md text-[16px] md:mt-5 leading-relaxed text-white/85 md:text-[18px]">{settings.hero.subtitle}</p>
 
-      <div className="container-x relative flex h-full flex-col justify-end pb-14 md:pb-20">
-        <div className="pointer-events-none max-w-2xl">
-          <p data-hero className="eyebrow mb-5 !text-champagne">{settings.hero.eyebrow}</p>
-          <h1 data-hero className="display text-[56px] leading-[0.95] sm:text-[84px] lg:text-[112px]">{settings.hero.title}</h1>
-          <p data-hero className="mt-6 max-w-md text-[15px] leading-relaxed text-white/75">{settings.hero.subtitle}</p>
-        </div>
-        <div data-hero className="mt-10 flex flex-wrap gap-3">
-          {CTAS.map((c) => (
-            <Link key={c.id} to={`/shop/${c.id}`}
-              onMouseEnter={() => setActive(c.id)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(c.id)} onBlur={() => setActive(null)}
-              className={cx('btn border transition-all duration-300', active === c.id ? 'border-white bg-white text-ink' : 'border-white/60 text-white hover:bg-white hover:text-ink')}>
-              {c.label}
+        <div data-hero-fade className="mt-6 grid max-w-xl grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 md:mt-9">
+          <Link to="/collections/new" className="btn-light group col-span-3 sm:col-auto">
+            Shop now
+            <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
+          </Link>
+          {SHOP.map((s) => (
+            <Link key={s.to} to={s.to} className="btn-ghost-light !h-11 !px-2 sm:!h-12 sm:!px-7">
+              <span className="sm:hidden">{s.label.replace('Shop ', '')}</span><span className="hidden sm:inline">{s.label}</span>
             </Link>
           ))}
         </div>
-        {use3D && <p data-hero className="mt-6 hidden text-[11px] uppercase tracking-[0.24em] text-white/45 md:block">Hover a figure · click to explore</p>}
       </div>
-      <div aria-hidden className="absolute bottom-6 right-6 hidden h-12 w-px overflow-hidden bg-white/20 md:block">
-        <span className="block h-1/2 w-full animate-[scrollcue_2.2s_ease-in-out_infinite] bg-white" />
-      </div>
-      <style>{`@keyframes scrollcue{0%{transform:translateY(-100%)}100%{transform:translateY(200%)}}@keyframes kb{from{transform:scale(1.08)}to{transform:scale(1)}}`}</style>
-    </section>
-  );
-}
 
-/** Mobile / no-WebGL / reduced-motion fallback: cinematic three-panel editorial imagery. */
-function FallbackStage({ active }: { active: Figure | null }) {
-  const panels: Figure[] = ['men', 'women', 'kids'];
-  return (
-    <div className="absolute inset-0 grid grid-cols-3">
-      {panels.map((p, i) => (
-        <Link key={p} to={`/shop/${p}`} className="group relative overflow-hidden" aria-label={`Shop ${p}`}>
-          <ResponsiveImage src={categoryImage(p).src} alt="" sizes="34vw" priority={i === 1}
-            className={cx('h-full w-full object-cover transition duration-[1200ms] ease-luxe animate-[kb_6s_ease-out_both] group-hover:scale-105', active && active !== p && 'opacity-50')} />
-        </Link>
-      ))}
-    </div>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? 'Pause background video' : 'Play background video'}
+        aria-pressed={!playing}
+        className="press absolute right-4 top-24 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/40 bg-black/30 text-white backdrop-blur hover:bg-white hover:text-ink md:right-10 md:top-auto md:bottom-20"
+      >
+        {playing ? <IconPause /> : <IconPlay size={16} />}
+      </button>
+    </section>
   );
 }

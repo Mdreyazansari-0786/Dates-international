@@ -27,3 +27,6 @@ pubsub-debug.log
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# licensed photo originals (re-downloaded from sources.json downloadUrl)
+assets-src/**/*.png

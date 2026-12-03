@@ -15,11 +15,9 @@ export default defineConfig({
   preview: { port: 4173, host: true },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 1000, // three.js is lazy-loaded only for the 3D hero on capable devices,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three') || id.includes('@react-three')) return 'three';
           if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) return 'firebase';
           if (id.includes('node_modules/gsap')) return 'gsap';
         },

@@ -13,7 +13,12 @@
   --color-line: #e7e5e1;
   --color-sale: #9b1c1c;
   --color-ok: #1f6f43;
-  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  /* brand emerald, sampled from the DATES campaign film and crest */
+  --color-emerald: #0f4a3b;
+  --color-emerald-dark: #0a3329;
+  /* strong ease-out for entrances/UI and strong ease-in-out for on-screen movement (same curves as lib/motion.ts) */
+  --ease-luxe: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @layer base {
@@ -21,9 +26,14 @@
   body { @apply bg-paper text-ink font-sans; }
   ::selection { background: var(--color-champagne); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-champagne-dark); outline-offset: 2px; }
-  img { content-visibility: auto; }
+  /* Reduced motion = fewer, gentler animations: keep colour/opacity fades that aid comprehension,
+     drop movement (transform transitions, looping keyframes, smooth scrolling). */
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+      transition-property: color, background-color, border-color, opacity, box-shadow, fill, stroke !important;
+    }
   }
 }
 
@@ -31,11 +41,11 @@
   .container-x { @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10; }
   .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.28em] text-smoke; }
   .display { @apply font-display font-normal tracking-tight; }
-  .btn { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 disabled:opacity-40 disabled:cursor-not-allowed; }
-  .btn-dark { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-ink text-paper hover:bg-neutral-800; }
-  .btn-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-paper text-ink hover:bg-bone; }
-  .btn-outline { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 disabled:opacity-40 disabled:cursor-not-allowed border border-ink text-ink hover:bg-ink hover:text-paper; }
-  .btn-ghost-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-colors duration-300 disabled:opacity-40 disabled:cursor-not-allowed border border-white/70 text-white hover:bg-white hover:text-ink; }
+  .btn { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed; }
+  .btn-dark { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed bg-ink text-paper hover:bg-neutral-800; }
+  .btn-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed bg-paper text-ink hover:bg-bone; }
+  .btn-outline { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed border border-ink text-ink hover:bg-ink hover:text-paper; }
+  .btn-ghost-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed border border-white/70 text-white hover:bg-white hover:text-ink; }
   .btn-sm { @apply h-10 px-5 text-[11px]; }
   .link { @apply underline underline-offset-4 decoration-1 hover:decoration-champagne-dark; }
   .field { @apply block w-full h-12 border border-line bg-paper px-4 text-[15px] outline-none transition-colors placeholder:text-neutral-400 focus:border-ink; }
@@ -44,9 +54,16 @@
   .chip { @apply inline-flex h-10 min-w-12 items-center justify-center border px-3 text-[13px] transition-colors; }
   .card { @apply border border-line bg-paper; }
   .skeleton { @apply animate-pulse bg-neutral-100; }
+  /* press feedback for icon buttons and other custom controls */
+  .press { @apply transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.95]; }
+  /* continuous brand ticker: linear is correct for constant motion; pauses on hover */
+  .marquee-track { animation: marquee 40s linear infinite; }
+  .marquee:hover .marquee-track { animation-play-state: paused; }
   .hide-scrollbar { scrollbar-width: none; }
   .hide-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+@keyframes marquee { to { transform: translateX(-50%); } }
 
 @media print {
   .no-print { display: none !important; }

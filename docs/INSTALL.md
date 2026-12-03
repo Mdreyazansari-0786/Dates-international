@@ -21,7 +21,7 @@ Then run these in separate terminals:
 | --- | --- | --- |
 | 1 | `npm run mocks` | Starts `scripts/mock-gateways.mjs`: fake Razorpay on :7071 and fake Shiprocket on :7072. These are **test doubles**: they sign responses and fire webhooks the way the real services do, so the server code paths run end to end. |
 | 2 | `npm run emulators:fresh` | Auth :9099, Firestore :8080, Functions :5001, Storage :9199, Emulator UI :4000. Use `npm run emulators` to persist data in `.emulator-data/`. |
-| 3 | `npm run seed` | Loads categories, 46 demo products with variants and stock, coupons (`WELCOME10`, `DENIM15`, `DATES500`), settings, and the demo users. |
+| 3 | `npm run seed` | Loads categories, 23 demo products (real DATES photos; prices, sizes and stock are placeholders) with variants and stock, coupons (`WELCOME10`, `OUTER15`, `DATES500`), settings, and the demo users. |
 | 4 | `npm run dev` | Vite dev server at http://localhost:5173 |
 
 The functions are bundled from `functions/src` into `functions/lib`. After changing back-end code, run `npm --prefix functions run build`; the emulator picks up the new bundle.
@@ -46,10 +46,11 @@ functions/     Cloud Functions (TypeScript → esbuild bundle in lib/)
   src/seo.ts        server-rendered meta for /product/*, sitemap.xml, robots.txt
   test/integration  emulator test-suite (Vitest)
 web/           React storefront and admin (Vite)
-  src/hero         3D hero (React Three Fiber) + fallback
+  src/hero         campaign video hero
+  src/components/motion  3D tilt, parallax, clip-path reveal
   src/pages        storefront pages, account area, help
   src/admin        admin panel (lazy-loaded)
-scripts/       seed, catalogue/image generation, mock gateways, admin bootstrap
+scripts/       seed, catalogue, image optimiser, mock gateways, admin bootstrap
 brand/         DATES logo sources
 firestore.rules, storage.rules, firestore.indexes.json, firebase.json
 ```
@@ -61,5 +62,4 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json
 | `npm run build` | Build functions, build web, and copy the HTML shell used by the SEO function |
 | `npm test` | Build functions and run the integration suite inside a fresh emulator (`firebase emulators:exec`). Run `npm run mocks` first. |
 | `npm run test:int` | Run the integration suite against emulators that are already running |
-| `npm run images` | Regenerate the old development illustrations (to be retired once licensed photos are in) |
 | `npm run images:optimise` | Optimise licensed photos from `assets-src/` into AVIF/WebP/JPEG and regenerate `docs/IMAGE_LICENSES.md` (see `assets-src/README.md`) |

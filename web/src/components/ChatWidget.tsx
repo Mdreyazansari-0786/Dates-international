@@ -41,7 +41,7 @@ export function ChatWidget() {
   return (
     <>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close help chat' : 'Open help chat'}
-        className="no-print fixed bottom-5 right-5 z-[60] grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-xl transition hover:scale-105">
+        className="no-print fixed bottom-5 right-5 z-[60] grid h-14 w-14 place-items-center rounded-full bg-ink text-white shadow-xl transition-transform duration-150 ease-luxe hover:scale-105 active:scale-95">
         {open ? <IconClose /> : <IconChat />}
       </button>
       {open && (

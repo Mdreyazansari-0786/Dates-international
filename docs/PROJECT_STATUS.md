@@ -12,9 +12,9 @@ Status legend:
 | ⛔ Blocked | Cannot continue without an asset, credential or decision from the owner |
 | ⬜ Not started | |
 
-**The project is not production-ready.** Real photography, real credentials and a real Firebase project are all still missing (see section 4).
+**The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 2 — Images: 🟡 partial, ⛔ blocked on photo source** (see section 7).
+Current phase: **Phase 2 — Images: ✅ complete** and **Phase 3 — Homepage: ✅ complete (local)** (see sections 7 and 8). Waiting for owner review before Phase 4.
 
 ---
 
@@ -27,7 +27,7 @@ Audit date: 2026-12-03, at commit `eeffa94` on `main`.
 | Layer | What is there | Verdict |
 | --- | --- | --- |
 | Monorepo | Root `package.json` with scripts; `web/`, `functions/`, `shared/`, `scripts/` | Keep |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, GSAP 3, Three.js 0.187 + React Three Fiber 9, Firebase JS SDK 12 | Keep. Matches the required stack. |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, GSAP 3, Firebase JS SDK 12 (Three.js and React Three Fiber were removed in Phase 3) | Keep. Matches the required stack. |
 | Backend | Firebase Cloud Functions v2 (Node 22, region asia-south1), firebase-admin 14, zod 4 for input validation | Keep |
 | Data | Cloud Firestore + Firebase Storage, with rules and composite indexes | Keep. Firebase, not MongoDB, as required. |
 | Payments | Razorpay: server order creation, HMAC signature check, payment fetch, webhook with event de-duplication, refunds, 30-min expiry + reconciliation | Keep. Never verified with real keys. |
@@ -200,7 +200,9 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | Date | Phase | Result |
 | --- | --- | --- |
 | 2026-12-03 | 1 — Audit | Audit done. Typecheck, build and 26 integration tests pass. Gaps G1–G14 recorded. Plan and decisions D1–D8 approved by the owner. |
-| 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. **Photos blocked:** Unsplash and Pexels refuse automated searching (bot check), and the Pexels API key was not provided. |
+| 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. Photos were first blocked (stock sites refuse automated searching), then **unblocked by the owner's Google Drive folder of DATES photos**. |
+| 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
+| 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 
 ---
 
@@ -213,19 +215,38 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | `scripts/optimise-images.mjs` (`npm run images:optimise`) | ✅ Tested | Crops to aspect; AVIF + WebP at 480/800/1200/1600 px; JPEG fallback; writes `docs/IMAGE_LICENSES.md`. Checked with a test image, which was then removed. |
 | `src/config/imageAssets.ts` | ✅ | Central list of every static image slot, plus the responsive-source helper |
 | `ResponsiveImage` component | ✅ | `<picture>` with AVIF/WebP `srcset`, `sizes`, lazy loading, async decoding, width/height (no layout shift) and a fallback image on error. Used for every storefront photo. |
-| DATES mark on product images (D5) | ✅ | Overlay on product cards and the main gallery image. Skipped on the old illustrations, which already have it burned in. |
-| Sample labelling | ✅ | "Sample" badge on cards and a notice on product pages for every `isDemo` product |
+| DATES mark on product images (D5) | ✅ | Overlay on product cards and the main gallery image |
+| Demo labelling | ✅ | The photos are real DATES products, so the card badge was removed. Product pages for `isDemo` items carry a note that price, sizes and stock are placeholders. |
 | Admin: upload / multiple / delete / reorder images | ✅ | Existed already |
 | Admin: change main image | ✅ | New "Set as main" button |
 | Admin: upload campaign banners | ✅ | Promo, seasonal and social-share images upload to Storage (`content/`) with preview; a URL can still be pasted |
-| `docs/IMAGE_LICENSES.md` | ✅ (empty) | Generated; it lists every photo once photos are added |
+| `docs/IMAGE_LICENSES.md` | ✅ | Lists all 37 images as owned by DATES, with the Drive source |
 | `legacy/` removed (D7) | ✅ | |
-| **Real model photography** (G1) | ⛔ Blocked | Unsplash and Pexels refuse automated searching with a bot check, which will not be bypassed. The Pexels API key was declined. **Every product and editorial image is still a development illustration.** |
-| Catalogue rebuilt around the photos (windcheaters, cord sets, capri, pants) | ⬜ | Waiting for photos; products will be matched to what each photo actually shows |
+| **Real model photography** (G1) | ✅ | Owner-supplied DATES photos from Google Drive. The PNG originals are not committed (60 MB); `sources.json` holds each Drive download link, and the optimiser re-downloads them when needed. |
+| Catalogue rebuilt around the photos | ✅ | 23 products (11 men, 7 women, 5 kids): jackets, windcheaters, coats, hoodies, sweatshirts, knitwear. Subcategories with no photos yet (shirts, t-shirts, jeans, pants, cord sets, capri, caps) are kept but inactive, so no empty pages show. Coupon `DENIM15` replaced by `OUTER15`. |
 
-Browser check (Playwright, emulators): home, shop, product page and admin pages had 0 console errors and 0 broken images. The Sample badge and notice, banner uploads and "Set as main" all work.
+Browser check (Playwright, emulators): home, shop, product page and admin pages had 0 broken images and 0 app console errors. The only console message is `apis.google.com` being blocked by this sandbox's network proxy (Firebase Auth loads it), which is not an app bug. Banner uploads and "Set as main" work.
 
-### How to unblock photography (any one)
+## 8. Phase 3 — Homepage and motion: status
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Hero video | ✅ Tested | Owner film `Dates_HeroBanner.mp4` re-encoded to 720p (1.8 MB) and 540p mobile (0.85 MB), no audio track, fast start. Poster crossfades to video. Autoplays muted on desktop and mobile (checked in Chromium). |
+| Hero copy and buttons | ✅ | "Define your style." / "Discover the latest collection." (editable in Admin → Settings). Shop now → New arrivals, plus Men, Women and Kids. All visible above the fold at 390 × 664 and 1440 × 900. |
+| Video accessibility and performance | ✅ Tested | Pause/play button; pauses off-screen and when the tab is hidden; reduced motion = no autoplay (checked); 540p on phones and Save-Data; gradients keep the text legible |
+| Homepage sections (12) | ✅ | Hero, marquee band, New arrivals, Shop by category, Men/Women/Kids collection bands, Featured, Promo (OUTER15), Best sellers, Brand story, Newsletter, Footer. The placeholder Instagram section was removed. |
+| Brand palette | ✅ | Emerald `#0f4a3b` / `#0a3329` and champagne, taken from the film and the crest |
+| Motion and 3D effects | ✅ | 3D tilt with glare on product cards and category tiles (mouse only), background parallax, clip-path reveal, staggered scroll reveal, word-by-word headline reveal, press feedback, marquee. See ARCHITECTURE → Motion system. |
+| Animation audit fixes | ✅ | `--ease-luxe` changed to a strong ease-out; bag progress bar animates `transform`, not `width`; chat button no longer uses `transition-all`; modal now has a scale-and-fade entrance; hover effects limited to fine pointers; reduced motion keeps colour and opacity changes only. |
+| three.js removed | ✅ | Removed the R3F scene and three packages (smaller install, no WebGL cost) |
+| Lighthouse / LCP on throttled mobile | 🧪 Not measured | Needs a deployed build; the poster image is preloaded at high priority |
+| Safari / iOS autoplay | 🧪 Not tested | Only Chromium is available here; the video is muted + playsInline, which iOS requires |
+
+Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwright desktop + mobile + reduced-motion screenshots ✅.
+
+### (Resolved) How photography was unblocked
+
+The owner shared a Google Drive folder. The options below remain the way to add more photos:
 
 1. **Pexels API key (free):** add it in the cloud environment settings under *Network secrets* for host `api.pexels.com`. Photos and the hero video are then picked through the official API.
 2. **Send photos:** put real DATES photos (or stock photos you downloaded from Unsplash or Pexels) in a Google Drive folder, or upload them to `assets-src/<folder>/`, with the photo page link for each stock photo.

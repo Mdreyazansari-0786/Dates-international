@@ -8,7 +8,8 @@ import { useWishlist } from '@/context/Wishlist';
 import { useToast } from '@/context/Toast';
 import { cx } from '@/lib/util';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
-import { BrandMark, SampleBadge } from '@/components/media/BrandMark';
+import { BrandMark } from '@/components/media/BrandMark';
+import { Tilt } from '@/components/motion/Tilt';
 
 export function ProductCard({ p, priority, className }: { p: Product; priority?: boolean; className?: string }) {
   const wl = useWishlist();
@@ -24,6 +25,7 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
   return (
     <article className={cx('group relative', className)}>
       <Link to={`/product/${p.slug}`} className="block" aria-label={p.name}>
+        <Tilt max={4}>
         <div className="relative aspect-[4/5] overflow-hidden bg-bone">
           <ResponsiveImage
             src={front?.url} alt={front?.alt ?? p.name} width={1200} height={1500} priority={priority}
@@ -37,10 +39,10 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
           <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
             {soldOut ? <Badge dark>Sold out</Badge> : p.newArrival ? <Badge>New</Badge> : null}
             {off > 0 && !soldOut && <Badge sale>-{off}%</Badge>}
-            {p.isDemo && <SampleBadge />}
           </div>
           <BrandMark src={front?.url} />
         </div>
+        </Tilt>
       </Link>
       <button
         type="button"

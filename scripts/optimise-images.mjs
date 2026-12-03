@@ -57,19 +57,19 @@ async function optimise(e) {
   let w = meta.width, h = Math.round(meta.width / ratio);
   if (h > meta.height) { h = meta.height; w = Math.round(h * ratio); }
   const position = e.focus === 'attention' ? sharp.strategy.attention : e.focus ?? 'centre';
-  const base = sharp(input).rotate().resize(w, h, { fit: 'cover', position });
-  const cropped = await base.toBuffer();
-  if (w < 1200) console.warn(`  ! ${e.id}: original is only ${w}px wide after cropping, quality may suffer`);
+  const cropped = await sharp(input).rotate().flatten({ background: '#f4f1ec' }).resize(w, h, { fit: 'cover', position }).toBuffer();
 
   const dir = path.join(OUT, e.folder);
   await mkdir(dir, { recursive: true });
+  // Never upscale: widths above the original reuse its native pixels, so every srcset entry exists
+  // without inventing detail (the browser simply scales the image up when it has to).
   for (const width of WIDTHS) {
-    const r = sharp(cropped).resize({ width, withoutEnlargement: false });
+    const r = sharp(cropped).resize({ width: Math.min(width, w) });
     await r.clone().avif({ quality: 52, effort: 4 }).toFile(path.join(dir, `${e.id}-${width}.avif`));
     await r.clone().webp({ quality: 74 }).toFile(path.join(dir, `${e.id}-${width}.webp`));
   }
-  await sharp(cropped).resize({ width: 1600 }).jpeg({ quality: 80, mozjpeg: true }).toFile(path.join(dir, `${e.id}.jpg`));
-  console.log(`  ✓ ${e.folder}/${e.id}  (${meta.width}×${meta.height} → ${e.aspect})`);
+  await sharp(cropped).resize({ width: Math.min(1600, w) }).jpeg({ quality: 82, mozjpeg: true }).toFile(path.join(dir, `${e.id}.jpg`));
+  console.log(`  ✓ ${e.folder}/${e.id}  (${meta.width}×${meta.height} → ${w}×${h}, ${e.aspect})`);
 }
 
 function licenceRegister(entries) {

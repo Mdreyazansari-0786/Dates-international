@@ -22,11 +22,6 @@ export interface ImageAsset {
   /** Intrinsic aspect ratio, used to reserve space and avoid layout shift. */
   width: number;
   height: number;
-  /**
-   * true while the slot still shows a development illustration instead of a licensed photo.
-   * Tracked in docs/PROJECT_STATUS.md; every placeholder must be replaced before launch.
-   */
-  placeholder?: boolean;
 }
 
 const OPTIMISED = new RegExp(`^/images/(${IMAGE_FOLDERS.join('|')})/([a-z0-9-]+)\\.jpg$`);
@@ -44,22 +39,30 @@ export function responsiveSources(src: string | undefined | null): { avif: strin
 /** Shown when an image fails to load. */
 export const FALLBACK_IMAGE = '/images/fallback.svg';
 
-const portrait = { width: 1200, height: 1500 };
-const landscape = { width: 1600, height: 900 };
+const portrait = { width: 864, height: 1080 };
+const landscape = { width: 1280, height: 720 };
 
-// Site imagery slots. Each still points at a development illustration (placeholder: true)
-// until licensed photography is supplied; then point `src` at /images/<folder>/<name>.jpg.
+// Site imagery slots: DATES product photography and stills from the DATES campaign video.
 export const SITE_IMAGES = {
-  heroPoster: { src: '/images/editorial/category-women.webp', alt: 'DATES campaign', ...portrait, placeholder: true },
-  categoryMen: { src: '/images/editorial/category-men.webp', alt: "DATES men's collection", ...portrait, placeholder: true },
-  categoryWomen: { src: '/images/editorial/category-women.webp', alt: "DATES women's collection", ...portrait, placeholder: true },
-  categoryKids: { src: '/images/editorial/category-kids.webp', alt: "DATES kids' collection", ...portrait, placeholder: true },
-  newArrivals: { src: '/images/editorial/new-arrivals.webp', alt: 'New arrivals at DATES', ...landscape, placeholder: true },
-  brandStory: { src: '/images/editorial/brand-story.webp', alt: 'The DATES studio in Ludhiana', ...portrait, placeholder: true },
-  promoBanner: { src: '/images/editorial/promo-banner.webp', alt: 'DATES seasonal campaign', ...landscape, placeholder: true },
-  seasonalBanner: { src: '/images/editorial/seasonal-banner.webp', alt: 'DATES seasonal edit', ...portrait, placeholder: true },
-  login: { src: '/images/editorial/category-women.webp', alt: '', ...portrait, placeholder: true },
+  heroPoster: { src: '/images/banners/hero-poster.jpg', alt: 'Emerald and champagne satin, DATES campaign', ...landscape },
+  categoryMen: { src: '/images/men/men-windcheater-model-2.jpg', alt: 'Man wearing the DATES hooded windcheater by the river', ...portrait },
+  categoryWomen: { src: '/images/women/women-db-coat-model.jpg', alt: 'Woman wearing the DATES double-breasted coat in the city', ...portrait },
+  categoryKids: { src: '/images/kids/kids-varsity-model.jpg', alt: 'Girl wearing the DATES kids varsity jacket', ...portrait },
+  campaignWomen: { src: '/images/banners/campaign-women.jpg', alt: 'Model in an emerald DATES suit', ...landscape },
+  campaignMen: { src: '/images/banners/campaign-men.jpg', alt: 'Model in a DATES hoodie and emerald blazer', ...landscape },
+  campaignKids: { src: '/images/banners/campaign-kids.jpg', alt: 'Children in DATES jackets in the studio', ...landscape },
+  brandStory: { src: '/images/banners/campaign-kids.jpg', alt: 'Children in DATES jackets walking through the studio', ...landscape },
+  promoBanner: { src: '/images/banners/campaign-satin.jpg', alt: 'Emerald satin, DATES campaign', width: 1280, height: 549 },
+  seasonalBanner: { src: '/images/women/women-belted-coat-model.jpg', alt: 'Woman wearing the DATES belted wool coat', ...portrait },
+  login: { src: '/images/women/women-blush-hoodie-model.jpg', alt: '', ...portrait },
 } satisfies Record<string, ImageAsset>;
+
+/** The DATES campaign video (owner-supplied), encoded by ffmpeg: no audio, fast-start H.264. */
+export const HERO_VIDEO = {
+  desktop: '/videos/dates-hero.mp4',
+  mobile: '/videos/dates-hero-mobile.mp4',
+  poster: SITE_IMAGES.heroPoster.src,
+};
 
 export type SiteImageKey = keyof typeof SITE_IMAGES;
 

@@ -26,7 +26,7 @@ export function CartDrawer() {
         <div className="flex min-h-full flex-col">
           <div className="border-b border-line px-6 py-4 text-[13px]">
             {remaining > 0 ? <>Add <strong>{formatINR(remaining)}</strong> more for free shipping.</> : <>You qualify for <strong>free shipping</strong>.</>}
-            <div className="mt-2 h-[3px] bg-line"><div className="h-full bg-champagne-dark transition-all" style={{ width: `${Math.min(100, (subtotal / settings.freeShippingThreshold) * 100)}%` }} /></div>
+            <div className="mt-2 h-[3px] bg-line"><div className="h-full origin-left bg-champagne-dark transition-transform duration-300 ease-luxe" style={{ transform: `scaleX(${Math.min(1, subtotal / settings.freeShippingThreshold)})` }} /></div>
           </div>
           <ul className="flex-1 divide-y divide-line px-6">
             {lines.map((l) => (

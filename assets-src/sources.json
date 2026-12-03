@@ -1,1 +1,663 @@
-[]
+[
+  {
+    "id": "men-varsity-black-flat",
+    "folder": "men",
+    "file": "men-varsity-black-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Black and ivory DATES varsity jacket with gold crest, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1zJKgV6386U-BF7lX8jbIjl0tL8ftiIIh/view",
+      "originalName": "men_jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1zJKgV6386U-BF7lX8jbIjl0tL8ftiIIh&export=download"
+  },
+  {
+    "id": "men-varsity-maroon-flat",
+    "folder": "men",
+    "file": "men-varsity-maroon-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Maroon and ivory DATES varsity jacket with gold crest, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1XxaCcpA3CfNJpCAmGTQkJfQ1Igs7klem/view",
+      "originalName": "men-jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1XxaCcpA3CfNJpCAmGTQkJfQ1Igs7klem&export=download"
+  },
+  {
+    "id": "men-leather-bomber-flat",
+    "folder": "men",
+    "file": "men-leather-bomber-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Black leather DATES bomber jacket, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1_x6p7uNW_XY-w_9yBFBw7iUSgD7ls-tn/view",
+      "originalName": "men_leather jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1_x6p7uNW_XY-w_9yBFBw7iUSgD7ls-tn&export=download"
+  },
+  {
+    "id": "men-leather-bomber-model",
+    "folder": "men",
+    "file": "men-leather-bomber-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man wearing the black leather DATES bomber jacket over a white tee",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1lQO_xSQnwGjR0r6HwhZN3nKR35PYvIbz/view",
+      "originalName": "mens_wear (5)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1lQO_xSQnwGjR0r6HwhZN3nKR35PYvIbz&export=download"
+  },
+  {
+    "id": "men-windcheater-flat",
+    "folder": "men",
+    "file": "men-windcheater-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Forest green and black hooded DATES windcheater, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1g6-VrPHnsaKniMb0T646zMWEaYlPcvLM/view",
+      "originalName": "men_winter chiter-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1g6-VrPHnsaKniMb0T646zMWEaYlPcvLM&export=download"
+  },
+  {
+    "id": "men-windcheater-model-1",
+    "folder": "men",
+    "file": "men-windcheater-model-1.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man wearing the forest green DATES windcheater on a riverside promenade",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1qXU-hN2wA3ulysnyEoq9FoH3Ee5FwBwa/view",
+      "originalName": "men jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1qXU-hN2wA3ulysnyEoq9FoH3Ee5FwBwa&export=download"
+  },
+  {
+    "id": "men-windcheater-model-2",
+    "folder": "men",
+    "file": "men-windcheater-model-2.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man in the forest green DATES windcheater by the river",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1el8d7rK-mR7X1mhjfvzMzI5CtQGMbEWH/view",
+      "originalName": "mens_wear (4)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1el8d7rK-mR7X1mhjfvzMzI5CtQGMbEWH&export=download"
+  },
+  {
+    "id": "men-parka-flat",
+    "folder": "men",
+    "file": "men-parka-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Navy DATES parka with faux-fur hood, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/10Ovg8cHLTCRARCfpfOQxQeSm6soJTJRM/view",
+      "originalName": "men long jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=10Ovg8cHLTCRARCfpfOQxQeSm6soJTJRM&export=download"
+  },
+  {
+    "id": "men-parka-model",
+    "folder": "men",
+    "file": "men-parka-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man wearing the navy DATES parka in a snowy park",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1KYxRQVJcP-CYnLGecoXOaINKPOuhttvm/view",
+      "originalName": "mens_wear (1)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1KYxRQVJcP-CYnLGecoXOaINKPOuhttvm&export=download"
+  },
+  {
+    "id": "men-denim-sherpa-model",
+    "folder": "men",
+    "file": "men-denim-sherpa-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man wearing the DATES denim sherpa jacket at a cafe",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1pl0fQcZUxzkVmey16hZJjMSYZYO2suNS/view",
+      "originalName": "mens_wear (2)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1pl0fQcZUxzkVmey16hZJjMSYZYO2suNS&export=download"
+  },
+  {
+    "id": "men-logo-hoodie-flat",
+    "folder": "men",
+    "file": "men-logo-hoodie-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Forest green DATES logo hoodie, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1DnwsMAAuMhbkyWjuFDxNbw1Kr54W-nPf/view",
+      "originalName": "men hoodie-1-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1DnwsMAAuMhbkyWjuFDxNbw1Kr54W-nPf&export=download"
+  },
+  {
+    "id": "men-logo-hoodie-model",
+    "folder": "men",
+    "file": "men-logo-hoodie-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Man wearing the forest green DATES logo hoodie",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1q5Yp5ZTcxcKEZLz0D2LGY4hM8PI-VCnB/view",
+      "originalName": "mens_wear (3)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1q5Yp5ZTcxcKEZLz0D2LGY4hM8PI-VCnB&export=download"
+  },
+  {
+    "id": "men-colourblock-hoodie-flat",
+    "folder": "men",
+    "file": "men-colourblock-hoodie-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Grey and green colour-block DATES hoodie on a hanger",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/18fB-hrlCUCjLUkVpMBp3U3UheXYszyMS/view",
+      "originalName": "men hoodie-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=18fB-hrlCUCjLUkVpMBp3U3UheXYszyMS&export=download"
+  },
+  {
+    "id": "men-blush-hoodie-flat",
+    "folder": "men",
+    "file": "men-blush-hoodie-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Blush pink DATES logo hoodie, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1cPjqCTVcuGti8QxhH5rjZrlaRVMHscZa/view",
+      "originalName": "men_hoodie-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1cPjqCTVcuGti8QxhH5rjZrlaRVMHscZa&export=download"
+  },
+  {
+    "id": "men-cable-sweater-flat",
+    "folder": "men",
+    "file": "men-cable-sweater-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Forest green cable-knit DATES sweater, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/14iq9_0649Py9ggbxaavNyoexne73v_5y/view",
+      "originalName": "men sweater1-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=14iq9_0649Py9ggbxaavNyoexne73v_5y&export=download"
+  },
+  {
+    "id": "men-logo-sweatshirt-flat",
+    "folder": "men",
+    "file": "men-logo-sweatshirt-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Grey DATES crest sweatshirt with green trims, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1JZyi8xGzTm-niCm20Mv-GdMgbw4R49C5/view",
+      "originalName": "men_sweatshirt-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1JZyi8xGzTm-niCm20Mv-GdMgbw4R49C5&export=download"
+  },
+  {
+    "id": "women-belted-coat-flat",
+    "folder": "women",
+    "file": "women-belted-coat-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Burgundy belted DATES wool coat, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1C2u2skfz9aZYaYcsdCr52_8I62Ws0OPK/view",
+      "originalName": "long women_coat-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1C2u2skfz9aZYaYcsdCr52_8I62Ws0OPK&export=download"
+  },
+  {
+    "id": "women-belted-coat-model",
+    "folder": "women",
+    "file": "women-belted-coat-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the burgundy belted DATES coat and a green cap",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1nntxSbMmIWDf8ggcSAjcdUQ66l19FbU1/view",
+      "originalName": "women coat-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1nntxSbMmIWDf8ggcSAjcdUQ66l19FbU1&export=download"
+  },
+  {
+    "id": "women-db-coat-flat",
+    "folder": "women",
+    "file": "women-db-coat-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Burgundy double-breasted DATES coat on a hanger",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/18iXxlQ0hTcS6Gwa1fztD10DNLSgjiFrC/view",
+      "originalName": "women long coat-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=18iXxlQ0hTcS6Gwa1fztD10DNLSgjiFrC&export=download"
+  },
+  {
+    "id": "women-db-coat-model",
+    "folder": "women",
+    "file": "women-db-coat-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the burgundy double-breasted DATES coat in the city",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/184GNzBgM_14qriqZbj5wx5xBILowyNiQ/view",
+      "originalName": "women_wear (1)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=184GNzBgM_14qriqZbj5wx5xBILowyNiQ&export=download"
+  },
+  {
+    "id": "women-zip-hoodie-model",
+    "folder": "women",
+    "file": "women-zip-hoodie-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the forest green DATES zip hoodie",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1oARy5CR_HNInbwhNdlQ377agJrjnvdQt/view",
+      "originalName": "women hodie-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1oARy5CR_HNInbwhNdlQ377agJrjnvdQt&export=download"
+  },
+  {
+    "id": "women-varsity-model",
+    "folder": "women",
+    "file": "women-varsity-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the black and ivory DATES varsity jacket and a green cap",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/16hgXWWXDKRwR50ehJ1CtodJMopfGF99H/view",
+      "originalName": "women_wear (2)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=16hgXWWXDKRwR50ehJ1CtodJMopfGF99H&export=download"
+  },
+  {
+    "id": "women-knit-sweater-model",
+    "folder": "women",
+    "file": "women-knit-sweater-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the forest green DATES knit sweater",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1OfrX5K2acvrDTA46VJK1aW904NAyWTkE/view",
+      "originalName": "women_wear (3)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1OfrX5K2acvrDTA46VJK1aW904NAyWTkE&export=download"
+  },
+  {
+    "id": "women-blush-hoodie-model",
+    "folder": "women",
+    "file": "women-blush-hoodie-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the blush pink DATES logo hoodie",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1PnzusmRVcgPqNytoj-MvwUVqqkssgFPq/view",
+      "originalName": "women_wear (4)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1PnzusmRVcgPqNytoj-MvwUVqqkssgFPq&export=download"
+  },
+  {
+    "id": "women-puffer-model",
+    "folder": "women",
+    "file": "women-puffer-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Woman wearing the forest green DATES puffer jacket in the snow",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1I1rohr2Hp8cFDB3kpPar0tA0qH3R1tgq/view",
+      "originalName": "women_wear (5)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1I1rohr2Hp8cFDB3kpPar0tA0qH3R1tgq&export=download"
+  },
+  {
+    "id": "kids-denim-sherpa-model",
+    "folder": "kids",
+    "file": "kids-denim-sherpa-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Boy wearing the DATES kids denim sherpa jacket",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1T5BdmOuseRRCMOcg3eMX1yf3Aio-ItjZ/view",
+      "originalName": "kid_jacket1 (1)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1T5BdmOuseRRCMOcg3eMX1yf3Aio-ItjZ&export=download"
+  },
+  {
+    "id": "kids-varsity-model",
+    "folder": "kids",
+    "file": "kids-varsity-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Girl wearing the maroon DATES kids varsity jacket",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1XtMjTX4AcsBh49ILuYbyvB3pYAm9RFWv/view",
+      "originalName": "kid_jacket1 (2)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1XtMjTX4AcsBh49ILuYbyvB3pYAm9RFWv&export=download"
+  },
+  {
+    "id": "kids-zip-hoodie-model",
+    "folder": "kids",
+    "file": "kids-zip-hoodie-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Boy wearing the navy DATES kids zip hoodie",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1PY5ECz6L7a0XFg8M805OmHiXKYEZM3YU/view",
+      "originalName": "kid_jacket1 (3)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1PY5ECz6L7a0XFg8M805OmHiXKYEZM3YU&export=download"
+  },
+  {
+    "id": "kids-logo-sweatshirt-model",
+    "folder": "kids",
+    "file": "kids-logo-sweatshirt-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Girl wearing the grey DATES kids crest sweatshirt",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1aSt1fEDwFGMFKBmzHJ6hina9WOkXUH9D/view",
+      "originalName": "kid_jacket1 (4)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1aSt1fEDwFGMFKBmzHJ6hina9WOkXUH9D&export=download"
+  },
+  {
+    "id": "kids-puffer-model",
+    "folder": "kids",
+    "file": "kids-puffer-model.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Boy wearing the mustard and green DATES kids puffer jacket",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1FT6UYR0qzmE_jrihmL2HsIw_hq8H-QDF/view",
+      "originalName": "kid_jacket1 (5)-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1FT6UYR0qzmE_jrihmL2HsIw_hq8H-QDF&export=download"
+  },
+  {
+    "id": "kids-puffer-flat",
+    "folder": "kids",
+    "file": "kids-puffer-flat.png",
+    "aspect": "4:5",
+    "focus": "centre",
+    "alt": "Mustard and green DATES kids puffer jacket, flat lay",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1qqkcF6tdagBpR5sHQXOM86xPALb67g73/view",
+      "originalName": "kid_wear-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1qqkcF6tdagBpR5sHQXOM86xPALb67g73&export=download"
+  },
+  {
+    "id": "kids-puffer-model-2",
+    "folder": "kids",
+    "file": "kids-puffer-model-2.png",
+    "aspect": "4:5",
+    "focus": "attention",
+    "alt": "Boy in the mustard and green DATES kids puffer jacket in the park",
+    "usage": "Product photo",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/file/d/1QUq_-X44-CFUgtGqzDzClxwTt1NWIoMx/view",
+      "originalName": "kids jacket-clean.png"
+    },
+    "downloadUrl": "https://drive.usercontent.google.com/download?id=1QUq_-X44-CFUgtGqzDzClxwTt1NWIoMx&export=download"
+  },
+  {
+    "id": "hero-poster",
+    "folder": "banners",
+    "file": "hero-poster.jpg",
+    "aspect": "16:9",
+    "focus": "attention",
+    "alt": "Emerald and champagne satin in motion, DATES campaign",
+    "usage": "Campaign still from the DATES hero video",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "originalName": "Dates_HeroBanner.mp4"
+    }
+  },
+  {
+    "id": "campaign-women",
+    "folder": "banners",
+    "file": "campaign-women.jpg",
+    "aspect": "16:9",
+    "focus": "attention",
+    "alt": "Model in an emerald DATES suit in the studio",
+    "usage": "Campaign still from the DATES hero video",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "originalName": "Dates_HeroBanner.mp4"
+    }
+  },
+  {
+    "id": "campaign-men",
+    "folder": "banners",
+    "file": "campaign-men.jpg",
+    "aspect": "16:9",
+    "focus": "attention",
+    "alt": "Model in a DATES hoodie and emerald blazer",
+    "usage": "Campaign still from the DATES hero video",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "originalName": "Dates_HeroBanner.mp4"
+    }
+  },
+  {
+    "id": "campaign-kids",
+    "folder": "banners",
+    "file": "campaign-kids.jpg",
+    "aspect": "16:9",
+    "focus": "attention",
+    "alt": "Two children in DATES jackets walking through the studio",
+    "usage": "Campaign still from the DATES hero video",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "originalName": "Dates_HeroBanner.mp4"
+    }
+  },
+  {
+    "id": "campaign-satin",
+    "folder": "banners",
+    "file": "campaign-satin.jpg",
+    "aspect": "21:9",
+    "focus": "attention",
+    "alt": "Emerald satin with a champagne fold, DATES campaign",
+    "usage": "Campaign still from the DATES hero video",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
+      "originalName": "Dates_HeroBanner.mp4"
+    }
+  }
+]

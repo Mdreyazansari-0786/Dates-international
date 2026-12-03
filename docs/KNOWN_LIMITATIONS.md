@@ -23,6 +23,6 @@ An honest list of gaps and trade-offs.
 - The **support chatbot** is rule-based (FAQ, live product availability, own-order tracking, hand-off to a support ticket). It does not use an LLM, so it does not understand free-form questions outside those topics.
 - **Analytics** are computed from real Firestore orders only (dashboard and sales reports). No third-party web analytics (GA4, Meta Pixel) is installed; add it with a consent banner if needed. Report ranges scan orders in the range, which is fine for typical volumes. Very high volume would need pre-aggregated daily stats.
 - Abandoned-cart recovery covers signed-in customers who opted in. Guest bags live only in the browser.
-- The 3D hero is procedural (stylised mannequins) rather than photoreal garment scans. Real 3D garment assets (glTF) can be swapped into `web/src/hero/HeroScene.tsx`.
+- The "3D" effects are CSS perspective tilt and parallax, not real 3D garment models. Demo product prices, sizes and stock are placeholders until the store confirms them.
 - Push/SMS/WhatsApp notifications are not implemented (email only). The `notifications` collection and `sendMessage` abstraction are where to add them.
 - The first owner account must be bootstrapped with `scripts/make-admin.mjs` (needs a service-account key on a trusted machine).

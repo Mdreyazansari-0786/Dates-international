@@ -3,10 +3,15 @@
 //   Real project:         GOOGLE_APPLICATION_CREDENTIALS=sa.json node scripts/seed.mjs --project <id> --allow-production
 //   Remove demo data:     node scripts/seed.mjs --purge-demo [--project <id> --allow-production]
 // All seeded catalogue documents carry isDemo: true so they can be purged before launch.
+// Seeding first removes the previous demo catalogue (isDemo docs only; real products are never touched).
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { readFileSync } from 'node:fs';
 import { GENDERS, SUBCATEGORIES, PRODUCTS, COUPONS } from './catalog.mjs';
+
+// alt text for each photo comes from the licence list, so it describes what the photo actually shows
+const ALT = Object.fromEntries(JSON.parse(readFileSync(new URL('../assets-src/sources.json', import.meta.url), 'utf8')).map((e) => [e.id, e.alt]));
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -35,7 +40,7 @@ async function commitInChunks(ops) {
 }
 
 async function purgeDemo() {
-  for (const col of ['products', 'productVariants', 'categories']) {
+  for (const col of ['products', 'productVariants', 'categories', 'coupons']) {
     const snap = await db.collection(col).where('isDemo', '==', true).get();
     await commitInChunks(snap.docs.map((d) => (b) => b.delete(d.ref)));
     console.log(`purged ${snap.size} demo docs from ${col}`);
@@ -43,20 +48,22 @@ async function purgeDemo() {
 }
 
 async function seed() {
+  // start from a clean demo catalogue so renamed or removed demo products don't linger
+  await purgeDemo();
   const now = Date.now();
   const ops = [];
   // categories
   for (const g of GENDERS) {
     ops.push((b) => b.set(db.collection('categories').doc(g.id), {
       name: g.name, slug: g.id, gender: g.id, parentId: null, order: g.order, description: g.description,
-      image: `/images/editorial/category-${g.id}.webp`, active: true, isDemo: true,
+      image: PRODUCTS.find((p) => p.gender === g.id)?.images[0].url ?? null, active: true, isDemo: true,
       seoTitle: `${g.name}'s Clothing · DATES`, seoDescription: g.description,
     }));
-    SUBCATEGORIES[g.id].forEach(([slug, name], i) => {
+    SUBCATEGORIES[g.id].forEach(([slug, name, active], i) => {
       const first = PRODUCTS.find((p) => p.gender === g.id && p.subcategory === slug);
       ops.push((b) => b.set(db.collection('categories').doc(`${g.id}-${slug}`), {
-        name, slug, gender: g.id, parentId: g.id, order: i, active: true, isDemo: true,
-        image: first ? `/images/products/${first.images[0].file}` : null,
+        name, slug, gender: g.id, parentId: g.id, order: i, active: Boolean(active && first), isDemo: true,
+        image: first ? first.images[0].url : null,
         description: `${g.name}'s ${name.toLowerCase()} by DATES.`,
         seoTitle: `${g.name}'s ${name} · DATES`, seoDescription: `Shop ${g.name.toLowerCase()}'s ${name.toLowerCase()} at DATES — premium fabrics, modern fits, free shipping over ₹1,999.`,
       }));
@@ -68,7 +75,7 @@ async function seed() {
     ops.push((b) => b.set(db.collection('products').doc(p.id), {
       slug: p.slug, sku: p.sku, name: p.name, description: p.description, gender: p.gender, categoryId: p.categoryId,
       price: p.price, salePrice: p.salePrice,
-      images: p.images.map((im) => ({ url: `/images/products/${im.file}`, alt: `${p.name} in ${im.colour}${im.view === 'back' ? ' — back view' : ''}`, colour: im.colour })),
+      images: p.images.map((im) => ({ url: im.url, alt: ALT[im.id] ?? `${p.name} in ${im.colour}`, colour: im.colour })),
       videoUrl: null, sizes: p.sizes, colours: p.colours.map(({ key, name, hex }) => ({ key, name, hex })),
       material: p.material, specifications: p.specifications, care: p.care, tags: p.tags,
       featured: p.featured, newArrival: p.newArrival, bestSeller: p.bestSeller, published: true,

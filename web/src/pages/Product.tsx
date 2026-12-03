@@ -90,7 +90,7 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
           <h1 className="display mt-3 text-3xl leading-tight md:text-[40px]">{p.name}</h1>
           {p.isDemo && (
             <p className="mt-3 border border-line bg-bone px-3 py-2 text-[12px] leading-relaxed text-smoke" role="note">
-              <strong className="font-semibold text-ink">Sample product.</strong> Shown for development only. The photography is not of DATES stock, and this item cannot be bought in a live store.
+              <strong className="font-semibold text-ink">Demo listing.</strong> The photos are DATES products; the price, sizes and stock are placeholder data for testing until the store confirms them.
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-4">
