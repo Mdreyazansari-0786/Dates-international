@@ -6,6 +6,7 @@ import { useAuth } from '@/context/Auth';
 import { formatINR } from '@shared';
 import { IconChat, IconClose, IconArrow } from './Icons';
 import { EMAIL_RE } from '@shared';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 type Msg = { from: 'user' | 'bot'; text: string; reply?: ChatReply };
 const QUICK = ['Track my order', 'Return policy', 'Shipping times', 'Size help', 'Talk to a person'];
@@ -58,7 +59,7 @@ export function ChatWidget() {
                     <ul className="mt-3 space-y-2">
                       {m.reply.products.map((p) => (
                         <li key={p.slug}><Link to={`/product/${p.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 bg-paper p-2 hover:outline hover:outline-1">
-                          <img src={p.image} alt="" className="h-14 w-11 object-cover" />
+                          <ResponsiveImage src={p.image} alt="" sizes="44px" className="h-14 w-11 object-cover" />
                           <span className="flex-1 text-[13px]"><span className="block font-medium">{p.name}</span><span className="text-smoke">{formatINR(p.price)} · {p.sizes.length ? `In stock: ${p.sizes.join(', ')}` : 'Out of stock'}</span></span>
                         </Link></li>
                       ))}

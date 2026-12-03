@@ -1,13 +1,15 @@
 import { Link } from 'react-router';
 import { Seo } from '@/components/Seo';
 import { Reveal } from '@/components/Reveal';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { SITE_IMAGES } from '@/config/imageAssets';
 
 export default function About() {
   return (
     <>
       <Seo title="Our story" description="DATES is a premium fashion label for men, women and kids, designed in Ludhiana." path="/about" />
       <section className="relative h-[70vh] min-h-[480px] overflow-hidden bg-ink text-white">
-        <img src="/images/editorial/brand-story.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+        <ResponsiveImage src={SITE_IMAGES.brandStory.src} alt="" sizes="100vw" priority className="absolute inset-0 h-full w-full object-cover opacity-70" />
         <div className="container-x relative flex h-full flex-col justify-end pb-16"><p className="eyebrow !text-champagne">Our story</p><h1 className="display mt-4 max-w-3xl text-5xl md:text-7xl">Made in Ludhiana. Worn everywhere.</h1></div>
       </section>
       <Reveal className="container-x grid gap-12 py-20 md:grid-cols-3">

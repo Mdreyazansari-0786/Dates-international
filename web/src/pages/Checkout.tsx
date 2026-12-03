@@ -15,6 +15,7 @@ import { AddressForm, emptyAddress, formatAddress, validateAddress } from '@/com
 import { Seo } from '@/components/Seo';
 import { Logo } from '@/components/Header';
 import { IconShield } from '@/components/Icons';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 export default function Checkout() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -217,7 +218,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
           <ul className="max-h-80 space-y-4 overflow-y-auto">
             {summaryItems.map((l) => (
               <li key={l.item.variantId} className="flex gap-3 text-[13px]">
-                <div className="relative w-16 shrink-0"><img src={l.image} alt="" className="aspect-[4/5] w-full object-cover" /><span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-[10px] text-white">{l.item.qty}</span></div>
+                <div className="relative w-16 shrink-0"><ResponsiveImage src={l.image} alt="" sizes="64px" className="aspect-[4/5] w-full object-cover" /><span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-ink text-[10px] text-white">{l.item.qty}</span></div>
                 <div className="flex-1"><p className="font-medium">{l.product!.name}</p><p className="text-smoke">{l.variant?.colour} · {l.variant?.size}</p>{l.problem && <p className="text-sale">{l.problem}</p>}</div>
                 <p>{formatINR(l.lineTotal)}</p>
               </li>

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-<rect width="400" height="400" fill="#f1f0ee"/><path d="M60 250 Q70 170 150 160 L210 150 Q250 200 330 215 Q360 225 350 260 Z" fill="#d8d3cb" stroke="#00000033" stroke-width="3"/>
-<rect x="55" y="250" width="300" height="34" rx="16" fill="#f4f1ea" stroke="#00000033" stroke-width="3"/>
-<path d="M150 225 Q220 230 290 200" stroke="#5a3a2a" stroke-width="12" fill="none" stroke-linecap="round"/>
-<text x="200.0" y="370" font-family="Helvetica,Arial,sans-serif" font-size="22" letter-spacing="3" text-anchor="middle" fill="#66625c">SHOE A</text>
-</svg>

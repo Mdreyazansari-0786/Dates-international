@@ -5,6 +5,7 @@ import { useSite } from '@/context/Settings';
 import { useCartLines } from '@/lib/useCartLines';
 import { Modal } from './Modal';
 import { QtyStepper } from './QtyStepper';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 export function CartDrawer() {
   const cart = useCart();
@@ -31,7 +32,7 @@ export function CartDrawer() {
             {lines.map((l) => (
               <li key={l.item.variantId} className="flex gap-4 py-5">
                 <Link to={l.product ? `/product/${l.product.slug}` : '#'} onClick={close} className="w-24 shrink-0 bg-bone">
-                  {l.image ? <img src={l.image} alt={l.product?.name ?? ''} className="aspect-[4/5] w-full object-cover" /> : <div className="aspect-[4/5] skeleton" />}
+                  {l.image ? <ResponsiveImage src={l.image} alt={l.product?.name ?? ''} sizes="96px" className="aspect-[4/5] w-full object-cover" /> : <div className="aspect-[4/5] skeleton" />}
                 </Link>
                 <div className="flex flex-1 flex-col text-[13px]">
                   <div className="flex justify-between gap-3">

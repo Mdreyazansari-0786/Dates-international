@@ -22,6 +22,8 @@ import { IconHeart, IconPlay, IconReturn, IconShield, IconTruck, IconZoom, IconC
 import { cx, formatDate, genderLabel, getRecentlyViewed, pushRecentlyViewed } from '@/lib/util';
 import { useSite } from '@/context/Settings';
 import NotFound from './NotFound';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { BrandMark } from '@/components/media/BrandMark';
 
 export default function ProductPage() {
   const { slug = '' } = useParams();
@@ -86,6 +88,11 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
         <div className="lg:sticky lg:top-24 lg:self-start">
           <p className="eyebrow">{genderLabel(p.gender)}{category ? ` · ${category.name}` : ''}</p>
           <h1 className="display mt-3 text-3xl leading-tight md:text-[40px]">{p.name}</h1>
+          {p.isDemo && (
+            <p className="mt-3 border border-line bg-bone px-3 py-2 text-[12px] leading-relaxed text-smoke" role="note">
+              <strong className="font-semibold text-ink">Sample product.</strong> Shown for development only. The photography is not of DATES stock, and this item cannot be bought in a live store.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <Price p={p} large />
             {p.ratingCount > 0 && <a href="#reviews"><Stars value={p.ratingAvg} count={p.ratingCount} /></a>}
@@ -189,7 +196,7 @@ function Gallery({ p, colour }: { p: P; colour: string }) {
         {slides.map((s, k) => (
           <button key={k} type="button" role="tab" aria-selected={k === i} aria-label={s.type === 'video' ? 'Play video' : `Image ${k + 1}`} onClick={() => setI(k)}
             className={cx('relative w-16 shrink-0 bg-bone md:w-full', k === i ? 'outline outline-1 outline-ink' : 'opacity-70 hover:opacity-100')}>
-            {s.type === 'img' ? <img src={s.url} alt="" className="aspect-[4/5] w-full object-cover" loading="lazy" /> : <span className="grid aspect-[4/5] place-items-center bg-ink text-white"><IconPlay size={18} /></span>}
+            {s.type === 'img' ? <ResponsiveImage src={s.url} alt="" sizes="72px" className="aspect-[4/5] w-full object-cover" /> : <span className="grid aspect-[4/5] place-items-center bg-ink text-white"><IconPlay size={18} /></span>}
           </button>
         ))}
       </div>
@@ -202,7 +209,8 @@ function Gallery({ p, colour }: { p: P; colour: string }) {
           <button type="button" className="relative block aspect-[4/5] w-full cursor-zoom-in overflow-hidden bg-bone" onClick={() => setLightbox(true)} aria-label="Zoom image"
             onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setLens({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
             onMouseLeave={() => setLens(null)}>
-            <img src={cur.url} alt={cur.alt} className="h-full w-full object-cover" fetchPriority="high" />
+            <ResponsiveImage src={cur.url} alt={cur.alt} width={1200} height={1500} sizes="(min-width: 1024px) 55vw, 100vw" priority className="h-full w-full object-cover" />
+            <BrandMark src={cur.url} />
             {lens && <span aria-hidden className="pointer-events-none absolute inset-0 hidden md:block" style={{ backgroundImage: `url(${cur.url})`, backgroundSize: '220%', backgroundPosition: `${lens.x}% ${lens.y}%` }} />}
             <span className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full bg-white/90"><IconZoom size={18} /></span>
           </button>
@@ -213,7 +221,7 @@ function Gallery({ p, colour }: { p: P; colour: string }) {
       </div>
       {lightbox && cur?.type === 'img' && (
         <div className="fixed inset-0 z-[75] overflow-auto bg-paper" role="dialog" aria-modal="true" aria-label="Zoomed image" onClick={() => setLightbox(false)}>
-          <img src={cur.url} alt={cur.alt} className="mx-auto w-full max-w-[1400px] cursor-zoom-out" />
+          <ResponsiveImage src={cur.url} alt={cur.alt} sizes="100vw" priority className="mx-auto w-full max-w-[1400px] cursor-zoom-out" />
           <button type="button" className="fixed right-5 top-5 bg-ink px-4 py-2 text-[12px] uppercase tracking-[0.2em] text-white">Close</button>
         </div>
       )}

@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real photography, real credentials and a real Firebase project are all still missing (see section 4).
 
-Current phase: **Phase 1 — Audit and architecture (awaiting owner approval before Phase 2).**
+Current phase: **Phase 2 — Images: 🟡 partial, ⛔ blocked on photo source** (see section 7).
 
 ---
 
@@ -199,4 +199,34 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 
 | Date | Phase | Result |
 | --- | --- | --- |
-| 2026-12-03 | 1 — Audit | Audit done. Typecheck, build and 26 integration tests pass. Gaps G1–G14 recorded. Waiting for approval of the plan and decisions D1–D8. |
+| 2026-12-03 | 1 — Audit | Audit done. Typecheck, build and 26 integration tests pass. Gaps G1–G14 recorded. Plan and decisions D1–D8 approved by the owner. |
+| 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. **Photos blocked:** Unsplash and Pexels refuse automated searching (bot check), and the Pexels API key was not provided. |
+
+---
+
+## 7. Phase 2 — Images: status
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Image folders `public/images/{models,men,women,kids,banners}` | ✅ | Created; filled by the pipeline |
+| `assets-src/` originals + `sources.json` licence list | ✅ | See `assets-src/README.md` |
+| `scripts/optimise-images.mjs` (`npm run images:optimise`) | ✅ Tested | Crops to aspect; AVIF + WebP at 480/800/1200/1600 px; JPEG fallback; writes `docs/IMAGE_LICENSES.md`. Checked with a test image, which was then removed. |
+| `src/config/imageAssets.ts` | ✅ | Central list of every static image slot, plus the responsive-source helper |
+| `ResponsiveImage` component | ✅ | `<picture>` with AVIF/WebP `srcset`, `sizes`, lazy loading, async decoding, width/height (no layout shift) and a fallback image on error. Used for every storefront photo. |
+| DATES mark on product images (D5) | ✅ | Overlay on product cards and the main gallery image. Skipped on the old illustrations, which already have it burned in. |
+| Sample labelling | ✅ | "Sample" badge on cards and a notice on product pages for every `isDemo` product |
+| Admin: upload / multiple / delete / reorder images | ✅ | Existed already |
+| Admin: change main image | ✅ | New "Set as main" button |
+| Admin: upload campaign banners | ✅ | Promo, seasonal and social-share images upload to Storage (`content/`) with preview; a URL can still be pasted |
+| `docs/IMAGE_LICENSES.md` | ✅ (empty) | Generated; it lists every photo once photos are added |
+| `legacy/` removed (D7) | ✅ | |
+| **Real model photography** (G1) | ⛔ Blocked | Unsplash and Pexels refuse automated searching with a bot check, which will not be bypassed. The Pexels API key was declined. **Every product and editorial image is still a development illustration.** |
+| Catalogue rebuilt around the photos (windcheaters, cord sets, capri, pants) | ⬜ | Waiting for photos; products will be matched to what each photo actually shows |
+
+Browser check (Playwright, emulators): home, shop, product page and admin pages had 0 console errors and 0 broken images. The Sample badge and notice, banner uploads and "Set as main" all work.
+
+### How to unblock photography (any one)
+
+1. **Pexels API key (free):** add it in the cloud environment settings under *Network secrets* for host `api.pexels.com`. Photos and the hero video are then picked through the official API.
+2. **Send photos:** put real DATES photos (or stock photos you downloaded from Unsplash or Pexels) in a Google Drive folder, or upload them to `assets-src/<folder>/`, with the photo page link for each stock photo.
+3. **Admin upload:** product photos can be uploaded directly in Admin → Products once a Firebase project exists.

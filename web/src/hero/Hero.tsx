@@ -4,6 +4,8 @@ import { gsap } from 'gsap';
 import { useSite } from '@/context/Settings';
 import type { Figure } from './HeroScene';
 import { cx } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { categoryImage } from '@/config/imageAssets';
 
 const HeroScene = lazy(() => import('./HeroScene'));
 
@@ -92,7 +94,7 @@ function FallbackStage({ active }: { active: Figure | null }) {
     <div className="absolute inset-0 grid grid-cols-3">
       {panels.map((p, i) => (
         <Link key={p} to={`/shop/${p}`} className="group relative overflow-hidden" aria-label={`Shop ${p}`}>
-          <img src={`/images/editorial/category-${p}.webp`} alt="" fetchPriority={i === 1 ? 'high' : 'auto'}
+          <ResponsiveImage src={categoryImage(p).src} alt="" sizes="34vw" priority={i === 1}
             className={cx('h-full w-full object-cover transition duration-[1200ms] ease-luxe animate-[kb_6s_ease-out_both] group-hover:scale-105', active && active !== p && 'opacity-50')} />
         </Link>
       ))}

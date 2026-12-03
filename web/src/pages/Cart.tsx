@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/firebase';
 import { QtyStepper } from '@/components/QtyStepper';
 import { Seo } from '@/components/Seo';
 import { PageHead } from '@/components/Listing';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 export default function Cart() {
   const cart = useCart();
@@ -106,7 +107,7 @@ function Line({ l }: { l: CartLine }) {
   return (
     <li className="flex gap-5 py-6">
       <Link to={p ? `/product/${p.slug}` : '#'} className="w-28 shrink-0 bg-bone sm:w-36">
-        {l.image ? <img src={l.image} alt={p?.name ?? ''} className="aspect-[4/5] w-full object-cover" /> : <div className="skeleton aspect-[4/5]" />}
+        {l.image ? <ResponsiveImage src={l.image} alt={p?.name ?? ''} sizes="128px" className="aspect-[4/5] w-full object-cover" /> : <div className="skeleton aspect-[4/5]" />}
       </Link>
       <div className="flex flex-1 flex-col gap-3 text-[14px]">
         <div className="flex justify-between gap-4">

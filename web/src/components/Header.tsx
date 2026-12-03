@@ -7,6 +7,8 @@ import { useSite, subcategoriesOf } from '@/context/Settings';
 import { IconBag, IconChevron, IconClose, IconHeart, IconMenu, IconSearch, IconUser } from './Icons';
 import { Modal } from './Modal';
 import { cx } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { categoryImage } from '@/config/imageAssets';
 
 const GENDERS = [
   { id: 'women', label: 'Women' },
@@ -110,7 +112,7 @@ export function Header() {
                 </ul>
               </div>
               <Link to={`/shop/${mega}`} className="group relative block aspect-[16/9] overflow-hidden bg-bone">
-                <img src={`/images/editorial/category-${mega}.webp`} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                 <span className="absolute bottom-5 left-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white">Discover {mega} →</span>
               </Link>
             </div>

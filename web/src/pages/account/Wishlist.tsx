@@ -8,6 +8,7 @@ import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 import { Price } from '@/components/Price';
 import { imageFor } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 export default function Wishlist() {
   const wl = useWishlist();
@@ -39,7 +40,7 @@ function WishItem({ p }: { p: Product }) {
   const v = variants.find((x) => x.id === vid);
   return (
     <li>
-      <Link to={`/product/${p.slug}`}><img src={imageFor(p, v?.colour)} alt={p.name} className="aspect-[4/5] w-full bg-bone object-cover" loading="lazy" /></Link>
+      <Link to={`/product/${p.slug}`}><ResponsiveImage src={imageFor(p, v?.colour)} alt={p.name} sizes="(min-width: 768px) 25vw, 50vw" className="aspect-[4/5] w-full bg-bone object-cover" /></Link>
       <p className="mt-3 text-[13px] font-medium">{p.name}</p>
       <Price p={p} />
       <label className="mt-3 block"><span className="sr-only">Colour and size</span>

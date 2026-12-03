@@ -9,6 +9,8 @@ import { useAuth } from '@/context/Auth';
 import { Seo } from '@/components/Seo';
 import { cx } from '@/lib/util';
 import { EMAIL_RE, normalisePhone } from '@shared';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { SITE_IMAGES } from '@/config/imageAssets';
 
 type Mode = 'signin' | 'register' | 'phone' | 'reset';
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/account');
@@ -25,7 +27,7 @@ export default function Login() {
     <div className="container-x grid min-h-[80vh] items-center gap-12 py-14 lg:grid-cols-2">
       <Seo title={mode === 'register' ? 'Create account' : 'Sign in'} noindex />
       <div className="relative hidden h-full min-h-[560px] overflow-hidden bg-bone lg:block">
-        <img src="/images/editorial/category-women.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <ResponsiveImage src={SITE_IMAGES.login.src} alt="" sizes="50vw" priority className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
         <p className="display absolute bottom-10 left-10 max-w-sm text-4xl text-white">Your DATES account — orders, returns and wishlist in one place.</p>
       </div>

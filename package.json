@@ -19,7 +19,8 @@
     "typecheck": "npm --prefix web run typecheck && npm --prefix functions run typecheck",
     "setup": "node scripts/dev-setup.mjs",
     "mocks": "node scripts/mock-gateways.mjs",
-    "test:int": "npm --prefix functions run test:int"
+    "test:int": "npm --prefix functions run test:int",
+    "images:optimise": "node scripts/optimise-images.mjs"
   },
   "devDependencies": {
     "firebase-admin": "^14.5.1",

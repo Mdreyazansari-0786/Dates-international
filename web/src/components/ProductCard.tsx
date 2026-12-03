@@ -7,6 +7,8 @@ import { IconHeart } from './Icons';
 import { useWishlist } from '@/context/Wishlist';
 import { useToast } from '@/context/Toast';
 import { cx } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { BrandMark, SampleBadge } from '@/components/media/BrandMark';
 
 export function ProductCard({ p, priority, className }: { p: Product; priority?: boolean; className?: string }) {
   const wl = useWishlist();
@@ -23,19 +25,21 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
     <article className={cx('group relative', className)}>
       <Link to={`/product/${p.slug}`} className="block" aria-label={p.name}>
         <div className="relative aspect-[4/5] overflow-hidden bg-bone">
-          <img
-            src={front?.url} alt={front?.alt ?? p.name} width={1200} height={1500}
-            loading={priority ? 'eager' : 'lazy'} decoding="async"
+          <ResponsiveImage
+            src={front?.url} alt={front?.alt ?? p.name} width={1200} height={1500} priority={priority}
+            sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
             className={cx('absolute inset-0 h-full w-full object-cover transition duration-700 ease-luxe', back && 'group-hover:opacity-0', 'group-hover:scale-[1.03]')}
           />
           {back && (
-            <img src={back.url} alt={back.alt} loading="lazy" decoding="async" width={1200} height={1500}
+            <ResponsiveImage src={back.url} alt={back.alt} width={1200} height={1500} sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
               className="absolute inset-0 h-full w-full scale-[1.03] object-cover opacity-0 transition duration-700 ease-luxe group-hover:opacity-100" />
           )}
           <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
             {soldOut ? <Badge dark>Sold out</Badge> : p.newArrival ? <Badge>New</Badge> : null}
             {off > 0 && !soldOut && <Badge sale>-{off}%</Badge>}
+            {p.isDemo && <SampleBadge />}
           </div>
+          <BrandMark src={front?.url} />
         </div>
       </Link>
       <button

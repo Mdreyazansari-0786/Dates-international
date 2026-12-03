@@ -106,6 +106,7 @@ export default function ProductEditor() {
     setF((x) => ({ ...x, images: x.images.filter((_, k) => k !== i) }));
     if (img.url.includes('firebasestorage') || img.url.includes('/o/products')) await deleteObject(ref(storage, img.url)).catch(() => {});
   };
+  const makeMain = (i: number) => setF((x) => { const a = [...x.images]; const [m] = a.splice(i, 1); return { ...x, images: [m, ...a] }; });
   const moveImage = (i: number, d: -1 | 1) => setF((x) => { const a = [...x.images]; const j = i + d; if (j < 0 || j >= a.length) return x; [a[i], a[j]] = [a[j], a[i]]; return { ...x, images: a }; });
 
   const remove = async () => {
@@ -144,7 +145,12 @@ export default function ProductEditor() {
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
               {f.images.map((im, i) => (
                 <div key={im.url + i} className="space-y-1.5 text-[12px]">
-                  <img src={im.url} alt={im.alt} className="aspect-[4/5] w-full object-cover" />
+                  <div className="relative">
+                    <img src={im.url} alt={im.alt} className="aspect-[4/5] w-full object-cover" />
+                    {i === 0
+                      ? <span className="absolute left-1 top-1 bg-ink px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Main</span>
+                      : <button type="button" onClick={() => makeMain(i)} className="absolute left-1 top-1 bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider hover:bg-white">Set as main</button>}
+                  </div>
                   <input className="field h-8 px-2 text-[12px]" value={im.alt} onChange={(e) => setF((x) => ({ ...x, images: x.images.map((m, k) => (k === i ? { ...m, alt: e.target.value } : m)) }))} aria-label="Alt text" placeholder="Alt text" />
                   <select className="field h-8 px-1 text-[12px]" value={im.colour ?? ''} onChange={(e) => setF((x) => ({ ...x, images: x.images.map((m, k) => (k === i ? { ...m, colour: e.target.value || null } : m)) }))} aria-label="Colour"><option value="">Any colour</option>{f.colours.map((c) => <option key={c.key}>{c.name}</option>)}</select>
                   <div className="flex justify-between"><button type="button" onClick={() => moveImage(i, -1)} aria-label="Move left">←</button><button type="button" className="text-sale" onClick={() => void removeImage(i)}>Remove</button><button type="button" onClick={() => moveImage(i, 1)} aria-label="Move right">→</button></div>
@@ -155,7 +161,7 @@ export default function ProductEditor() {
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={(e) => void upload(e.target.files)} disabled={uploading} />
               </label>
             </div>
-            <p className="mt-3 text-[12px] text-smoke">The first image for each colour is shown on product cards; the second appears on hover. Tag each image with its colour.</p>
+            <p className="mt-3 text-[12px] text-smoke">The main image is used in search results, the bag, orders and social sharing. On product cards, the first image tagged with each colour is shown and the second appears on hover. Use ← → to reorder, and tag each image with its colour. Remove deletes the uploaded file; save the product to publish changes.</p>
             <div className="mt-4 flex flex-wrap items-end gap-3">
               <Field label="Video URL (optional)"><input className={`${inputCls} w-96`} value={f.videoUrl ?? ''} onChange={(e) => set('videoUrl', e.target.value || null)} /></Field>
               <label className={btnGhost}>Upload video<input type="file" accept="video/mp4,video/webm" className="sr-only" onChange={(e) => void uploadVideo(e.target.files?.[0])} /></label>

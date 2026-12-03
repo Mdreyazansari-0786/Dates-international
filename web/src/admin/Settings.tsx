@@ -7,6 +7,7 @@ import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
 import { adminApi } from './adminApi';
+import { ImageUploadField } from './ImageUpload';
 import { AdminPage, Field, Panel, Table, Td, btn, btnDanger, btnGhost, inputCls, toPaise, toRupees } from './ui';
 
 type MoneyKey = 'freeShippingThreshold' | 'standardShipping' | 'expressShipping' | 'codFee' | 'codMaxOrderValue';
@@ -78,12 +79,12 @@ export default function Settings() {
         <div className="grid gap-4 md:grid-cols-2">
           {text('promo', 'title', 'Title')}{text('promo', 'subtitle', 'Subtitle')}
           {text('promo', 'cta', 'Button text')}{text('promo', 'href', 'Button link (e.g. /collections/sale)')}
-          {text('promo', 'image', 'Image URL')}
+          <div className="md:col-span-2"><ImageUploadField label="Banner image" aspect="21/9" value={s.promo.image} onChange={(v) => sub('promo', 'image', v)} hint="Wide campaign photo (at least 2000 × 860 px). Text sits on the left, so keep the subject centre or right." /></div>
           <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={s.promo.active} onChange={(e) => sub('promo', 'active', e.target.checked)} /> Show promo banner</label>
         </div>
       </Panel>
       <Panel title="Seasonal collection">
-        <div className="grid gap-4 md:grid-cols-2">{text('seasonal', 'title', 'Title')}{text('seasonal', 'subtitle', 'Subtitle')}{text('seasonal', 'href', 'Link')}{text('seasonal', 'image', 'Image URL')}</div>
+        <div className="grid gap-4 md:grid-cols-2">{text('seasonal', 'title', 'Title')}{text('seasonal', 'subtitle', 'Subtitle')}{text('seasonal', 'href', 'Link')}<div className="md:col-span-2"><ImageUploadField label="Seasonal image" aspect="4/5" value={s.seasonal.image} onChange={(v) => sub('seasonal', 'image', v)} /></div></div>
       </Panel>
       <Panel title="Shipping, COD & returns">
         <div className="grid gap-4 md:grid-cols-3">
@@ -98,7 +99,7 @@ export default function Settings() {
           <Field label="Support email"><input type="email" className={inputCls} value={s.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} /></Field>
           <Field label="Support phone"><input className={inputCls} value={s.supportPhone} onChange={(e) => set('supportPhone', e.target.value)} /></Field>
           {text('seo', 'defaultTitle', 'Default page title')}
-          {text('seo', 'ogImage', 'Default social share image URL')}
+          <ImageUploadField label="Default social share image" aspect="1200/630" value={s.seo.ogImage} onChange={(v) => sub('seo', 'ogImage', v)} hint="Shown when a page is shared on WhatsApp, Facebook or X. 1200 × 630 px." />
           <div className="md:col-span-2">{text('seo', 'defaultDescription', 'Default meta description', true)}</div>
         </div>
       </Panel>

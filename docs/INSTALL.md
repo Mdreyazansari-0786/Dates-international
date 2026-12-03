@@ -61,4 +61,5 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json
 | `npm run build` | Build functions, build web, and copy the HTML shell used by the SEO function |
 | `npm test` | Build functions and run the integration suite inside a fresh emulator (`firebase emulators:exec`). Run `npm run mocks` first. |
 | `npm run test:int` | Run the integration suite against emulators that are already running |
-| `npm run images` | Regenerate the demo product imagery (each image carries the DATES logo) |
+| `npm run images` | Regenerate the old development illustrations (to be retired once licensed photos are in) |
+| `npm run images:optimise` | Optimise licensed photos from `assets-src/` into AVIF/WebP/JPEG and regenerate `docs/IMAGE_LICENSES.md` (see `assets-src/README.md`) |

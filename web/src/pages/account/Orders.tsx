@@ -7,6 +7,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/Auth';
 import { StatusPill } from '@/components/OrderBits';
 import { formatDate } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 export default function Orders() {
   const { user } = useAuth();
@@ -30,7 +31,7 @@ export default function Orders() {
                     <div><p className="font-medium">{o.orderNumber}</p><p className="text-[13px] text-smoke">{formatDate(o.createdAt)} · {o.items.reduce((s, i) => s + i.qty, 0)} items · {formatINR(o.pricing.total)}</p></div>
                     <StatusPill status={o.status} />
                   </div>
-                  <div className="mt-4 flex gap-2">{o.items.slice(0, 5).map((i) => <img key={i.variantId} src={i.image} alt={i.name} className="aspect-[4/5] w-14 object-cover" />)}</div>
+                  <div className="mt-4 flex gap-2">{o.items.slice(0, 5).map((i) => <ResponsiveImage key={i.variantId} src={i.image} alt={i.name} sizes="56px" className="aspect-[4/5] w-14 object-cover" />)}</div>
                 </Link>
               </li>
             ))}

@@ -2,6 +2,7 @@ import type { Order, OrderStatus } from '@shared';
 import { ORDER_STATUS_LABEL, ORDER_TIMELINE, formatINR } from '@shared';
 import { cx, formatDate } from '@/lib/util';
 import { formatAddress } from './AddressForm';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 const TONE: Partial<Record<OrderStatus, string>> = {
   delivered: 'bg-ok text-white', payment_failed: 'bg-sale text-white', cancelled: 'bg-neutral-300', rto: 'bg-sale text-white',
@@ -56,7 +57,7 @@ export function OrderItems({ order }: { order: Order }) {
     <ul className="divide-y divide-line">
       {order.items.map((it) => (
         <li key={it.variantId} className="flex gap-4 py-4 text-[14px]">
-          <img src={it.image} alt="" className="aspect-[4/5] w-16 shrink-0 object-cover" />
+          <ResponsiveImage src={it.image} alt="" sizes="64px" className="aspect-[4/5] w-16 shrink-0 object-cover" />
           <div className="flex-1"><p className="font-medium">{it.name}</p><p className="text-smoke">{it.colour} · {it.size} · Qty {it.qty}</p><p className="text-[12px] text-smoke">SKU {it.sku}</p></div>
           <p>{formatINR(it.lineTotal)}</p>
         </li>

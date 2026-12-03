@@ -11,6 +11,8 @@ import { IconArrow, IconInstagram } from '@/components/Icons';
 import { listProducts, type ProductFilter } from '@/lib/catalog';
 import { useSite, subcategoriesOf } from '@/context/Settings';
 import { SITE_URL } from '@/lib/firebase';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { SITE_IMAGES, categoryImage } from '@/config/imageAssets';
 
 function useProducts(f: ProductFilter, max = 10) {
   const [state, setState] = useState<{ products: Product[]; loading: boolean }>({ products: [], loading: true });
@@ -66,7 +68,7 @@ export default function Home() {
       <section className="py-16 md:py-24" aria-label={settings.seasonal.title}>
         <Reveal className="container-x grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <Link data-reveal to={settings.seasonal.href} className="group relative block min-h-[420px] overflow-hidden bg-bone lg:min-h-[640px]">
-            <img src={settings.seasonal.image} alt={settings.seasonal.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-[1400ms] ease-luxe group-hover:scale-105" />
+            <ResponsiveImage src={settings.seasonal.image || SITE_IMAGES.seasonalBanner.src} alt={settings.seasonal.title} sizes="(min-width: 1024px) 55vw, 100vw" className="absolute inset-0 h-full w-full object-cover transition duration-[1400ms] ease-luxe group-hover:scale-105" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
             <div className="absolute bottom-0 p-8 text-white md:p-12">
               <p className="eyebrow !text-champagne">Seasonal edit</p>
@@ -84,7 +86,7 @@ export default function Home() {
       {/* 10. Promotional banner */}
       {settings.promo.active && (
         <section aria-label={settings.promo.title} className="relative overflow-hidden bg-ink text-white">
-          <img src={settings.promo.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-55" />
+          <ResponsiveImage src={settings.promo.image || SITE_IMAGES.promoBanner.src} alt="" sizes="100vw" className="absolute inset-0 h-full w-full object-cover opacity-55" />
           <Reveal className="container-x relative flex min-h-[420px] flex-col items-start justify-center py-20 md:min-h-[520px]">
             <p data-reveal className="eyebrow !text-champagne">Limited time</p>
             <h2 data-reveal className="display mt-4 max-w-2xl text-5xl md:text-7xl">{settings.promo.title}</h2>
@@ -98,7 +100,7 @@ export default function Home() {
       <section className="py-20 md:py-32" aria-label="Our story">
         <Reveal className="container-x grid items-center gap-12 lg:grid-cols-2 lg:gap-24">
           <div data-reveal className="relative aspect-[4/5] overflow-hidden bg-bone">
-            <img src="/images/editorial/brand-story.webp" alt="DATES studio in Ludhiana" loading="lazy" className="h-full w-full object-cover" />
+            <ResponsiveImage src={SITE_IMAGES.brandStory.src} alt={SITE_IMAGES.brandStory.alt} sizes="(min-width: 1024px) 50vw, 100vw" className="h-full w-full object-cover" />
           </div>
           <div data-reveal className="max-w-xl">
             <p className="eyebrow">Our story</p>
@@ -123,7 +125,7 @@ export default function Home() {
         <Reveal className="grid grid-cols-3 gap-1 md:grid-cols-6" stagger={0.05}>
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <a data-reveal key={i} href="https://instagram.com/" target="_blank" rel="noreferrer noopener" className="group relative aspect-square overflow-hidden bg-bone" aria-label={`Instagram post ${i}`}>
-              <img src={`/images/editorial/social-${i}.webp`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+              <ResponsiveImage src={`/images/editorial/social-${i}.webp`} alt="" sizes="(min-width: 768px) 17vw, 33vw" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
               <span className="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100"><IconInstagram size={28} /></span>
             </a>
           ))}
@@ -158,7 +160,7 @@ function ShopByCategory() {
           {tiles.map((t) => (
             <div data-reveal key={t.id} className="group">
               <Link to={`/shop/${t.id}`} className="relative block aspect-[3/4] overflow-hidden bg-bone">
-                <img src={`/images/editorial/category-${t.id}.webp`} alt={`${t.title}'s collection`} loading="lazy" className="h-full w-full object-cover transition duration-[1200ms] ease-luxe group-hover:scale-105" />
+                <ResponsiveImage src={categoryImage(t.id).src} alt={categoryImage(t.id).alt} sizes="(min-width: 768px) 33vw, 100vw" className="h-full w-full object-cover transition duration-[1200ms] ease-luxe group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent" />
                 <div className="absolute bottom-6 left-6 text-white">
                   <h3 className="display text-4xl">{t.title}</h3>
@@ -183,7 +185,7 @@ function CollectionBand({ gender, title, copy, products, loading, flip }: { gend
     <section className="py-12 md:py-16" aria-label={title}>
       <Reveal className={`container-x grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10 ${flip ? 'lg:[&>*:first-child]:order-2' : ''}`}>
         <Link data-reveal to={`/shop/${gender}`} className="group relative block min-h-[360px] overflow-hidden bg-ink text-white">
-          <img src={`/images/editorial/category-${gender}.webp`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80 transition duration-[1400ms] group-hover:scale-105" />
+          <ResponsiveImage src={categoryImage(gender).src} alt="" sizes="(min-width: 1024px) 33vw, 100vw" className="absolute inset-0 h-full w-full object-cover opacity-80 transition duration-[1400ms] group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
           <div className="absolute bottom-0 p-8">
             <h2 className="display text-3xl md:text-4xl">{title}</h2>

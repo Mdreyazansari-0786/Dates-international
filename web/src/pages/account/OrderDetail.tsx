@@ -12,6 +12,7 @@ import { PageLoader } from '@/components/Layout';
 import { Modal } from '@/components/Modal';
 import { OrderAddress, OrderItems, OrderTotals, PAYMENT_LABEL, StatusPill, Timeline } from '@/components/OrderBits';
 import { formatDate } from '@/lib/util';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 interface Shipment { awb?: string; courierName?: string; trackingUrl?: string; lastStatus?: string; events?: { status: string; at: number; location?: string }[] }
 
@@ -150,7 +151,7 @@ function ReturnDialog({ open, onClose, order }: { open: boolean; onClose: () => 
         <ul className="divide-y divide-line">
           {order.items.map((it) => (
             <li key={it.variantId} className="flex items-center gap-4 py-3 text-[14px]">
-              <img src={it.image} alt="" className="aspect-[4/5] w-12 object-cover" />
+              <ResponsiveImage src={it.image} alt="" sizes="48px" className="aspect-[4/5] w-12 object-cover" />
               <span className="flex-1">{it.name}<span className="block text-[12px] text-smoke">{it.colour} · {it.size}</span></span>
               <label className="text-[13px]">Qty&nbsp;
                 <select value={qty[it.variantId] ?? 0} onChange={(e) => setQty({ ...qty, [it.variantId]: Number(e.target.value) })} className="h-9 border border-line px-2">
