@@ -1,0 +1,135 @@
+rules_version = '2';
+
+// DATES — Firestore security rules.
+// Principle: the browser may read public catalogue data and its owner's own documents.
+// Anything that moves money, stock or order state is written only by Cloud Functions (Admin SDK bypasses rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function nowish(ms) { return ms is int && ms > request.time.toMillis() - 120000 && ms < request.time.toMillis() + 120000; }
+    // fields maintained by Cloud Functions only
+    function systemProductFields() { return ['ratingAvg', 'ratingCount', 'totalStock', 'soldCount']; }
+
+    // ---------- catalogue ----------
+    match /products/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.slug is string && request.resource.data.slug.matches('^[a-z0-9-]+$')
+        && request.resource.data.price is int && request.resource.data.price > 0
+        && (request.resource.data.salePrice == null || (request.resource.data.salePrice is int && request.resource.data.salePrice < request.resource.data.price))
+        && request.resource.data.published is bool;
+      allow update: if isAdmin()
+        && !changed().hasAny(systemProductFields())
+        && request.resource.data.price is int && request.resource.data.price > 0
+        && (request.resource.data.salePrice == null || (request.resource.data.salePrice is int && request.resource.data.salePrice < request.resource.data.price));
+      allow delete: if isAdmin();
+    }
+
+    match /productVariants/{id} {
+      allow read: if true;
+      allow create: if isAdmin() && request.resource.data.stock is int && request.resource.data.stock >= 0
+        && request.resource.data.productId is string && request.resource.data.sku is string;
+      // stock changes must go through the adminAdjustStock function (audited in inventoryMovements)
+      allow update: if isAdmin() && !changed().hasAny(['stock', 'productId']);
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /coupons/{code} {
+      allow read: if isAdmin(); // codes are validated through the validateCoupon function
+      allow create, update: if isAdmin()
+        && request.resource.data.type in ['percent', 'fixed']
+        && request.resource.data.value is int && request.resource.data.value > 0
+        && (request.resource.data.type == 'fixed' || request.resource.data.value <= 100);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- customer-owned ----------
+    match /users/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow update: if isUser(uid)
+        && changed().hasOnly(['name', 'phone', 'addresses', 'marketingConsent', 'updatedAt'])
+        && (!('addresses' in request.resource.data) || request.resource.data.addresses.size() <= 10)
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 80));
+      allow create, delete: if false; // created by ensureProfile
+    }
+
+    match /carts/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow create: if isUser(uid) && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 30 && nowish(request.resource.data.updatedAt);
+      allow update: if isUser(uid) && changed().hasOnly(['items', 'updatedAt'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 30 && nowish(request.resource.data.updatedAt);
+      allow delete: if isUser(uid);
+    }
+
+    match /wishlists/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow create, update: if isUser(uid) && request.resource.data.keys().hasOnly(['productIds', 'updatedAt'])
+        && request.resource.data.productIds is list && request.resource.data.productIds.size() <= 200;
+      allow delete: if isUser(uid);
+    }
+
+    match /orders/{id} {
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false; // createOrder / verifyPayment / admin functions only
+    }
+
+    match /shipments/{orderId} {
+      allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /returns/{id} {
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false; // requestReturn / adminUpdateReturn
+    }
+
+    match /refunds/{id} {
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+
+    match /reviews/{id} {
+      allow read: if resource.data.status == 'approved' || (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if false; // submitReview validates verified purchase
+      allow update: if isAdmin() && changed().hasOnly(['status', 'moderatedAt', 'moderatedBy'])
+        && request.resource.data.status in ['approved', 'rejected', 'pending'];
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{id} {
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- admin-only / system ----------
+    match /payments/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /paymentAttempts/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /inventoryMovements/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /abandonedCarts/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /adminUsers/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /newsletter/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /supportTickets/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() && changed().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow create, delete: if false;
+    }
+    // checkoutKeys, couponUsage, rateLimits, webhookEvents, system: server only
+    match /{document=**} { allow read, write: if false; }
+  }
+}

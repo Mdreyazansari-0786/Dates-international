@@ -1,0 +1,28 @@
+node_modules/
+dist/
+functions/lib/
+*.log
+.DS_Store
+
+# local secrets & environment — never commit
+.env
+.env.local
+.env.*.local
+web/.env.local
+functions/.secret.local
+functions/.env.local
+service-account*.json
+*-firebase-adminsdk-*.json
+
+# emulator state
+.emulator-data/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log
+.firebase/
+
+# test output
+test-results/
+playwright-report/

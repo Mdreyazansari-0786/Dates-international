@@ -1,0 +1,71 @@
+import { describe, it, expect, afterAll } from 'vitest';
+import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
+import { newClient, cleanup, makeProduct, address, key, adb } from './helpers';
+
+afterAll(cleanup);
+
+describe('Firestore security rules', () => {
+  it('customers cannot create or edit orders, payments or stock', async () => {
+    const c = await newClient();
+    const p = await makeProduct();
+    await expect(setDoc(doc(c.db, 'orders', 'fake'), { userId: c.uid, status: 'payment_confirmed', paymentStatus: 'paid' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(addDoc(collection(c.db, 'payments'), { orderId: 'x' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(c.db, 'productVariants', p.variants[0]), { stock: 999 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(c.db, 'products', p.id), { price: 1 })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('customers can read only their own orders', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const p = await makeProduct();
+    const r = await a.call<any>('createOrder', { items: [{ productId: p.id, variantId: p.variants[0], qty: 1 }], address, email: a.email, phone: '9876543210', shippingMethod: 'standard', paymentMethod: 'cod', idempotencyKey: key() });
+    expect((await getDoc(doc(a.db, 'orders', r.orderId))).exists()).toBe(true);
+    await expect(getDoc(doc(b.db, 'orders', r.orderId))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(a.db, 'orders', r.orderId), { status: 'delivered' })).rejects.toMatchObject({ code: 'permission-denied' });
+    const mine = await getDocs(query(collection(a.db, 'orders'), where('userId', '==', a.uid)));
+    expect(mine.size).toBe(1);
+    await expect(getDocs(collection(b.db, 'orders'))).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('coupons are hidden from customers; carts are private and timestamped', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    await expect(getDocs(collection(a.db, 'coupons'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now() });
+    await expect(getDoc(doc(b.db, 'carts', a.uid))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: 1 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), recoverySentAt: 0 }, { merge: true })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('admins manage catalogue but stock still goes through the audited function', async () => {
+    const admin = await newClient({ admin: true });
+    const p = await makeProduct({ stock: [3] });
+    await updateDoc(doc(admin.db, 'products', p.id), { price: 199900, updatedAt: Date.now() });
+    await expect(updateDoc(doc(admin.db, 'productVariants', p.variants[0]), { stock: 50 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(admin.db, 'products', p.id), { ratingAvg: 5 })).rejects.toMatchObject({ code: 'permission-denied' });
+    const r = await admin.call<any>('adminAdjustStock', { variantId: p.variants[0], mode: 'delta', value: 7, note: 'restock' });
+    expect(r.stock).toBe(10);
+    const moves = await getDocs(query(collection(admin.db, 'inventoryMovements'), where('variantId', '==', p.variants[0])));
+    expect(moves.docs.some((d) => d.data().type === 'adjust' && d.data().delta === 7)).toBe(true);
+    await expect(admin.call('adminAdjustStock', { variantId: p.variants[0], mode: 'set', value: -1 })).rejects.toThrow();
+  });
+
+  it('unpublished products are invisible to the public; reviews need approval to be public', async () => {
+    const c = await newClient();
+    const p = await makeProduct();
+    await adb.collection('products').doc(p.id).update({ published: false });
+    await expect(getDoc(doc(c.db, 'products', p.id))).rejects.toMatchObject({ code: 'permission-denied' });
+    await adb.collection('reviews').doc(`r-${p.id}`).set({ productId: p.id, userId: 'someone', status: 'pending', rating: 5 });
+    await expect(getDoc(doc(c.db, 'reviews', `r-${p.id}`))).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('only the owner can grant admin access', async () => {
+    const admin = await newClient({ admin: true });
+    const owner = await newClient({ owner: true });
+    const target = await newClient();
+    await expect(admin.call('setAdminRole', { email: target.email, admin: true })).rejects.toThrow(/owner/);
+    await owner.call('setAdminRole', { email: target.email, admin: true });
+    await target.auth.currentUser!.getIdToken(true);
+    expect((await target.auth.currentUser!.getIdTokenResult()).claims.admin).toBe(true);
+  });
+});

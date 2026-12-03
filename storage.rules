@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+
+    // Product media: public read, admin upload of images (≤10 MB) and videos (≤60 MB)
+    match /products/{productId}/{file} {
+      allow read: if true;
+      allow write: if isAdmin() && (
+        (request.resource.contentType.matches('image/.*') && request.resource.size < 10 * 1024 * 1024) ||
+        (request.resource.contentType.matches('video/.*') && request.resource.size < 60 * 1024 * 1024));
+      allow delete: if isAdmin();
+    }
+    // Banners / editorial content
+    match /content/{file} {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.contentType.matches('image/.*') && request.resource.size < 10 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
