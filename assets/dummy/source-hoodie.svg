@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 555" width="400" height="555">
+<rect width="400" height="555" fill="#f1f0ee"/><path d="M200.0 40 L200.0 70 M170.0 85 L200.0 60 L230.0 85" stroke="#8a7a66" stroke-width="5" fill="none"/>
+<path d="M140.0 120 Q200.0 30 260.0 120 Z" fill="#a7a8aa"/><path d="M50.0 120 L140.0 95 Q200.0 125 260.0 95 L350.0 120 L390.0 300 L330.0 310 L320.0 465 L80.0 465 L70.0 310 L10.0 300 Z" fill="#a7a8aa" stroke="#00000022" stroke-width="3"/>
+<text x="200.0" y="277.5" font-family="Helvetica,Arial,sans-serif" font-size="30" text-anchor="middle" fill="#151413">HOODIE</text>
+<text x="200.0" y="525" font-family="Helvetica,Arial,sans-serif" font-size="22" letter-spacing="3" text-anchor="middle" fill="#66625c">HOODIE</text>
+</svg>

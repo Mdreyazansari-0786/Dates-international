@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1956" width="1100" height="1956">
+<path d="M330 420 Q270 440 250 560 L215 1010 Q212 1050 250 1052 L300 1050 L340 640 Z" fill="#1d1d1d"/>
+<path d="M770 420 Q830 440 850 560 L885 1010 Q888 1050 850 1052 L800 1050 L760 640 Z" fill="#1d1d1d"/>
+<circle cx="262" cy="1080" r="38" fill="#8a5a3c"/><circle cx="838" cy="1080" r="38" fill="#8a5a3c"/>
+<rect x="505" y="320" width="90" height="90" fill="#8a5a3c"/>
+<path d="M330 420 Q550 360 770 420 L800 1040 L300 1040 Z" fill="#1d1d1d"/>
+<path d="M310 1020 L790 1020 L860 1850 L590 1850 L550 1180 L510 1850 L240 1850 Z" fill="#c9d3dc"/>
+<rect x="225" y="1840" width="300" height="110" rx="45" fill="#f7f7f7" stroke="#00000022" stroke-width="6"/>
+<rect x="575" y="1840" width="300" height="110" rx="45" fill="#f7f7f7" stroke="#00000022" stroke-width="6"/>
+<ellipse cx="550" cy="225" rx="115" ry="135" fill="#8a5a3c"/>
+<path d="M432 200 Q440 70 560 80 Q680 85 670 210 Q640 140 550 145 Q470 145 432 200 Z" fill="#141414"/>
+<text x="550" y="720" font-family="Helvetica,Arial,sans-serif" font-size="64" letter-spacing="8" text-anchor="middle" fill="#ffffff">LOOK 04</text>
+</svg>
