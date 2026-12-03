@@ -87,15 +87,16 @@ function Contact() {
   const { user, profile } = useAuth();
   const [f, setF] = useState({ name: profile?.name ?? '', email: user?.email ?? '', orderNumber: '', message: '' });
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [ref, setRef] = useState('');
   const [err, setErr] = useState('');
-  if (state === 'done') return <p className="bg-bone p-6">Thank you, we have received your message and will reply by email within one working day.</p>;
+  if (state === 'done') return <p className="bg-bone p-6">Thank you, we have received your message (reference <strong>{ref}</strong>) and will reply by email within one working day. A confirmation has been sent to {f.email}.</p>;
   return (<>
     <p>Email <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a> or call {settings.supportPhone} (Mon–Sat, 10am–7pm IST). Or send us a message:</p>
     <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault(); setErr('');
       if (f.name.trim().length < 2 || !EMAIL_RE.test(f.email.trim()) || f.message.trim().length < 5) return setErr('Please fill in your name, a valid email and your message.');
       setState('busy');
-      try { await api.contactSupport({ name: f.name.trim(), email: f.email.trim(), orderNumber: f.orderNumber.trim() || undefined, message: f.message.trim() }); setState('done'); }
+      try { const r = await api.contactSupport({ name: f.name.trim(), email: f.email.trim(), orderNumber: f.orderNumber.trim() || undefined, message: f.message.trim() }); setRef(r.reference); setState('done'); }
       catch (e2) { setErr(errorMessage(e2)); setState('idle'); }
     }}>
       <div><label className="label" htmlFor="ct-name">Name</label><input id="ct-name" className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
@@ -112,6 +113,7 @@ function Privacy() {
     <p><em>This policy is a starting template and must be reviewed by the business and its legal adviser before launch.</em></p>
     <h2>What we collect</h2><ul><li>Account details: name, email, mobile number and saved addresses.</li><li>Order details: items, delivery address, payment status (we never receive or store card numbers — payments are handled by Razorpay).</li><li>Technical data needed to run the site securely.</li></ul>
     <h2>How we use it</h2><ul><li>To process, deliver and support your orders (shared with our courier partners via Shiprocket only as needed for delivery).</li><li>To send order and delivery updates.</li><li>To send marketing emails and bag reminders <strong>only if you opt in</strong>. You can opt out from your profile or any email.</li></ul>
+    <h2>Cookies and analytics</h2><p>The site stores your bag, wishlist and sign-in on your device so they work. If you allow it, we also use <strong>Google Analytics</strong> cookies to understand which pages and products are viewed and how checkout performs (no advertising cookies, IP addresses anonymised). Analytics loads only after you choose “Allow analytics”, and you can change your choice any time with “Cookie settings” at the bottom of every page.</p>
     <h2>Your choices</h2><p>You can view and update your details in your account, and ask us to export or delete your data by contacting customer care.</p>
     <h2>Security</h2><p>Data is stored in Google Firebase with access rules that let you see only your own orders and details.</p>
   </>);

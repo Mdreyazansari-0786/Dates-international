@@ -11,6 +11,7 @@ import { api, type Quote, type Serviceability } from '@/lib/api';
 import { db, errorMessage } from '@/lib/firebase';
 import { usePayment } from '@/lib/usePayment';
 import { uid, cx } from '@/lib/util';
+import { track } from '@/lib/analytics';
 import { AddressForm, emptyAddress, formatAddress, validateAddress } from '@/components/AddressForm';
 import { Seo } from '@/components/Seo';
 import { Logo } from '@/components/Header';
@@ -24,6 +25,7 @@ export default function Checkout() {
   // The server empties the bag as soon as it creates the order; keep the form (and its payment dialog)
   // mounted until the payment step has finished and we navigate away.
   const [inFlight, setInFlight] = useState(false);
+  useEffect(() => { track('begin_checkout', { currency: 'INR', items: cart.items.map((i) => ({ item_id: i.variantId, quantity: i.qty })) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (authLoading || !cart.ready) return <div className="min-h-[60vh]" />;
   if (!cart.items.length && !inFlight) {
     return <div className="container-x py-24 text-center"><Seo title="Checkout" noindex /><h1 className="display text-3xl">Your bag is empty</h1><Link to="/" className="btn-dark mt-8">Continue shopping</Link></div>;

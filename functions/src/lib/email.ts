@@ -11,6 +11,8 @@ export interface OutboundMessage {
   userId?: string | null;
   orderId?: string | null;
   dedupeKey?: string; // prevents sending the same message twice
+  /** Marketing email only: one-click unsubscribe link (also sent as the List-Unsubscribe header). */
+  unsubscribeUrl?: string;
 }
 
 interface ProviderResult {
@@ -33,7 +35,10 @@ const resend: MessageProvider = {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: cfg(EMAIL_FROM), to: [msg.to], subject: msg.subject, html: msg.html }),
+      body: JSON.stringify({
+        from: cfg(EMAIL_FROM), to: [msg.to], subject: msg.subject, html: msg.html,
+        ...(msg.unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${msg.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
+      }),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     // Only a 2xx with an id from the provider counts as "sent" (accepted by the provider).
@@ -95,6 +100,9 @@ function base(msg: OutboundMessage) {
 // ---------- templates ----------
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** Make an image or link absolute for email clients (site paths get the site URL; Storage URLs are already absolute). */
+export const absUrl = (u: string) => (/^https?:\/\//.test(u) ? u : `${cfg(SITE_URL)}${u.startsWith('/') ? '' : '/'}${u}`);
+
 export function layout(title: string, inner: string) {
   const site = cfg(SITE_URL);
   return `<!doctype html><html><body style="margin:0;background:#f4f2ee;font-family:Helvetica,Arial,sans-serif;color:#111">
@@ -132,10 +140,9 @@ const STATUS_COPY: Partial<Record<Order['status'], [string, string]>> = {
   delivered: ['Delivered', 'Your order has been delivered. We hope you love it.'],
   cancelled: ['Your order was cancelled', 'Your order has been cancelled. If you paid online, any refund due will be processed to your original payment method.'],
   return_requested: ['Return request received', 'We have received your return request and will review it shortly.'],
-  return_approved: ['Return approved', 'Your return is approved. Our courier partner will collect the items.'],
-  return_picked_up: ['Return picked up', 'Your return has been picked up.'],
-  refund_initiated: ['Refund initiated', 'Your refund has been initiated. It usually reaches your account within 5–7 working days.'],
-  refunded: ['Refund completed', 'Your refund has been processed.'],
+  return_approved: ['Return approved', 'Your return is approved. We will email you the courier pickup details shortly.'],
+  return_picked_up: ['Return picked up', 'Your return has been picked up. We will refund you once it reaches us and passes inspection.'],
+  // Refunds get their own email with the amount (see onRefundWritten), including partial refunds that do not change the order status.
   rto: ['Delivery unsuccessful', 'The courier could not deliver your order and it is being returned to us. Our team will contact you.'],
 };
 
@@ -144,10 +151,21 @@ export function statusEmail(order: Order) {
   if (!copy) return null;
   const [subject, line] = copy;
   const tracking = order.shipment?.awb
-    ? `<p style="font-size:13px">Courier: ${esc(order.shipment.courierName || '')} · AWB <b>${esc(order.shipment.awb)}</b>${order.shipment.trackingUrl ? ` · <a href="${order.shipment.trackingUrl}">Track</a>` : ''}</p>`
+    ? `<p style="font-size:13px">Courier: ${esc(order.shipment.courierName || '')} · AWB <b>${esc(order.shipment.awb)}</b>${order.shipment.trackingUrl && /^https:\/\//.test(order.shipment.trackingUrl) ? ` · <a href="${esc(order.shipment.trackingUrl)}">Track</a>` : ''}</p>`
     : '';
   return {
     subject: `${subject} · ${order.orderNumber}`,
     html: layout(subject, `<p style="font-size:14px;line-height:1.6">${line}</p><p style="font-size:13px;color:#777">Order ${order.orderNumber} · ${ORDER_STATUS_LABEL[order.status]}</p>${tracking}${orderSummaryHtml(order)}`),
   };
+}
+
+/** One-click unsubscribe link for marketing email. The token maps to the user only on the server. */
+export async function unsubscribeUrl(uid: string) {
+  const existing = await db.collection('unsubscribeTokens').where('uid', '==', uid).limit(1).get();
+  let token = existing.docs[0]?.id;
+  if (!token) {
+    token = (await import('node:crypto')).randomBytes(24).toString('base64url');
+    await db.collection('unsubscribeTokens').doc(token).set({ uid, createdAt: Date.now() });
+  }
+  return `${cfg(SITE_URL)}/unsubscribe?t=${token}`;
 }

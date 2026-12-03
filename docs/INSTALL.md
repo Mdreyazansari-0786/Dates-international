@@ -63,6 +63,7 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json
 | `npm test` | Build functions and run the integration suite inside a fresh emulator (`firebase emulators:exec`). Run `npm run mocks` first. |
 | `npm run test:int` | Run the integration suite against emulators that are already running |
 | `npm run e2e:admin` | Browser test of the admin panel: products, photos, variants, stock, orders, shipping, payments, refunds, returns, categories, coupons, reviews, customers, reports, homepage banner and the media library (same prerequisites as `npm run e2e:shipping`) |
+| `npm run e2e:extras` | Browser test of the Phase 9 features: wishlist, reviews, return request and courier pickup, notifications, help chat and contact form, social links, analytics consent and events, unsubscribe (same prerequisites as `npm run e2e:shipping`) |
 | `npm run e2e:shipping` | Browser test of the admin shipping flow: Shiprocket setup check, courier rates, shipment + AWB, label, tracking update, and the customer's tracking view on mobile (needs `npm run mocks` as well) |
 | `npm run e2e:auth` | Browser test of sign-up, email verification, wrong password, password reset, phone OTP, Google, and the /account and /admin guards (same prerequisites as `npm run e2e`) |
 | `npm run e2e` | Browser test of the whole customer flow (needs emulators, `npm run mocks`, `npm run seed` and `npm run dev` running, plus Playwright: `npm i -D playwright && npx playwright install chromium`) |

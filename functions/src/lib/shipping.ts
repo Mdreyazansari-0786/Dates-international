@@ -22,7 +22,7 @@ export interface CreatedShipment {
   shipmentId: string;
 }
 export interface AwbResult { awb: string; courierName: string; courierId: number | null }
-export interface PickupLocation { name: string; pincode: string; city: string; state: string; active: boolean }
+export interface PickupLocation { name: string; pincode: string; city: string; state: string; active: boolean; address: string; address2: string; phone: string; contactName: string; email: string }
 export interface TrackingEvent { status: string; at: number; location?: string; activity?: string }
 
 export interface ShippingProvider {
@@ -32,7 +32,9 @@ export interface ShippingProvider {
   pickupLocations(): Promise<PickupLocation[]>;
   /** channelOrderId is our reference at the courier; it changes when a cancelled shipment is re-created. */
   createShipment(order: Order, parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }, channelOrderId?: string): Promise<CreatedShipment>;
-  assignAwb(shipmentId: string, courierId?: number | null): Promise<AwbResult>;
+  assignAwb(shipmentId: string, courierId?: number | null, isReturn?: boolean): Promise<AwbResult>;
+  /** Reverse pickup: the courier collects returned items from the customer and brings them to our pickup address. */
+  createReturn(order: Order, items: { variantId: string; qty: number }[], warehouse: PickupLocation, parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }, channelOrderId: string): Promise<CreatedShipment>;
   generateLabel(shipmentId: string): Promise<string | null>;
   generateManifest(shipmentId: string): Promise<string | null>;
   schedulePickup(shipmentId: string): Promise<void>;
@@ -125,6 +127,8 @@ export const shiprocket: ShippingProvider = {
     return (r.data?.shipping_address ?? []).map((a) => ({
       name: String(a.pickup_location ?? ''), pincode: String(a.pin_code ?? ''), city: String(a.city ?? ''), state: String(a.state ?? ''),
       active: a.status === undefined || Number(a.status) === 2 || Number(a.status) === 1,
+      address: String(a.address ?? ''), address2: String(a.address_2 ?? ''), phone: String(a.phone ?? ''),
+      contactName: String(a.name ?? 'DATES'), email: String(a.email ?? ''),
     }));
   },
 
@@ -167,9 +171,50 @@ export const shiprocket: ShippingProvider = {
     return { providerOrderId: String(r.order_id), shipmentId: String(r.shipment_id) };
   },
 
-  async assignAwb(shipmentId, courierId) {
+  async createReturn(order, items, warehouse, parcel, channelOrderId) {
+    const a = order.shippingAddress;
+    const lines = items.map((it) => ({ it, line: order.items.find((l) => l.variantId === it.variantId) })).filter((x) => x.line);
+    type R = { order_id?: number; shipment_id?: number; status?: string; message?: string };
+    // Field names follow Shiprocket's "create return order" API. Not yet verified against a real account: see TESTING.md.
+    const r = await sr<R>('POST', '/orders/create/return', {
+      order_id: channelOrderId,
+      order_date: srDate(Date.now()),
+      channel_id: '',
+      pickup_customer_name: a.name.split(/\s+/)[0],
+      pickup_last_name: a.name.split(/\s+/).slice(1).join(' ') || '.',
+      pickup_address: a.line1,
+      pickup_address_2: [a.line2, a.landmark].filter(Boolean).join(', '),
+      pickup_city: a.city,
+      pickup_state: a.state,
+      pickup_country: 'India',
+      pickup_pincode: a.pincode,
+      pickup_email: order.email,
+      pickup_phone: a.phone.replace(/\D/g, '').slice(-10),
+      shipping_customer_name: warehouse.contactName || 'DATES',
+      shipping_last_name: 'Returns',
+      shipping_address: warehouse.address,
+      shipping_address_2: warehouse.address2,
+      shipping_city: warehouse.city,
+      shipping_state: warehouse.state,
+      shipping_country: 'India',
+      shipping_pincode: warehouse.pincode,
+      shipping_email: warehouse.email,
+      shipping_phone: warehouse.phone.replace(/\D/g, '').slice(-10),
+      order_items: lines.map(({ it, line }) => ({ name: `${line!.name} (${line!.colour}/${line!.size})`, sku: line!.sku, units: it.qty, selling_price: line!.unitPrice / 100, qc_enable: false })),
+      payment_method: 'PREPAID',
+      sub_total: lines.reduce((s, { it, line }) => s + (line!.unitPrice * it.qty) / 100, 0),
+      length: parcel.lengthCm,
+      breadth: parcel.breadthCm,
+      height: parcel.heightCm,
+      weight: parcel.weightKg,
+    });
+    if (!r.order_id || !r.shipment_id) throw new Error(`Shiprocket did not create the return pickup: ${r.message || JSON.stringify(r)}`);
+    return { providerOrderId: String(r.order_id), shipmentId: String(r.shipment_id) };
+  },
+
+  async assignAwb(shipmentId, courierId, isReturn) {
     type R = { awb_assign_status?: number; response?: { data?: { awb_code?: string; courier_name?: string; courier_company_id?: number } }; message?: string };
-    const r = await sr<R>('POST', '/courier/assign/awb', { shipment_id: shipmentId, ...(courierId ? { courier_id: courierId } : {}) });
+    const r = await sr<R>('POST', '/courier/assign/awb', { shipment_id: shipmentId, ...(courierId ? { courier_id: courierId } : {}), ...(isReturn ? { is_return: 1 } : {}) });
     const d = r.response?.data;
     if (!d?.awb_code) throw new Error(`AWB not assigned: ${r.message || 'no AWB returned'}`);
     return { awb: d.awb_code, courierName: d.courier_name || '', courierId: d.courier_company_id ?? null };

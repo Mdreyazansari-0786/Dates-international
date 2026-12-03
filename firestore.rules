@@ -50,12 +50,17 @@ service cloud.firestore {
 
     // Links shown on the homepage must stay on this site or use https (no javascript: or protocol-relative URLs).
     function safeLink(v) { return v == null || v == '' || v.matches('^/([^/].*)?$') || v.matches('^https://.+'); }
+    function httpsLink(v) { return v == null || v == '' || v.matches('^https://[^/]+.*'); }
     match /settings/{id} {
       allow read: if true;
       allow write: if isAdmin() && (id != 'site' || (
         safeLink(request.resource.data.get('hero', {}).get('ctaHref', ''))
         && safeLink(request.resource.data.get('promo', {}).get('href', ''))
-        && safeLink(request.resource.data.get('seasonal', {}).get('href', ''))));
+        && safeLink(request.resource.data.get('seasonal', {}).get('href', ''))
+        && httpsLink(request.resource.data.get('social', {}).get('instagram', ''))
+        && httpsLink(request.resource.data.get('social', {}).get('facebook', ''))
+        && httpsLink(request.resource.data.get('social', {}).get('youtube', ''))
+        && request.resource.data.get('analyticsId', '').matches('^(G-[A-Z0-9]{4,20})?$')));
     }
 
     match /coupons/{code} {

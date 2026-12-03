@@ -40,6 +40,6 @@ export const api = {
   requestReturn: callable<{ orderId: string; items: { variantId: string; qty: number }[]; reason: string; comment?: string }, { returnId: string }>('requestReturn'),
   submitReview: callable<{ productId: string; rating: number; title: string; body: string }, { ok: boolean; verifiedPurchase: boolean; status: string }>('submitReview'),
   subscribeNewsletter: callable<{ email: string; consent: true }, { ok: boolean }>('subscribeNewsletter'),
-  contactSupport: callable<{ name: string; email: string; orderNumber?: string; message: string; transcript?: { from: 'user' | 'bot'; text: string }[] }, { ok: boolean; ticketId: string }>('contactSupport'),
+  contactSupport: callable<{ name: string; email: string; orderNumber?: string; message: string; transcript?: { from: 'user' | 'bot'; text: string }[] }, { ok: boolean; ticketId: string; reference: string }>('contactSupport'),
   supportChat: callable<{ message: string }, ChatReply>('supportChat'),
 };

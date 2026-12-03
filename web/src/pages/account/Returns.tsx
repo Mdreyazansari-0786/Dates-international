@@ -6,11 +6,13 @@ import { RETURN_STATUS_LABEL, formatINR } from '@shared';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/context/Auth';
 import { formatDate } from '@/lib/util';
+import { useSite } from '@/context/Settings';
 
-interface Refund { id: string; orderId: string; amount: number; status: string; provider: string; createdAt: number }
+interface Refund { id: string; orderId: string; orderNumber?: string; amount: number; status: string; provider: string; createdAt: number }
 
 export default function Returns() {
   const { user } = useAuth();
+  const { settings } = useSite();
   const [returns, setReturns] = useState<ReturnRequest[] | null>(null);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   useEffect(() => {
@@ -24,7 +26,7 @@ export default function Returns() {
     <div className="space-y-12">
       <div>
         <h1 className="display mb-3 text-4xl">Returns &amp; refunds</h1>
-        <p className="text-[14px] text-smoke">Start a return from the order page within 15 days of delivery. <Link to="/help/returns" className="link">How returns work</Link></p>
+        <p className="text-[14px] text-smoke">Start a return from the order page within {settings.returnWindowDays} days of delivery. <Link to="/help/returns" className="link">How returns work</Link></p>
       </div>
       <section>
         <h2 className="label">Return requests</h2>
@@ -32,7 +34,7 @@ export default function Returns() {
           <ul className="divide-y divide-line border-y border-line">
             {returns.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-4 text-[14px]">
-                <div><Link to={`/account/orders/${r.orderId}`} className="font-medium link">{r.orderNumber}</Link><p className="text-smoke">{formatDate(r.createdAt)} · {r.reason} · {r.items.reduce((s, i) => s + i.qty, 0)} item(s)</p></div>
+                <div><Link to={`/account/orders/${r.orderId}`} className="font-medium link">{r.orderNumber}</Link><p className="text-smoke">{formatDate(r.createdAt)} · {r.reason} · {r.items.reduce((s, i) => s + i.qty, 0)} item(s)</p>{r.pickup?.status === 'booked' && <p className="text-[13px]">Pickup: {r.pickup.courierName} · AWB {r.pickup.awb}{r.pickup.lastStatus ? ` · ${r.pickup.lastStatus}` : ''}</p>}</div>
                 <span className="bg-bone px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]">{RETURN_STATUS_LABEL[r.status]}</span>
               </li>
             ))}
@@ -45,9 +47,9 @@ export default function Returns() {
           <ul className="divide-y divide-line border-y border-line">
             {refunds.map((r) => (
               <li key={r.id} className="flex flex-wrap justify-between gap-3 py-4 text-[14px]">
-                <Link to={`/account/orders/${r.orderId}`} className="link">Order</Link>
+                <Link to={`/account/orders/${r.orderId}`} className="link">{r.orderNumber ?? 'Order'}</Link>
                 <span>{formatINR(r.amount)} · {r.provider === 'manual' ? 'Bank transfer / UPI' : 'Original payment method'}</span>
-                <span className="text-smoke">{r.status} · {formatDate(r.createdAt)}</span>
+                <span className="text-smoke">{r.status === 'processed' ? 'Refunded' : r.status === 'pending' ? 'In progress' : 'Failed — our team will contact you'} · {formatDate(r.createdAt)}</span>
               </li>
             ))}
           </ul>

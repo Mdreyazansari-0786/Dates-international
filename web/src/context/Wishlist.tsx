@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from './Auth';
+import { track } from '@/lib/analytics';
 
 const LOCAL = 'dates.wishlist';
 interface WishlistState { ids: string[]; has: (id: string) => boolean; toggle: (id: string) => boolean; remove: (id: string) => void }
@@ -45,7 +46,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return {
       ids,
       has: (id) => ids.includes(id),
-      toggle: (id) => { const on = !ids.includes(id); save(on ? [id, ...ids] : ids.filter((x) => x !== id)); return on; },
+      toggle: (id) => { const on = !ids.includes(id); save(on ? [id, ...ids] : ids.filter((x) => x !== id)); if (on) track('add_to_wishlist', { items: [{ item_id: id }] }); return on; },
       remove: (id) => save(ids.filter((x) => x !== id)),
     };
   }, [ids]);

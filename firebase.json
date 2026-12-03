@@ -23,6 +23,7 @@
       { "source": "/product/**", "function": { "functionId": "seoProduct", "region": "asia-south1" } },
       { "source": "/sitemap.xml", "function": { "functionId": "sitemap", "region": "asia-south1" } },
       { "source": "/robots.txt", "function": { "functionId": "robots", "region": "asia-south1" } },
+      { "source": "/unsubscribe", "function": { "functionId": "unsubscribe", "region": "asia-south1" } },
       { "source": "**", "destination": "/index.html" }
     ],
     "headers": [

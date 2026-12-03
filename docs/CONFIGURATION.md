@@ -28,7 +28,7 @@ Put these in `functions/.env.<project-id>` (committed is fine; nothing here is s
 | `SITE_URL` | `https://www.dates.in` | Links in emails, sitemap, canonical URLs |
 | `EMAIL_PROVIDER` | `resend` | `resend` sends real email. `log` only records to `notifications` with status `skipped`. |
 | `EMAIL_FROM` | `DATES <orders@dates.in>` | Must be a domain verified with the email provider |
-| `ADMIN_ALERT_EMAIL` | `ops@dates.in` | New-order alerts and the daily low-stock digest |
+| `ADMIN_ALERT_EMAIL` | `ops@dates.in` | Store-team inbox: new-order alerts, customer support messages (contact form and help chat) and the daily low-stock digest |
 | `SHIPROCKET_PICKUP_LOCATION` | `Ludhiana Warehouse` | Must match the pickup location **nickname** in Shiprocket exactly |
 | `SHIPROCKET_PICKUP_PINCODE` | `141008` | Origin for serviceability checks |
 
@@ -66,7 +66,8 @@ For the emulator, `functions/.secret.local` holds **fake** values that only matc
 ## 6. Email (Resend)
 1. Create a Resend account and verify the sending domain (SPF/DKIM DNS records).
 2. Set `EMAIL_PROVIDER=resend`, `EMAIL_FROM`, and the `EMAIL_API_KEY` secret.
-3. Emails sent: order confirmation, payment failed, shipped (with tracking), delivered, cancelled, refund, return updates, abandoned cart (opt-in only), new-order alert and low-stock digest to the admin.
+3. Emails sent to customers: welcome, order confirmation, payment failed, packed, shipped (with tracking), out for delivery, delivered, cancelled, returned to origin, every refund with its amount (full or partial), return updates and courier pickup details, support message confirmation (with a reference), abandoned cart (opt-in only). To `ADMIN_ALERT_EMAIL`: new-order alert, support messages, low-stock digest.
+4. Abandoned-cart emails carry a one-click unsubscribe link (`/unsubscribe?t=…`, served by the `unsubscribe` function through the Hosting rewrite in `firebase.json`) and the `List-Unsubscribe` headers Gmail and Yahoo require for bulk senders. Order and delivery emails are not affected by unsubscribing.
 
 ## 7. Firebase Authentication providers
 Firebase console → Authentication → Sign-in method:
@@ -79,3 +80,15 @@ Firebase console → Authentication → Sign-in method:
 - **User account linking**: keep "Link accounts that use the same email" (the default), so a customer who signs up with email and later uses Google with the same address keeps one account and one order history.
 - **Authorised domains**: add the live domain (and the `*.web.app` domain while testing). Google sign-in and email links only work on listed domains.
 - **Email templates** (Authentication → Templates): set the sender name to DATES and the action URL to your domain.
+
+## Google Analytics 4 (optional)
+
+1. In Google Analytics create a GA4 property and a **Web** data stream for the site. Copy its **Measurement ID** (`G-XXXXXXXXXX`).
+2. Paste it in **Admin → Content, SEO & team → Social & analytics** and save. It is a public ID, not a secret, and is not set in any `VITE_` variable. Empty means analytics is off.
+3. Visitors see a consent banner. Nothing is loaded from Google and no events are kept until they choose **Allow analytics**; they can change their choice with **Cookie settings** in the footer.
+4. Events: `page_view`, `search`, `view_item`, `add_to_cart`, `add_to_wishlist`, `begin_checkout`, `purchase` (once per order, only after the server confirmed payment or COD; `transaction_id` is the order number). Advertising storage stays denied.
+5. With the emulators (`VITE_USE_EMULATORS=true`) Google is never contacted; events only go to `window.dataLayer`.
+
+## Social links
+
+Instagram, Facebook and YouTube profile links are set in **Admin → Content, SEO & team → Social & analytics**. Only full `https://` links are accepted. An icon appears in the footer only when its link is set.

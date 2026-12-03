@@ -127,7 +127,7 @@ http.createServer(async (req, res) => {
   }
   if (req.headers.authorization !== 'Bearer mock-shiprocket-token') return json(res, 401, { message: 'Unauthenticated' });
   if (p === '/settings/company/pickup') {
-    return json(res, 200, { data: { shipping_address: [{ pickup_location: 'Ludhiana Warehouse', pin_code: '141008', city: 'Ludhiana', state: 'Punjab', status: 2 }] } });
+    return json(res, 200, { data: { shipping_address: [{ pickup_location: 'Ludhiana Warehouse', name: 'DATES Warehouse', email: 'warehouse@dates.test', phone: '9800000000', address: 'Plot 12, Focal Point', address_2: 'Phase 8', pin_code: '141008', city: 'Ludhiana', state: 'Punjab', status: 2 }] } });
   }
   if (p === '/courier/serviceability/' || p === '/courier/serviceability') {
     const pin = url.searchParams.get('delivery_postcode');
@@ -150,13 +150,24 @@ http.createServer(async (req, res) => {
     srStats.created++;
     return json(res, 200, { order_id: o.order_id, shipment_id: o.shipment_id, status: o.status });
   }
+  // Reverse pickup (customer return): picked up from the customer, delivered to our warehouse.
+  if (p === '/orders/create/return') {
+    if (!body.pickup_pincode || !body.shipping_pincode || !body.order_items?.length || !body.shipping_address) return json(res, 422, { message: 'pickup and shipping address and order_items are required' });
+    if ([...sr.orders.values()].some((x) => x.channel_order_id === body.order_id && x.status !== 'CANCELED')) return json(res, 422, { message: 'Order Id already exists' });
+    if (String(body.pickup_pincode).startsWith('97')) return json(res, 500, { message: 'Reverse pickup API timeout (simulated)' });
+    const o = { order_id: Math.floor(Math.random() * 1e8), shipment_id: Math.floor(Math.random() * 1e8), status: 'RETURN PENDING', channel_order_id: body.order_id, isReturn: true, payload: body };
+    sr.orders.set(String(o.order_id), o); sr.shipments.set(String(o.shipment_id), { ...o, awb: null });
+    srStats.returns = (srStats.returns ?? 0) + 1;
+    return json(res, 200, { order_id: o.order_id, shipment_id: o.shipment_id, status: o.status });
+  }
   if (p === '/courier/assign/awb') {
     const s = sr.shipments.get(String(body.shipment_id));
     if (!s) return json(res, 400, { message: 'shipment not found' });
     if (s.status === 'CANCELED') return json(res, 400, { message: 'Shipment is cancelled' });
     const cid = body.courier_id ?? 20;
     if (!COURIERS[cid]) return json(res, 400, { message: 'Selected courier is not serviceable' });
-    s.awb = s.awb ?? `MOCKAWB${Math.floor(Math.random() * 1e9)}`;
+    if (s.isReturn && !body.is_return) return json(res, 400, { message: 'is_return is required for a return shipment' });
+    s.awb = s.awb ?? `${s.isReturn ? 'MOCKRET' : 'MOCKAWB'}${Math.floor(Math.random() * 1e9)}`;
     srStats.awb++;
     return json(res, 200, { awb_assign_status: 1, response: { data: { awb_code: s.awb, courier_name: COURIERS[cid], courier_company_id: cid } } });
   }

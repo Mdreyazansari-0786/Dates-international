@@ -44,7 +44,7 @@ The master plan lists 13 collections. The project keeps its existing names, whic
 | `notifications` | – | read own | read | everything |
 | `payments`, `paymentAttempts`, `inventoryMovements`, `abandonedCarts`, `adminUsers`, `newsletter` | – | – | read | everything |
 | `supportTickets` | – | – (create via `contactSupport`) | read; edit `status`, `adminNote` | create |
-| `checkoutKeys`, `couponUsage`, `rateLimits`, `webhookEvents`, `system` | – | – | – | everything |
+| `checkoutKeys`, `couponUsage`, `rateLimits`, `webhookEvents`, `unsubscribeTokens`, `system` | – | – | – | everything |
 
 Anything not listed is denied by the final catch-all rule.
 
@@ -64,7 +64,7 @@ Function-maintained: `ratingAvg`, `ratingCount`, `totalStock`, `soldCount`. `cre
 `name`, `slug`, `gender`, `parentId` (the gender, or null for the top level), `order`, `image`, `description`, `seoTitle`, `seoDescription`, `active`. Hidden (`active: false`) types such as Capri stay out of the shop until a product is published into them.
 
 ### `settings/site`
-`SiteSettings` in `shared/types.ts`: shipping fees and free-shipping threshold, COD fee and maximum, return window, low-stock threshold, abandoned-cart delay, support contacts, announcement, hero (`eyebrow`, `title`, `subtitle`, `ctaLabel`, `ctaHref`, `videoUrl`, `mobileVideoUrl`, `posterUrl`; empty media fields use the built-in campaign film), promo and seasonal copy, SEO defaults. The rules accept the hero, promo and seasonal links only if they start with `/` (not `//`) or `https://`. Public by design: it contains nothing private.
+`SiteSettings` in `shared/types.ts`: shipping fees and free-shipping threshold, COD fee and maximum, return window, low-stock threshold, abandoned-cart delay, support contacts, announcement, hero (`eyebrow`, `title`, `subtitle`, `ctaLabel`, `ctaHref`, `videoUrl`, `mobileVideoUrl`, `posterUrl`; empty media fields use the built-in campaign film), promo and seasonal copy, SEO defaults, `social` (`instagram`, `facebook`, `youtube`; empty hides the icon) and `analyticsId` (GA4 measurement ID, empty = off). The rules accept the hero, promo and seasonal links only if they start with `/` (not `//`) or `https://`; social links must be `https://` and `analyticsId` must look like `G-XXXXXXXX`. Public by design: it contains nothing private.
 
 ### `coupons/{CODE}` and `couponUsage/{CODE}_{uid}`
 Coupon: `code`, `type` (`percent`/`fixed`), `value`, `description`, `minCartValue`, `maxDiscount`, `startsAt`, `endsAt`, `usageLimit`, `usedCount`, `perCustomerLimit`, `firstOrderOnly`, `categoryIds[]`, `productIds[]`, `active`. Usage: `count` per customer, updated in the order transaction and given back when an order is cancelled or expires.
@@ -91,16 +91,19 @@ Payment: `orderId`, `orderNumber`, `userId`, `provider`, `razorpayOrderId`, `raz
 `orderId`, `orderNumber`, `provider`, `channelOrderId` (our reference at Shiprocket: the order number, or `…-R2` after a re-creation), `providerOrderId`, `shipmentId`, `parcel`, `awb`, `courierId`, `courierName`, `rate`, `etdDays`, `trackingUrl`, `status` (`creating`/`created`/`awb_assigned`/`pickup_scheduled`/`cancelled`), `lastStatus` (courier text), `active` (still being tracked), `lastCheckedAt`, `events[]` (courier scans), `webhookEvents[]`, `labelUrl`, `manifestUrl`, `history[]` (cancelled earlier shipments), `attempt`, `lockUntil`, `lastError`, `createdAt`, `updatedAt`.
 
 ### `returns/{auto}`
-`orderId`, `orderNumber`, `userId`, `items[]` (`variantId`, `qty`), `reason`, `comment`, `status` (`requested` → `approved`/`rejected` → `picked_up` → `received` → `refunded`), `refundAmount`, `history[]`, `createdAt`.
+`orderId`, `orderNumber`, `userId`, `items[]` (`variantId`, `qty`), `reason`, `comment`, `status` (`requested` → `approved`/`rejected` → `picked_up` → `received` → `refunded`), `refundAmount`, `history[]`, `createdAt`, and once the admin books the courier pickup, `pickup`: `provider` (`shiprocket`), `channelOrderId` (`<orderNumber>-RET`, `-RET2`… after a failed attempt), `providerOrderId`, `shipmentId`, `awb`, `courierName`, `status` (`creating`/`booked`/`failed`), `lastStatus`, `events[]` (courier scans), `error`, `createdAt`, `updatedAt`. A courier "picked up" scan moves the return to `picked_up` and the order to `return_picked_up`.
 
 ### `reviews/{productId}_{uid}`
 `productId`, `userId`, `userName`, `rating` (1–5), `title`, `body`, `verifiedPurchase`, `status` (`pending`/`approved`/`rejected`), `moderatedAt`, `moderatedBy`, `createdAt`. One per customer per product.
 
 ### `notifications/{dedupeKey | auto}`
-`to`, `userId`, `orderId`, `template`, `subject`, `status` (`queued`/`sent`/`skipped`/`failed`), `providerMessageId`, `error`, timestamps. The dedupe key stops the same email going twice.
+`to`, `userId`, `orderId`, `template`, `subject`, `status` (`queued`/`sent`/`skipped`/`failed`), `providerMessageId`, `error`, timestamps. The dedupe key stops the same email going twice. Templates: `welcome`, `order_<status>`, `refund_pending`, `refund_processed`, `return_pickup`, `support_received`, `abandoned_cart`; to the store team `admin_new_order`, `admin_support`, `low_stock`.
 
 ### `abandonedCarts`, `newsletter`, `supportTickets`, `adminUsers`
 Abandoned cart (one per reminder): `userId`, `items`, `cartUpdatedAt`, `emailStatus`, `at`. Newsletter: `email`, `consent`, `source`, `uid`, `createdAt`. Support ticket: `name`, `email`, `orderNumber`, `message`, `transcript` (chatbot hand-off), `uid`, `status`, `adminNote`, `createdAt`. Admin user: `email`, `role` (`owner`/`admin`), `grantedBy`, `createdAt`.
+
+### `unsubscribeTokens/{token}`
+`uid`, `createdAt`. A random token per customer, used in the one-click unsubscribe link of marketing emails. Server only.
 
 ### `rateLimits/{key}`
 `count`, `windowStart`, `expiresAt`. A TTL policy on `expiresAt` (in `firestore.indexes.json`) deletes old windows automatically.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { trackAddToCart, trackViewItem } from '@/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Product as P, ProductVariant, Review } from '@shared';
 import { effectivePrice, PINCODE_RE } from '@shared';
@@ -69,6 +70,8 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
   const addable = Math.max(0, Math.min(10, stock) - inBag);
   const maxedOut = Boolean(size && stock > 0 && addable <= 0);
   useEffect(() => { setQty((q) => Math.max(1, Math.min(q, addable || 1))); }, [addable]);
+  const viewed = useRef('');
+  useEffect(() => { if (viewed.current !== p.id) { viewed.current = p.id; trackViewItem(p); } }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (buyNow: boolean) => {
     if (!size || !variant) { setSizeError(true); return; }
@@ -79,6 +82,7 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
       return;
     }
     cart.add({ productId: p.id, variantId: variant.id, qty: Math.min(qty, addable) });
+    trackAddToCart(p, `${variant.colour} / ${variant.size}`, Math.min(qty, addable));
     if (buyNow) nav('/checkout');
     else { cart.setDrawerOpen(true); toast(`${p.name} added to your bag`, 'ok'); }
   };

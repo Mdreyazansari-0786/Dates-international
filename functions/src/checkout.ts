@@ -307,7 +307,7 @@ async function orderIdForRzp(rzpOrderId: string) {
 export const cancelMyOrder = onCall({ region: REGION }, async (req) => {
   const auth = requireAuth(req);
   await rateLimit(`cancel_${auth.uid}`, 10, 60);
-  const { orderId, reason } = parse(z.object({ orderId: z.string().min(1).max(64), reason: z.string().trim().max(300).optional() }), req.data);
+  const { orderId, reason } = parse(z.object({ orderId: z.string().min(1).max(64), reason: z.string().trim().max(300).nullish() }), req.data);
   const order = await getOrder(orderId);
   if (order.userId !== auth.uid) throw new HttpsError('permission-denied', 'Not your order.');
   if (!CUSTOMER_CANCELLABLE.includes(order.status)) throw new HttpsError('failed-precondition', 'This order can no longer be cancelled.');

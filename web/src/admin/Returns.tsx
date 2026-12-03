@@ -39,8 +39,15 @@ export default function Returns() {
     catch (e) { toast(errorMessage(e), 'error'); }
   };
 
+  const [booking, setBooking] = useState('');
+  const bookPickup = async (r: ReturnRequest) => {
+    setBooking(r.id);
+    try { const x = await adminApi.createReturnPickup({ returnId: r.id }); toast(`Pickup booked: ${x.courierName} · AWB ${x.awb}`, 'ok'); await load(); }
+    catch (e) { toast(errorMessage(e), 'error'); await load(); } finally { setBooking(''); }
+  };
+
   return (
-    <AdminPage title="Returns & refunds" subtitle="Approve → picked up → received (restocks the returned items) → refund.">
+    <AdminPage title="Returns & refunds" subtitle="Approve → book the courier pickup → picked up (updated by the courier) → received (restocks the returned items) → refund.">
       <select className={`${inputCls} w-56`} value={status} onChange={(e) => setStatus(e.target.value as ReturnStatus | '')} aria-label="Status">
         <option value="">All</option>{(Object.keys(RETURN_STATUS_LABEL) as ReturnStatus[]).map((s) => <option key={s} value={s}>{RETURN_STATUS_LABEL[s]}</option>)}
       </select>
@@ -54,7 +61,11 @@ export default function Returns() {
               <Td>{r.items.map((i) => { const line = o?.items.find((l) => l.variantId === i.variantId); return <div key={i.variantId}>{i.qty} × {line ? `${line.name} (${line.colour}/${line.size})` : i.variantId}</div>; })}</Td>
               <Td>{r.reason}{r.comment && <span className="block text-[12px] text-smoke">“{r.comment}”</span>}</Td>
               <Td>{RETURN_STATUS_LABEL[r.status]}</Td>
-              <Td><div className="flex flex-col gap-1">{NEXT[r.status].map((to) => <button key={to} type="button" className={btnGhost} onClick={() => void act(r, to)}>{ACTION[to]}</button>)}</div></Td>
+              <Td><div className="flex flex-col gap-1">
+                {r.status === 'approved' && r.pickup?.status !== 'booked' && <button type="button" className={btnGhost} disabled={booking === r.id} onClick={() => void bookPickup(r)}>{booking === r.id ? 'Booking…' : r.pickup?.status === 'failed' ? 'Retry courier pickup' : 'Book courier pickup'}</button>}
+                {r.pickup?.status === 'booked' && <span className="text-[12px]">Pickup: {r.pickup.courierName} · AWB <span className="font-mono">{r.pickup.awb}</span>{r.pickup.lastStatus ? ` · ${r.pickup.lastStatus}` : ''}</span>}
+                {r.pickup?.status === 'failed' && <span className="text-[12px] text-sale">Pickup not booked: {r.pickup.error}</span>}
+                {NEXT[r.status].map((to) => <button key={to} type="button" className={btnGhost} onClick={() => void act(r, to)}>{ACTION[to]}</button>)}</div></Td>
               <Td>{r.status === 'received' && o ? <RefundForm r={r} order={o} onDone={load} /> : r.status === 'refunded' ? formatINR(r.refundAmount ?? 0) : '—'}</Td>
             </tr>
           );

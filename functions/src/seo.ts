@@ -2,7 +2,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { REGION, SITE_URL, cfg, db, getSettings } from './lib/core';
+import { REGION, SITE_URL, cfg, db } from './lib/core';
 import { effectivePrice, type Category, type Product } from '../../shared';
 
 // The built SPA shell (web/dist/index.html) is copied next to the bundle at build time.
@@ -82,7 +82,8 @@ export const sitemap = onRequest({ region: REGION, memory: '256MiB' }, async (_r
     ...['men', 'women', 'kids'].map((g) => ({ loc: `${site}/shop/${g}`, priority: '0.9' })),
     ...categories.docs.filter((d) => d.data().parentId).map((d) => ({ loc: `${site}/shop/${d.data().gender}/${d.data().slug}`, priority: '0.8' })),
     ...products.docs.map((d) => ({ loc: `${site}/product/${d.data().slug}`, lastmod: d.data().updatedAt as number | undefined, priority: '0.7' })),
-    ...['help/shipping', 'help/returns', 'help/size-guide', 'help/faq', 'about', 'contact'].map((p) => ({ loc: `${site}/${p}`, priority: '0.3' })),
+    ...['new', 'bestsellers', 'featured', 'trending', 'sale', 'seasonal'].map((c) => ({ loc: `${site}/collections/${c}`, priority: '0.6' })),
+    ...['about', 'help/shipping', 'help/returns', 'help/size-guide', 'help/faq', 'help/contact', 'help/privacy', 'help/terms'].map((p) => ({ loc: `${site}/${p}`, priority: '0.3' })),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}<priority>${u.priority}</priority></url>`)
@@ -91,7 +92,5 @@ export const sitemap = onRequest({ region: REGION, memory: '256MiB' }, async (_r
 });
 
 export const robots = onRequest({ region: REGION }, async (_req, res) => {
-  const settings = await getSettings();
-  void settings;
-  res.set('Content-Type', 'text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /checkout\nDisallow: /cart\nSitemap: ${cfg(SITE_URL)}/sitemap.xml\n`);
+  res.set('Content-Type', 'text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /checkout\nDisallow: /cart\nDisallow: /unsubscribe\nSitemap: ${cfg(SITE_URL)}/sitemap.xml\n`);
 });

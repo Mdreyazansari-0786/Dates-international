@@ -105,6 +105,7 @@ export function getSettings(): Promise<SiteSettings> {
         promo: { ...DEFAULT_SETTINGS.promo, ...(d.promo ?? {}) },
         seasonal: { ...DEFAULT_SETTINGS.seasonal, ...(d.seasonal ?? {}) },
         seo: { ...DEFAULT_SETTINGS.seo, ...(d.seo ?? {}) },
+        social: { ...DEFAULT_SETTINGS.social, ...(d.social ?? {}) },
       };
     } catch {
       return DEFAULT_SETTINGS;

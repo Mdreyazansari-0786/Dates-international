@@ -36,8 +36,8 @@ describe('checkout — COD', () => {
     expect(await stockOf(p.variants[0])).toBe(3);
 
     // confirmation email recorded honestly (log provider = skipped, not "sent")
-    const n = await eventually(() => adb.collection('notifications').where('orderId', '==', r.orderId).get(), (s) => s.size > 0);
-    expect(n.docs[0].data().template).toBe('order_cod_confirmed');
+    const n = await eventually(() => adb.collection('notifications').where('orderId', '==', r.orderId).where('template', '==', 'order_cod_confirmed').get(), (s) => s.size > 0);
+    expect(n.size).toBe(1);
     expect(n.docs[0].data().status).toBe('skipped');
   });
 

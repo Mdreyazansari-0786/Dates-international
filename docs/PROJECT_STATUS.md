@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 8 — Admin panel: ✅ complete locally** (see section 13). Phases 2–8 are complete locally (sections 7–13); Phase 6 still needs the real Razorpay test-mode run and Phase 7 the real Shiprocket account. Waiting for owner review before Phase 9.
+Current phase: **Phase 9 — Additional e-commerce features: ✅ complete locally** (see section 14). Phases 2–9 are complete locally (sections 7–14); Phase 6 still needs the real Razorpay test-mode run and Phases 7 and 9 the real Shiprocket account. Waiting for owner review before Phase 10 (testing and deployment).
 
 ---
 
@@ -204,6 +204,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 | 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
+| 2026-12-03 | 9 — Extra features | Audit of the 15 features: 11 gaps closed (courier pickup for returns, new-order and refund emails, support emails, unsubscribe link, sitemap, social links, GA4 with consent) and 2 bugs found by the new browser test fixed (section 14). 9 new server tests (80 total) and a 12-check browser test (`npm run e2e:extras`). All suites pass. |
 | 2026-12-03 | 8 — Admin panel | Audit of the 16 admin modules: 6 gaps closed (Payments, Shipping & tracking and Media pages; hero video, poster and button editing; safe homepage links; resolving flagged orders) and 4 bugs fixed (section 13). 4 new server tests (71 total) and a 24-check admin browser test (`npm run e2e:admin`). All suites pass. |
 | 2026-12-03 | 7 — Shiprocket | Audit found 11 gaps (section 12), all fixed; admin courier picker with rates and a setup check added. 14 new shipping tests (67 total) and a 6-check browser test (`npm run e2e:shipping`). Real account needs the owner's credentials. |
 | 2026-12-03 | 6 — Razorpay | Audit found 6 problems (section 11), all fixed. 17 new payment tests covering the plan's five cases (53 total), browser suites still pass. Real test mode needs the owner's keys. |
@@ -464,3 +465,57 @@ The plan's "Admin must be able to" list is covered by `npm run e2e:admin` in a r
 - Razorpay refunds against the real API (test double only; covered by the Phase 6 runbook).
 - The local emulator holds leftover test products from the server tests, so its Media page shows many "no photos" warnings; `npm run emulators:fresh` clears them. A real project will not have them.
 
+
+---
+
+## 14. Phase 9 — Additional e-commerce features: status
+
+Each of the 15 features in the plan was checked against the code, then in a real browser (`npm run e2e:extras`). "Test double" means the local stand-in for Shiprocket (`scripts/mock-gateways.mjs`); emails are recorded in `notifications` but not sent locally (`EMAIL_PROVIDER=log`).
+
+| Feature (plan) | Status | Where / notes |
+| --- | --- | --- |
+| 1 Wishlist | ✅ Tested | Guests keep a wishlist on the device; it merges into the account on sign-in (`wishlists/{uid}`). Heart on cards and product page, Account → Wishlist |
+| 2 Customer reviews | ✅ Tested | Signed-in customers only, one per product, held for moderation; "Verified purchase" added by the server when the customer has received the item |
+| 3 Ratings | ✅ Tested | Average and count kept by the server from approved reviews only; star breakdown on the product page |
+| 4 Coupons | ✅ Tested | Checked and applied on the server (Phase 4 and 8 tests) |
+| 5 Order tracking | ✅ Tested (test double) | Account → Orders: timeline, courier, AWB, latest scan, courier link; also in the help chat for the customer's own orders |
+| 6 Return and refund requests | ✅ Tested (test double) | Customer requests from a delivered order within the return window → admin approves → **admin books the courier pickup (new)** → the courier scan marks it picked up → received (restock) → refund. Account → Returns & refunds shows the pickup AWB and each refund |
+| 7 Abandoned cart recovery | ✅ Tested | Every 30 minutes; only signed-in customers who opted in; one reminder per cart; stops if they ordered. **The email now has a one-click unsubscribe link (new)** |
+| 8 Email notifications | ✅ Tested (log mode) | Welcome, every order status, **refunds with the amount (new)**, return pickup details (new), support acknowledgement (new), abandoned cart; store-team alerts for **new orders (new)**, support messages (new) and low stock. Listed for the customer under Account → Notifications |
+| 9 Order confirmation | ✅ Tested | Confirmation page and email only after the server confirms payment or COD |
+| 10 Shipping notifications | ✅ Tested (test double) | Packed, shipped, out for delivery, delivered and returned-to-origin (RTO) emails from courier updates |
+| 11 Basic chatbot / support | ✅ Tested | Help chat: order status (own orders only), returns, refunds, shipping, sizes, product search; hands over to a contact form. **Customers now get a reference number and a confirmation email; the team gets the message by email (new)** |
+| 12 SEO metadata | ✅ Tested | Per-page title, description and share image; products served with JSON-LD by `seoProduct` |
+| 13 Sitemap | ✅ Tested | `/sitemap.xml`: home, shops, categories, products, **collections and help pages (new)**. A broken `/contact` link was removed |
+| 14 Robots.txt | ✅ Tested | `/robots.txt` blocks admin, account, checkout, cart and `/unsubscribe`; points to the sitemap |
+| 15 Analytics and sales reports | ✅ Tested | Admin Reports (Phase 8). **Google Analytics 4 added (new)**: off until the store enters a measurement ID; visitors are asked first; page views, searches, product views, add to bag, wishlist, checkout and purchase |
+
+"Do not show non-functional buttons": the footer Instagram link pointed to a placeholder; social icons now show only for links the store has entered. Every new button (book pickup, cookie settings, unsubscribe) works and is tested.
+
+### Gaps closed and bugs fixed
+
+1. **Return pickups had to be arranged outside the system** (gap G12). Admin → Returns now has **Book courier pickup** for approved returns. It creates a Shiprocket return order (customer → Ludhiana warehouse) and AWB, emails the customer the pickup details, and shows the AWB to admin and customer. Courier scans move the return to "picked up". A second booking is refused; a failed booking shows the reason and a **Retry** button.
+2. **The store team got no email for new orders.** A new-order alert (order number, total, COD/prepaid, express) now goes to `ADMIN_ALERT_EMAIL` once the order is confirmed.
+3. **Refund emails had no amount, and partial refunds sent none.** Every refund now sends one email with the amount, for full and partial refunds, Razorpay or manual.
+4. **Support messages were only stored.** The customer gets a reference and a confirmation email; the team gets the message by email.
+5. **Abandoned-cart emails had broken product images and no unsubscribe.** Images now use full URLs; the email has a personal one-click unsubscribe link (with the `List-Unsubscribe` headers mail providers use) and a link to email preferences.
+6. **The sitemap linked to `/contact`, which does not exist**, and left out collections and help pages. Fixed.
+7. **Placeholder Instagram link in the footer.** Replaced by Instagram, Facebook and YouTube links set in Admin → Content, SEO & team; only `https://` links are accepted (form and Firestore rules).
+8. **No analytics.** Added GA4 with a consent banner and a "Cookie settings" link in the footer; nothing loads and no events are kept until the visitor agrees. Purchases are reported once per order, only after the server confirmed it. The privacy policy now explains this.
+9. **A tracking link in emails was inserted unescaped.** It is now escaped and must be `https://`.
+10. **Bug: marking a return received twice at the same moment restocked twice.** The status check, restock and update now happen in one transaction.
+11. **The customer returns page said "15 days" even if the store changed the window.** It now uses the store setting.
+12. **Bug: customers could not request a return without filling "Details (optional)"** — the server rejected the empty field. The same problem affected cancelling without a reason, the contact form without an order number, and admin stock and refund changes without a note. All now accept an empty field. Found by the new browser test.
+13. **Bug: analytics events on a page opened directly could be lost** if the product loaded before the store settings, and product views were counted twice in development. Events from visitors who agreed are now held until the settings load, and each product view is counted once. Found by the new browser test.
+
+### Tests
+
+- `npm test`: **80 integration tests pass**, including 9 new in `extras.test.ts` (order confirmation and new-order alert, partial refund email, support emails, return pickup booking and courier scan, double "received", empty optional fields, unsubscribe link, sitemap and robots, social link and analytics ID rules).
+- `npm run e2e:extras`: **12 browser checks pass** (list in [TESTING.md](TESTING.md)).
+- `npm run e2e` (13), `npm run e2e:auth` (10), `npm run e2e:shipping` (6) and `npm run e2e:admin` (24) still pass; typecheck and production build pass.
+
+### Not tested here
+
+- **Shiprocket's return-order API against the real account.** The request follows Shiprocket's public API (`/orders/create/return`, then AWB with `is_return`), but the exact fields could not be confirmed from their documentation in this environment. Checked only against the test double; see [TESTING.md](TESTING.md) § Shiprocket for the real check.
+- **Real email delivery** (Resend) and how the emails look in Gmail and Outlook.
+- **Real Google Analytics.** Locally, events are checked in the page's `dataLayer`; nothing is sent to Google. The store needs its own GA4 measurement ID.

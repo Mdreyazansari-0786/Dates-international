@@ -4,6 +4,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { CartDrawer } from './CartDrawer';
 import { ChatWidget } from './ChatWidget';
+import { ConsentBanner } from './ConsentBanner';
 import { USE_EMULATORS, firebaseConfigured } from '@/lib/firebase';
 
 export function PageLoader() {
@@ -29,6 +30,7 @@ export function Layout() {
       <Footer />
       <CartDrawer />
       <ChatWidget />
+      <ConsentBanner />
     </div>
   );
 }

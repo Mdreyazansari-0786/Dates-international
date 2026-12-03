@@ -36,6 +36,7 @@ export const adminApi = {
   updateOrderStatus: callable<{ orderId: string; status: OrderStatus; note?: string }, { ok: boolean }>('adminUpdateOrderStatus'),
   adjustStock: callable<{ variantId: string; mode: 'set' | 'delta'; value: number; note?: string }, { stock: number }>('adminAdjustStock'),
   refund: callable<{ orderId: string; amount: number; returnId?: string | null; note?: string }, { ok: boolean; refundId: string }>('adminRefund'),
+  createReturnPickup: callable<{ returnId: string }, { ok: boolean; awb: string; courierName: string }>('adminCreateReturnPickup'),
   updateReturn: callable<{ returnId: string; status: 'approved' | 'rejected' | 'picked_up' | 'received'; note?: string }, { ok: boolean }>('adminUpdateReturn'),
   createShipment: callable<{ orderId: string; courierId?: number | null; weightKg?: number | null; allowSlowerExpress?: boolean }, { ok: boolean; awb: string; courierName?: string; already?: boolean; warning?: string | null }>('adminCreateShipment'),
   shippingQuote: callable<{ orderId: string; weightKg?: number | null }, ShippingQuote>('adminShippingQuote'),

@@ -9,7 +9,7 @@ npm test                 # builds functions and runs the suite inside a fresh em
 npm run test:int
 ```
 
-`functions/test/integration` (71 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
+`functions/test/integration` (80 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
 
 - **Orders:** server-side pricing (client prices ignored), stock reservation, inventory movements, cart clearing, idempotent `createOrder`, and **no oversell under concurrent orders**.
 - **Validation:** address validation, out-of-stock and quantity errors, and customer cancellation with restock.
@@ -24,6 +24,7 @@ npm run test:int
 - **Shipping** (`shipping.test.ts`, Phase 7, plus `orders.test.ts`): Shiprocket login and the Ludhiana 141008 pickup address; orders refused server-side to unserviceable PINs and for COD where no courier collects cash; a courier outage still takes the order (flagged); admin courier list with rates and delivery days; express only with a next-day courier (and shipped with it); one courier order per double click; COD/Prepaid sent correctly; label, manifest, pickup; missed webhooks recovered by the sync job; failed delivery flagged; a courier "CANCELED" never cancels the customer's order; shipment cancel and re-create (old AWB ignored); cancelling an order cancels its shipment, refused once picked up; RTO for prepaid and COD (restock once, refund flag). A wrong webhook token gets 401.
 - **Admin panel** (`admin.test.ts`, Phase 8): resolving a flagged order keeps the flag and the note in `attentionLog` (customers refused, a note required); payments and failed attempts carry the order number; homepage links accept `/…` and `https://…` but the rules refuse `javascript:`, `//host` and `http://`; the media audit lists each upload with what uses it, reports photo problems, and deletes only unused uploads under `products/` and `content/`.
 - **Returns and reviews:** the returns → refund workflow, and review submission and moderation with rating recalculation.
+- **Phase 9 extras** (`extras.test.ts`): order confirmation to the customer and one new-order alert to the store team; every refund emailed with its amount, including a partial refund that leaves the order status alone; support messages confirmed to the customer with a reference and sent to the team; booking a return courier pickup (only once approved, admins only, once) and the courier "picked up" scan moving the return; two simultaneous "received" clicks restock once; empty optional form fields (sent as `null`) accepted; the abandoned-cart unsubscribe link (asks first, then turns marketing off; unknown links get 404); sitemap and robots contents; social links must be `https://` and the analytics ID must look like `G-…`.
 - **Admin reports:** dashboard and sales report maths (gross, discounts, cancelled, refunds, each counted once).
 - **Abandoned cart:** recovery is sent only with marketing consent and only once.
 - **Other services:** chatbot order lookup (own orders only) and profile bootstrap.
@@ -37,8 +38,11 @@ Browser tests (need `npm run dev`, emulators, `npm run seed` and `npm run mocks`
 | `npm run e2e:auth` | 10: sign-up, verification, reset, phone OTP, Google, account and admin guards |
 | `npm run e2e:shipping` | 6: Shiprocket setup check, courier rates, AWB, label, tracking for admin and customer |
 | `npm run e2e:admin` | 24: every "admin must be able to" item in the plan (see below) |
+| `npm run e2e:extras` | 12: the Phase 9 features (see below) |
 
 `e2e:admin` (Phase 8) drives the admin panel as the owner: add a product with colours and sizes, create its variants, set stock, upload a real photo and tag its colour, edit the sale price and see it on the storefront, adjust stock in Inventory with a reason; see new orders, the Shipping page's ready-to-ship list, change an order's status, create a shipment and AWB, see tracking move it to *In transit*; see the payment and the failed attempt on the Payments page, refund part of a prepaid order through Razorpay, resolve a flagged order; approve a return, receive it (restock) and record the COD refund; edit a category's SEO title; create a coupon and see the server apply it; approve a verified buyer's review and see the rating update; find the buyer under Customers; load the dashboard and sales report; refuse a `javascript:` hero link, change the hero button and poster and see them on the homepage; find the photo on the Media page with its photo problems, and delete an unused upload.
+
+`e2e:extras` (Phase 9): a guest saves a piece to the wishlist and finds it in the account after signing in; a customer who received the item writes a review (pending, verified purchase); requests a return from the order page; the owner approves it and books the courier pickup; the customer sees the pickup AWB and the courier scan marks it picked up; Account → Notifications lists the emails; the help chat answers the return policy and hands over to the team with a reference; the contact form shows a reference and emails a confirmation; the footer shows no social icons until Instagram is set in admin (an `http://` link is refused); with an analytics ID set, "No thanks" records nothing, and "Allow" records page views, product view, add to bag and exactly one purchase (not again on reload); the unsubscribe link asks first, then turns marketing emails off.
 
 Also run `npm run typecheck` and `npm run build` before every deploy.
 
@@ -97,6 +101,8 @@ Phase 7 is done only when these pass on the **real Shiprocket account** with the
 | 7 | Cancel one shipment, then create it again | Cancelled in Shiprocket; new AWB; reference `…-R2` |
 | 8 | After pickup, watch the order | Status moves Shipped → Out for delivery → Delivered by webhook; Shiprocket → Webhooks shows 2xx |
 | 9 | Refuse delivery on a test COD parcel (or ask the courier for RTO) | Order shows RTO and is flagged; stock returns once the parcel is back |
+| 10 | **Return pickup (Phase 9).** Deliver a test order, request a return as the customer, approve it in Admin → Returns, then **Book courier pickup** | A return order `<orderNumber>-RET` appears in Shiprocket → Returns with the **customer as pickup address and the Ludhiana warehouse as delivery address**, the right item and quantity; an AWB is shown in admin and in the customer's Returns page. If Shiprocket refuses, the error is shown in admin: compare the fields sent by `createReturn` in `functions/src/lib/shipping.ts` with Shiprocket's current return-order API and fix the mapping |
+| 11 | After the courier collects the return parcel | The return moves to *Picked up* by webhook; then mark it received in admin (restock) and refund |
 
 Record the date and result in `docs/PROJECT_STATUS.md` §12.
 
@@ -106,7 +112,12 @@ Record the date and result in `docs/PROJECT_STATUS.md` §12.
 
 ### Post-purchase
 - [ ] Customer cancels before dispatch → stock restored; an online payment is refunded from Admin → Refund
-- [ ] Return request within the window → admin approves → picked up → received → refund processed → customer emails
+- [ ] Return request within the window → admin approves → books the courier pickup → picked up → received → refund processed → customer emails (pickup details, refund with amount)
+- [ ] Contact form and help chat: the customer gets a reference and a confirmation email; the message reaches `ADMIN_ALERT_EMAIL`
+- [ ] A new order sends the alert to `ADMIN_ALERT_EMAIL`
+- [ ] Abandoned-cart email (opted-in test account, wait for the delay): images load, **Unsubscribe** works and turns off marketing in the profile
+- [ ] With a GA4 ID set: the consent banner appears; after **Allow analytics**, GA4 → Realtime shows the visit, and DebugView shows `purchase` once after a test order
+- [ ] `https://<domain>/sitemap.xml` and `/robots.txt` load; submit the sitemap in Google Search Console
 - [ ] Review: submit → pending → approve in admin → appears on product with updated rating
 - [ ] Printable invoice from Account → Orders
 

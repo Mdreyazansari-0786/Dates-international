@@ -231,6 +231,11 @@ export interface ReturnRequest {
   status: ReturnStatus;
   refundAmount?: number;
   history: { status: ReturnStatus; at: number; note?: string }[];
+  /** Courier reverse pickup booked by the admin (Shiprocket return order). */
+  pickup?: {
+    provider: string; channelOrderId: string; providerOrderId: string; shipmentId: string; awb: string | null; courierName: string | null;
+    status: 'creating' | 'booked' | 'failed'; lastStatus?: string | null; events?: { status: string; at: number }[]; error?: string | null; createdAt: number; updatedAt: number;
+  };
   createdAt: number;
 }
 
@@ -251,6 +256,10 @@ export interface SiteSettings {
   promo: { title: string; subtitle: string; cta: string; href: string; image: string; active: boolean };
   seasonal: { title: string; subtitle: string; href: string; image: string };
   seo: { defaultTitle: string; defaultDescription: string; ogImage: string };
+  /** Brand profiles shown in the footer. Empty = hidden (never a placeholder link). Must be https:// links. */
+  social: { instagram: string; facebook: string; youtube: string };
+  /** Google Analytics 4 measurement id (G-XXXX). Public, not a secret. Empty = analytics off. Loaded only after visitor consent. */
+  analyticsId: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -295,4 +304,6 @@ export const DEFAULT_SETTINGS: SiteSettings = {
       'Shop DATES: premium, modern fashion for men, women and kids. Varsity jackets, coats, hoodies, knitwear and more. Free shipping over ₹1,999.',
     ogImage: '/images/banners/campaign-women.jpg',
   },
+  social: { instagram: '', facebook: '', youtube: '' },
+  analyticsId: '',
 };

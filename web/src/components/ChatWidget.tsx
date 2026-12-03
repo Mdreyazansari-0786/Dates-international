@@ -106,16 +106,17 @@ function Handoff({ transcript, onDone }: { transcript: Msg[]; onDone: () => void
   const [email, setEmail] = useState(user?.email ?? '');
   const [message, setMessage] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [ref, setRef] = useState('');
   const [err, setErr] = useState('');
-  if (state === 'done') return <p className="bg-bone px-4 py-3 text-[13px]">Thanks — our team has your message and will email you within one working day.</p>;
+  if (state === 'done') return <p className="bg-bone px-4 py-3 text-[13px]">Thanks — our team has your message (ref {ref}) and will email you within one working day.</p>;
   return (
     <form className="space-y-2 border border-line p-3" onSubmit={async (e) => {
       e.preventDefault(); setErr('');
       if (name.trim().length < 2 || !EMAIL_RE.test(email.trim()) || message.trim().length < 5) return setErr('Please add your name, a valid email and a short message.');
       setState('busy');
       try {
-        await api.contactSupport({ name: name.trim(), email: email.trim(), message: message.trim(), transcript: transcript.slice(-20).map((m) => ({ from: m.from, text: m.text.slice(0, 2000) })) });
-        setState('done'); setTimeout(onDone, 8000);
+        const r = await api.contactSupport({ name: name.trim(), email: email.trim(), message: message.trim(), transcript: transcript.slice(-20).map((m) => ({ from: m.from, text: m.text.slice(0, 2000) })) });
+        setRef(r.reference); setState('done'); setTimeout(onDone, 8000);
       } catch (e2) { setErr(errorMessage(e2)); setState('idle'); }
     }}>
       <p className="text-[12px] font-semibold uppercase tracking-[0.18em]">Message our team</p>

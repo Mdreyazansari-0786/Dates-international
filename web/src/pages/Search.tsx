@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { Product } from '@shared';
 import { searchProducts } from '@/lib/catalog';
+import { track } from '@/lib/analytics';
 import { Listing } from '@/components/Listing';
 import { Seo } from '@/components/Seo';
 import { IconSearch } from '@/components/Icons';
@@ -16,6 +17,7 @@ export default function Search() {
     setInput(q);
     let live = true;
     setState((s) => ({ ...s, loading: true }));
+    if (q.trim()) track('search', { search_term: q.trim() });
     searchProducts(q).then((products) => live && setState({ products, loading: false })).catch(() => live && setState({ products: [], loading: false }));
     return () => { live = false; };
   }, [q]);

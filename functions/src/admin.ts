@@ -11,7 +11,7 @@ export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => 
   const { orderId, status, note } = parse(z.object({
     orderId: z.string().min(1).max(64),
     status: z.enum(ADMIN_SETTABLE as [OrderStatus, ...OrderStatus[]]),
-    note: z.string().trim().max(300).optional(),
+    note: z.string().trim().max(300).nullish(),
   }), req.data);
   const order = await getOrder(orderId);
   const extra: Record<string, unknown> = {};
@@ -54,7 +54,7 @@ export const adminAdjustStock = onCall({ region: REGION }, async (req) => {
     variantId: z.string().min(1).max(120),
     mode: z.enum(['set', 'delta']),
     value: z.number().int().min(-100000).max(100000),
-    note: z.string().trim().max(200).optional(),
+    note: z.string().trim().max(200).nullish(),
   }), req.data);
   return db.runTransaction(async (tx) => {
     const ref = db.collection('productVariants').doc(variantId);
@@ -79,7 +79,7 @@ export const adminRefund = onCall({ region: REGION, secrets: PAYMENT_SECRETS }, 
     orderId: z.string().min(1).max(64),
     amount: z.number().int().positive(),
     returnId: z.string().max(64).nullish(),
-    note: z.string().trim().max(300).optional(),
+    note: z.string().trim().max(300).nullish(),
   }), req.data);
   const order = await getOrder(orderId);
   const prior = await db.collection('refunds').where('orderId', '==', orderId).get();
@@ -118,7 +118,7 @@ export const requestReturn = onCall({ region: REGION }, async (req) => {
     orderId: z.string().min(1).max(64),
     items: z.array(z.object({ variantId: z.string().min(1).max(120), qty: z.number().int().min(1).max(10) })).min(1).max(30),
     reason: z.string().trim().min(3).max(120),
-    comment: z.string().trim().max(600).optional(),
+    comment: z.string().trim().max(600).nullish(),
   }), req.data);
   const settings = await getSettings();
   const order = await getOrder(d.orderId);
@@ -147,38 +147,38 @@ export const adminUpdateReturn = onCall({ region: REGION }, async (req) => {
   const { returnId, status, note } = parse(z.object({
     returnId: z.string().min(1).max(64),
     status: z.enum(['approved', 'rejected', 'picked_up', 'received']),
-    note: z.string().trim().max(300).optional(),
+    note: z.string().trim().max(300).nullish(),
   }), req.data);
   const ref = db.collection('returns').doc(returnId);
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError('not-found', 'Return not found.');
-  const ret = { id: snap.id, ...(snap.data() as Omit<ReturnRequest, 'id'>) };
   const allowed: Record<ReturnStatus, ReturnStatus[]> = {
     requested: ['approved', 'rejected'], approved: ['picked_up', 'received'], picked_up: ['received'], received: [], rejected: [], refunded: [],
   };
-  if (!allowed[ret.status].includes(status)) throw new HttpsError('failed-precondition', `Cannot move return from ${ret.status} to ${status}.`);
   const now = Date.now();
-  await ref.update({ status, history: FieldValue.arrayUnion({ status, at: now, ...(note ? { note } : {}) }) });
-  if (status === 'approved') await transitionOrder(ret.orderId, 'return_approved', 'admin', { note });
-  if (status === 'rejected') await transitionOrder(ret.orderId, 'delivered', 'admin', { note: note || 'Return rejected' });
-  if (status === 'picked_up') await transitionOrder(ret.orderId, 'return_picked_up', 'admin', { note });
-  if (status === 'received') {
-    // restock only the returned quantities
-    await db.runTransaction(async (tx) => {
-      const vRefs = ret.items.map((i) => db.collection('productVariants').doc(i.variantId));
-      const snaps = await tx.getAll(...vRefs);
-      snaps.forEach((s, i) => {
-        if (!s.exists) return;
-        const it = ret.items[i];
-        tx.update(s.ref, { stock: FieldValue.increment(it.qty) });
+  // Check and change the status in one transaction, so a double click (or two admins) cannot restock twice.
+  const ret = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Return not found.');
+    const r = { id: snap.id, ...(snap.data() as Omit<ReturnRequest, 'id'>) };
+    if (!allowed[r.status].includes(status)) throw new HttpsError('failed-precondition', `Cannot move return from ${r.status} to ${status}.`);
+    if (status === 'received') {
+      // restock only the returned quantities
+      const snaps = await tx.getAll(...r.items.map((i) => db.collection('productVariants').doc(i.variantId)));
+      snaps.forEach((v, i) => {
+        if (!v.exists) return;
+        const it = r.items[i];
+        tx.update(v.ref, { stock: FieldValue.increment(it.qty) });
         tx.set(db.collection('inventoryMovements').doc(), {
-          variantId: it.variantId, productId: s.data()!.productId, sku: s.data()!.sku, delta: it.qty, type: 'return',
-          orderId: ret.orderId, returnId, stockAfter: (s.data()!.stock as number) + it.qty, by: 'admin', at: now,
+          variantId: it.variantId, productId: v.data()!.productId, sku: v.data()!.sku, delta: it.qty, type: 'return',
+          orderId: r.orderId, returnId, stockAfter: (v.data()!.stock as number) + it.qty, by: 'admin', at: now,
         });
       });
-    });
-    await transitionOrder(ret.orderId, 'return_picked_up', 'admin');
-  }
+    }
+    tx.update(ref, { status, history: FieldValue.arrayUnion({ status, at: now, ...(note ? { note } : {}) }) });
+    return r;
+  });
+  if (status === 'approved') await transitionOrder(ret.orderId, 'return_approved', 'admin', { note: note ?? undefined });
+  if (status === 'rejected') await transitionOrder(ret.orderId, 'delivered', 'admin', { note: note || 'Return rejected' });
+  if (status === 'picked_up' || status === 'received') await transitionOrder(ret.orderId, 'return_picked_up', 'admin', { note: note ?? undefined });
   return { ok: true };
 });
 

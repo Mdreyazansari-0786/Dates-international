@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
+import { trackPurchase } from '@/lib/analytics';
 import { useOrder } from '@/lib/useOrder';
 import { Seo } from '@/components/Seo';
 import { PageLoader } from '@/components/Layout';
@@ -9,6 +11,8 @@ import { formatDate } from '@/lib/util';
 export default function OrderConfirmation() {
   const { id } = useParams();
   const { order, error } = useOrder(id);
+  // Only a server-confirmed order (paid or COD confirmed) is reported, once.
+  useEffect(() => { if (order) trackPurchase(order); }, [order]);
   if (order === undefined) return <PageLoader />;
   if (!order) return <div className="container-x py-24 text-center"><p>{error || 'Order not found.'}</p><Link to="/account/orders" className="btn-dark mt-6">My orders</Link></div>;
   const awaiting = order.status === 'placed' && order.paymentMethod === 'razorpay';

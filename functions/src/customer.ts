@@ -1,8 +1,8 @@
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { REGION, EMAIL_SECRETS, db, parse, rateLimit, clientKey, requireAuth, getSettings, SITE_URL, cfg } from './lib/core';
-import { sendMessage, layout } from './lib/email';
+import { REGION, EMAIL_SECRETS, ADMIN_ALERT_EMAIL, db, parse, rateLimit, clientKey, requireAuth, getSettings, SITE_URL, cfg, logger } from './lib/core';
+import { sendMessage, layout, esc } from './lib/email';
 import { EMAIL_RE, ORDER_STATUS_LABEL, formatINR, effectivePrice, type Order, type Product, type ProductVariant } from '../../shared';
 
 /** Create the customer profile document on first sign-in and send a welcome email once. */
@@ -71,17 +71,34 @@ export const submitReview = onCall({ region: REGION }, async (req) => {
   return { ok: true, verifiedPurchase: verified, status: 'pending' };
 });
 
-export const contactSupport = onCall({ region: REGION }, async (req) => {
+export const contactSupport = onCall({ region: REGION, secrets: EMAIL_SECRETS }, async (req) => {
   await rateLimit(`support_${clientKey(req)}`, 5, 3600);
   const d = parse(z.object({
     name: z.string().trim().min(2).max(80),
     email: z.string().trim().regex(EMAIL_RE),
-    orderNumber: z.string().trim().max(40).optional(),
+    orderNumber: z.string().trim().max(40).nullish(),
     message: z.string().trim().min(5).max(3000),
-    transcript: z.array(z.object({ from: z.enum(['user', 'bot']), text: z.string().max(2000) })).max(40).optional(),
+    transcript: z.array(z.object({ from: z.enum(['user', 'bot']), text: z.string().max(2000) })).max(40).nullish(),
   }), req.data);
   const ref = await db.collection('supportTickets').add({ ...d, uid: req.auth?.uid ?? null, status: 'open', createdAt: Date.now() });
-  return { ok: true, ticketId: ref.id };
+  const ref6 = ref.id.slice(0, 6).toUpperCase();
+  const quoted = `<blockquote style="border-left:3px solid #ddd;margin:12px 0;padding:4px 12px;font-size:13px;color:#555;white-space:pre-wrap">${esc(d.message)}</blockquote>`;
+  // Tell the team (so tickets are not only found by opening the inbox) and confirm receipt to the customer.
+  const team = cfg(ADMIN_ALERT_EMAIL);
+  const mails = [
+    sendMessage({
+      to: d.email, userId: req.auth?.uid ?? null, template: 'support_received', dedupeKey: `support_ack_${ref.id}`,
+      subject: `We have your message · ref ${ref6}`,
+      html: layout('We have your message', `<p style="font-size:14px;line-height:1.6">Hi ${esc(d.name.split(' ')[0])}, thanks for writing to DATES. Our team replies by email, usually within one working day.</p>${quoted}<p style="font-size:12px;color:#777">Reference ${ref6}${d.orderNumber ? ` · Order ${esc(d.orderNumber)}` : ''}</p>`),
+    }),
+    ...(team ? [sendMessage({
+      to: team, template: 'admin_support', dedupeKey: `support_team_${ref.id}`,
+      subject: `Support: ${d.name}${d.orderNumber ? ` · ${d.orderNumber}` : ''} · ref ${ref6}`,
+      html: layout('New support message', `<p style="font-size:14px">${esc(d.name)} · ${esc(d.email)}${d.orderNumber ? ` · Order ${esc(d.orderNumber)}` : ''}</p>${quoted}${d.transcript?.length ? '<p style="font-size:12px;color:#777">Includes a chat transcript.</p>' : ''}<p><a href="${cfg(SITE_URL)}/admin/support">Open the support inbox →</a></p>`),
+    })] : []),
+  ];
+  await Promise.all(mails.map((m) => m.catch((e) => logger.warn('support email failed', e))));
+  return { ok: true, ticketId: ref.id, reference: ref6 };
 });
 
 // ---------------- support chatbot ----------------
@@ -151,4 +168,29 @@ export const supportChat = onCall({ region: REGION }, async (req): Promise<Reply
     text: 'I can help with order tracking, sizes and stock, shipping, returns and refunds. What would you like to know?',
     actions: [{ label: 'Track my order', value: 'Track my order' }, { label: 'Shipping & COD', value: 'Shipping and COD' }, { label: 'Returns', value: 'How do returns work?' }, { label: 'Talk to a human', value: 'Talk to a human' }],
   };
+});
+
+/**
+ * One-click unsubscribe from marketing email (abandoned-cart reminders and newsletters). GET shows a confirmation
+ * page; POST (the List-Unsubscribe-Post one-click standard, or the page's button) turns marketing consent off.
+ */
+export const unsubscribe = onRequest({ region: REGION }, async (req, res) => {
+  const token = String(req.query.t ?? '').slice(0, 64);
+  const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} · DATES</title></head><body style="font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:80px auto;padding:0 20px;color:#111"><p style="letter-spacing:6px;font-size:13px">DATES</p><h1 style="font-weight:400">${title}</h1>${body}<p><a href="/" style="color:#111">Back to the shop</a></p></body></html>`;
+  const tok = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await db.collection('unsubscribeTokens').doc(token).get() : null;
+  if (!tok?.exists) { res.status(404).send(page('Link not recognised', '<p>This unsubscribe link is invalid or has expired. You can change email preferences in your account.</p>')); return; }
+  if (req.method === 'POST') {
+    const uid = tok.data()!.uid as string;
+    const user = await db.collection('users').doc(uid).get();
+    await db.collection('users').doc(uid).set({ marketingConsent: false, updatedAt: Date.now() }, { merge: true });
+    const email = user.data()?.email as string | undefined;
+    if (email) {
+      const id = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 32);
+      const n = await db.collection('newsletter').doc(id).get();
+      if (n.exists) await n.ref.update({ consent: false, unsubscribedAt: Date.now() });
+    }
+    res.status(200).send(page('You are unsubscribed', '<p>You will no longer receive marketing emails from DATES. Order and delivery updates will still be sent.</p>'));
+    return;
+  }
+  res.status(200).send(page('Unsubscribe from DATES emails?', `<form method="post"><p>You will stop receiving marketing emails such as bag reminders. Order and delivery updates are not affected.</p><button style="background:#111;color:#fff;border:0;padding:12px 22px;font-size:13px;letter-spacing:1px;cursor:pointer">UNSUBSCRIBE</button></form>`));
 });

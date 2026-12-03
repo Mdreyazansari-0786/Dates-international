@@ -14,13 +14,14 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 8 | Shiprocket pickup address nickname for the Ludhiana 141008 warehouse | Shipment creation | `SHIPROCKET_PICKUP_LOCATION` param | ⏳ Pending (default `Ludhiana Warehouse` must match exactly) |
 | 9 | Shiprocket webhook token | Tracking updates (webhook URL ends in `/courierWebhook`) | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
 | 10 | Email provider (Resend) API key + verified sending domain | Customer and admin emails | `EMAIL_API_KEY` secret, `EMAIL_PROVIDER=resend`, `EMAIL_FROM` | ⏳ Pending (emails are logged, not sent) |
-| 11 | Admin alert email | New-order alerts, low-stock digest | `ADMIN_ALERT_EMAIL` param | ⏳ Pending |
+| 11 | Admin alert email | New-order alerts, customer support messages, low-stock digest | `ADMIN_ALERT_EMAIL` param | ⏳ Pending |
 | 12 | Domain name + DNS access | Production URL, SEO, auth domain, email | Firebase Hosting, `SITE_URL`, `VITE_SITE_URL` | ⏳ Pending |
 | 13 | Store owner's email | First owner/admin account | `scripts/make-admin.mjs` | ⏳ Pending |
 | 14 | Business details: legal name, address, GSTIN, HSN codes, support phone and email | Invoices, footer, legal pages | Admin → Settings; invoice template | ⏳ Pending |
 | 15 | Reviewed legal text: privacy policy, terms, returns policy | Compliance | `web/src/pages/help/Help.tsx` | ⏳ Pending (current text is a reasonable draft, not legal advice) |
 | 16 | Real prices, sizes and stock for the 23 products (photos are the owner's own DATES photos); photos for shirts, t-shirts, jeans, pants, cord sets, capri and caps | Launch | Admin → Products | 🟡 Photos supplied; prices and stock are placeholders |
-| 17 | Instagram handle / feed source | Instagram section | Footer link + section | ⏳ Pending (the placeholder section was removed; it returns once a real handle is supplied) |
+| 17 | Instagram, Facebook, YouTube profile links | Footer icons (hidden until set) | Admin → Content, SEO & team → Social & analytics | ⏳ Pending (no placeholder links are shown) |
+| 19 | Google Analytics 4 measurement ID (`G-…`, public) | Visitor analytics with consent | Admin → Content, SEO & team → Social & analytics | ⏳ Optional (analytics is off until set) |
 | 18 | App Check: reCAPTCHA Enterprise site key | Only the real site can call the functions (recommended before launch) | Firebase console → App Check; `VITE_` site key | ⏳ Pending (not wired yet; needs the real project) |
 
 ## External verification still to do

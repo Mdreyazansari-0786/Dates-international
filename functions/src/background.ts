@@ -1,7 +1,7 @@
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { REGION, EMAIL_SECRETS, ADMIN_ALERT_EMAIL, SITE_URL, cfg, db, FieldValue, getSettings, logger } from './lib/core';
-import { sendMessage, statusEmail, layout, esc } from './lib/email';
+import { sendMessage, statusEmail, layout, esc, absUrl, orderSummaryHtml, unsubscribeUrl } from './lib/email';
 import { formatINR, type Order, type Product } from '../../shared';
 
 /** Email the customer on every meaningful status change, keep sold counts in sync. */
@@ -19,6 +19,16 @@ export const onOrderWritten = onDocumentWritten({ document: 'orders/{orderId}', 
         dedupeKey: `order_${order.id}_${order.status}`, ...mail,
       });
     }
+    // New-order alert for the store team, once the order is confirmed (paid, or COD confirmed).
+    const to = cfg(ADMIN_ALERT_EMAIL);
+    if (to && (after.status === 'payment_confirmed' || after.status === 'cod_confirmed')) {
+      const a = order.shippingAddress;
+      await sendMessage({
+        to, orderId: order.id, template: 'admin_new_order', dedupeKey: `admin_new_order_${order.id}`,
+        subject: `New order ${order.orderNumber} · ${formatINR(order.pricing.total)} · ${order.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}${order.shippingMethod === 'express' ? ' · EXPRESS' : ''}`,
+        html: layout(`New order ${order.orderNumber}`, `<p style="font-size:14px">${esc(a.name)} · ${esc(a.city)} ${esc(a.pincode)} · ${order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Paid online'}</p>${orderSummaryHtml(order).replace(`${cfg(SITE_URL)}/account/orders/`, `${cfg(SITE_URL)}/admin/orders/`)}`),
+      });
+    }
   }
   // best-seller ranking: count units once an order is confirmed; remove them if it is later cancelled
   const counted = (o: typeof before) => Boolean(o?.countsAsOrder) && o!.status !== 'cancelled';
@@ -28,6 +38,30 @@ export const onOrderWritten = onDocumentWritten({ document: 'orders/{orderId}', 
     for (const i of after.items) batch.update(db.collection('products').doc(i.productId), { soldCount: FieldValue.increment(sign * i.qty) });
     await batch.commit().catch((e) => logger.warn('soldCount update failed', e));
   }
+});
+
+/** Tell the customer about every refund, with the amount — including partial refunds that do not change the order status. */
+export const onRefundWritten = onDocumentWritten({ document: 'refunds/{refundId}', region: REGION, secrets: EMAIL_SECRETS }, async (event) => {
+  const before = event.data?.before.data() as { status?: string } | undefined;
+  const r = event.data?.after.data() as { orderId: string; amount: number; full: boolean; status: string; provider: string } | undefined;
+  if (!r || before?.status === r.status) return;
+  const o = await db.collection('orders').doc(r.orderId).get();
+  const order = o.exists ? ({ id: o.id, ...o.data() } as Order) : null;
+  if (!order) return;
+  const amount = formatINR(r.amount);
+  const copy: Record<string, [string, string] | undefined> = {
+    pending: [`Refund of ${amount} initiated`, `We have started a refund of <b>${amount}</b> to your original payment method. It usually reaches your account within 5–7 working days.`],
+    processed: r.provider === 'manual'
+      ? [`Refund of ${amount} sent`, `We have refunded <b>${amount}</b> by bank transfer or UPI. Please allow 1–2 working days for it to show in your account.`]
+      : [`Refund of ${amount} processed`, `Your refund of <b>${amount}</b> has been processed to your original payment method. Depending on your bank it can take up to 5–7 working days to appear.`],
+  };
+  const c = copy[r.status];
+  if (!c) return; // failed refunds are handled by the team (the order is flagged), not emailed
+  await sendMessage({
+    to: order.email, userId: order.userId, orderId: order.id, template: `refund_${r.status}`, dedupeKey: `refund_${event.params.refundId}_${r.status}`,
+    subject: `${c[0]} · ${order.orderNumber}`,
+    html: layout(c[0], `<p style="font-size:14px;line-height:1.6">${c[1]}</p><p style="font-size:13px;color:#777">Order ${esc(order.orderNumber)}${r.full ? ' · full refund' : ' · partial refund'}</p>`),
+  });
 });
 
 /** Keep product rating aggregates in sync with approved reviews. */
@@ -84,13 +118,14 @@ export async function runAbandonedCartRecovery(now = Date.now()) {
     const products = await db.getAll(...cart.items.slice(0, 6).map((i) => db.collection('products').doc(i.productId)));
     const rows = products.filter((p) => p.exists).map((p) => {
       const d = p.data() as Product;
-      return `<tr><td style="padding:6px 0"><img src="${cfg(SITE_URL)}${d.images[0]?.url ?? ''}" width="64" style="display:block"/></td><td style="padding-left:12px;font-size:13px">${esc(d.name)}<br/><span style="color:#777">${formatINR(d.salePrice ?? d.price)}</span></td></tr>`;
+      return `<tr><td style="padding:6px 0">${d.images[0] ? `<img src="${esc(absUrl(d.images[0].url))}" width="64" alt="" style="display:block"/>` : ''}</td><td style="padding-left:12px;font-size:13px">${esc(d.name)}<br/><span style="color:#777">${formatINR(d.salePrice ?? d.price)}</span></td></tr>`;
     }).join('');
     const link = `${cfg(SITE_URL)}/cart?utm_source=email&utm_campaign=abandoned_cart`;
+    const unsub = await unsubscribeUrl(doc.id);
     const res = await sendMessage({
-      to: u.email, userId: doc.id, template: 'abandoned_cart', dedupeKey: `cart_${doc.id}_${cart.updatedAt}`,
+      to: u.email, userId: doc.id, template: 'abandoned_cart', unsubscribeUrl: unsub, dedupeKey: `cart_${doc.id}_${cart.updatedAt}`,
       subject: 'Still thinking it over?',
-      html: layout('Your bag is waiting', `<p style="font-size:14px">Hi ${esc(u.name?.split(' ')[0] || 'there')}, the pieces you chose are still in your bag — while stock lasts.</p><table>${rows}</table><p style="margin-top:20px"><a href="${link}" style="background:#0b0b0b;color:#fff;padding:12px 22px;text-decoration:none;font-size:13px">RETURN TO BAG</a></p><p style="font-size:11px;color:#888">You received this because you opted in to DATES emails. Manage preferences in your account.</p>`),
+      html: layout('Your bag is waiting', `<p style="font-size:14px">Hi ${esc(u.name?.split(' ')[0] || 'there')}, the pieces you chose are still in your bag — while stock lasts.</p><table>${rows}</table><p style="margin-top:20px"><a href="${link}" style="background:#0b0b0b;color:#fff;padding:12px 22px;text-decoration:none;font-size:13px">RETURN TO BAG</a></p><p style="font-size:11px;color:#888">You received this because you opted in to DATES emails. <a href="${unsub}" style="color:#888">Unsubscribe</a> · <a href="${cfg(SITE_URL)}/account/profile" style="color:#888">Email preferences</a></p>`),
     });
     await doc.ref.update({ recoverySentAt: now });
     await db.collection('abandonedCarts').doc(`${doc.id}_${cart.updatedAt}`).set({ userId: doc.id, items: cart.items, cartUpdatedAt: cart.updatedAt, emailStatus: res.status, at: now });

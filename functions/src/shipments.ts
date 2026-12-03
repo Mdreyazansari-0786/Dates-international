@@ -3,12 +3,13 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
-  REGION, SHIPPING_SECRETS, SHIPROCKET_WEBHOOK_TOKEN, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE,
+  REGION, SHIPPING_SECRETS, EMAIL_SECRETS, SHIPROCKET_WEBHOOK_TOKEN, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE,
   cfg, db, logger, parse, requireAdmin, FieldValue,
 } from './lib/core';
 import { getShippingProvider, estimateParcel, type CourierOption, type ShippingProvider } from './lib/shipping';
 import { getOrder, transitionOrder, ordersCol, releaseOrderStockTx } from './lib/orders';
-import { mapShiprocketStatus, shiprocketException, SHIPMENT_TERMINAL, type Order } from '../../shared';
+import { mapShiprocketStatus, shiprocketException, SHIPMENT_TERMINAL, type Order, type ReturnRequest } from '../../shared';
+import { sendMessage, layout, esc } from './lib/email';
 
 const shipmentRef = (orderId: string) => db.collection('shipments').doc(orderId);
 const SHIPPABLE: Order['status'][] = ['payment_confirmed', 'cod_confirmed', 'processing', 'packed'];
@@ -302,8 +303,13 @@ export const courierWebhook = onRequest({ region: REGION, secrets: [SHIPROCKET_W
         if (!o.empty) orderId = o.docs[0].id;
       }
     }
-    if (!orderId) { res.status(200).send('unknown shipment'); return; }
     const status = b.current_status ?? b.shipment_status ?? '';
+    if (!orderId && b.awb) {
+      // A reverse pickup (customer return) moves the return, never the order's delivery status.
+      const r = await db.collection('returns').where('pickup.awb', '==', String(b.awb)).limit(1).get();
+      if (!r.empty) { await applyReturnTracking(r.docs[0].id, status); res.status(200).send('ok'); return; }
+    }
+    if (!orderId) { res.status(200).send('unknown shipment'); return; }
     await shipmentRef(orderId).set({ webhookEvents: FieldValue.arrayUnion({ status, awb: String(b.awb ?? ''), at: Date.now() }) }, { merge: true });
     const s = (await shipmentRef(orderId).get()).data();
     // Updates for an old (cancelled) AWB or for a reverse pickup must not move the order.
@@ -316,6 +322,70 @@ export const courierWebhook = onRequest({ region: REGION, secrets: [SHIPROCKET_W
     res.status(500).send('error');
   }
 });
+
+/**
+ * Admin: book a courier reverse pickup for an approved return. The courier collects the items from the customer's
+ * address and brings them to our pickup address (Ludhiana). Locked against double clicks; a failed booking can be retried.
+ */
+export const adminCreateReturnPickup = onCall({ region: REGION, secrets: [...SHIPPING_SECRETS, ...EMAIL_SECRETS] }, async (req) => {
+  await requireAdmin(req);
+  const { returnId } = parse(z.object({ returnId: z.string().min(1).max(64) }), req.data);
+  const sp = requireProvider();
+  const ref = db.collection('returns').doc(returnId);
+  const now = Date.now();
+  const ret = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) throw new HttpsError('not-found', 'Return not found.');
+    const r = { id: s.id, ...(s.data() as Omit<ReturnRequest, 'id'>) } as ReturnRequest;
+    if (r.status !== 'approved') throw new HttpsError('failed-precondition', 'Approve the return before booking a pickup.');
+    if (r.pickup?.status === 'booked') throw new HttpsError('already-exists', `Pickup already booked (AWB ${r.pickup.awb}).`);
+    if (r.pickup?.status === 'creating' && now - r.pickup.updatedAt < 60000) throw new HttpsError('aborted', 'A pickup is already being booked. Wait a moment and refresh.');
+    tx.update(ref, { 'pickup.status': 'creating', 'pickup.updatedAt': now, 'pickup.createdAt': r.pickup?.createdAt ?? now });
+    return r;
+  });
+  try {
+    const order = await getOrder(ret.orderId);
+    const locations = await courier('list pickup addresses', () => sp.pickupLocations());
+    const warehouse = locations.find((l) => l.name === cfg(SHIPROCKET_PICKUP_LOCATION));
+    if (!warehouse) throw new HttpsError('failed-precondition', `Pickup address “${cfg(SHIPROCKET_PICKUP_LOCATION)}” not found in Shiprocket. Check Admin → Settings → Check Shiprocket setup.`);
+    const attempt = (ret.history.filter((h) => h.note === 'pickup-failed').length) + 1;
+    const channelOrderId = `${order.orderNumber}-RET${attempt > 1 ? attempt : ''}`;
+    const units = ret.items.map((i) => ({ qty: i.qty }));
+    const created = await courier('create the return pickup', () => sp.createReturn(order, ret.items, warehouse, estimateParcel(units), channelOrderId));
+    const awb = await courier('assign a courier to the return', () => sp.assignAwb(created.shipmentId, null, true));
+    await ref.update({
+      pickup: { provider: sp.name, channelOrderId, providerOrderId: created.providerOrderId, shipmentId: created.shipmentId, awb: awb.awb, courierName: awb.courierName, status: 'booked', lastStatus: null, events: [], error: null, createdAt: ret.pickup?.createdAt ?? now, updatedAt: Date.now() },
+      history: FieldValue.arrayUnion({ status: 'approved', at: Date.now(), note: `Pickup booked: ${awb.courierName} AWB ${awb.awb}` }),
+    });
+    await sendMessage({
+      to: order.email, userId: order.userId, orderId: order.id, template: 'return_pickup', dedupeKey: `return_pickup_${returnId}_${awb.awb}`,
+      subject: `Return pickup booked · ${order.orderNumber}`,
+      html: layout('Your return pickup is booked', `<p style="font-size:14px;line-height:1.6">${esc(awb.courierName || 'Our courier partner')} will collect your return from the delivery address in the next 1–3 working days. Please keep the items packed with their tags.</p><p style="font-size:13px">Return AWB <b>${esc(awb.awb)}</b> · Order ${esc(order.orderNumber)}</p>`),
+    }).catch((e) => logger.warn('return pickup email failed', e));
+    return { ok: true, awb: awb.awb, courierName: awb.courierName };
+  } catch (e) {
+    await ref.update({ 'pickup.status': 'failed', 'pickup.error': (e as Error).message.slice(0, 300), 'pickup.updatedAt': Date.now(), history: FieldValue.arrayUnion({ status: 'approved', at: Date.now(), note: 'pickup-failed' }) });
+    throw e;
+  }
+});
+
+/** Courier updates for a return parcel: once the courier has it, the return (and order) move to "picked up". */
+export async function applyReturnTracking(returnId: string, status: string) {
+  const ref = db.collection('returns').doc(returnId);
+  const now = Date.now();
+  const s = status.toUpperCase();
+  const pickedUp = /PICKED UP|IN TRANSIT|OUT FOR DELIVERY|DELIVERED|REACHED/.test(s) && !/NOT PICKED|PICKUP EXCEPTION|CANCEL/.test(s);
+  const moved = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const r = snap.data() as ReturnRequest | undefined;
+    if (!r) return null;
+    const upd: Record<string, unknown> = { 'pickup.lastStatus': status, 'pickup.updatedAt': now, 'pickup.events': FieldValue.arrayUnion({ status, at: now }) };
+    if (pickedUp && r.status === 'approved') { upd.status = 'picked_up'; upd.history = FieldValue.arrayUnion({ status: 'picked_up', at: now, note: `Courier: ${status}` }); }
+    tx.update(ref, upd);
+    return upd.status ? r.orderId : null;
+  });
+  if (moved) await transitionOrder(moved, 'return_picked_up', 'shiprocket', { note: 'Return collected by courier' });
+}
 
 /** Safety net for missed webhooks: refresh tracking for active shipments not updated in the last 3 hours. */
 export const syncShipments = onSchedule({ region: REGION, schedule: 'every 3 hours', secrets: SHIPPING_SECRETS }, async () => {

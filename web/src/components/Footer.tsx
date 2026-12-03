@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { Logo } from './Header';
 import { useSite } from '@/context/Settings';
-import { IconInstagram } from './Icons';
+import { IconInstagram, IconFacebook, IconYoutube } from './Icons';
+import { CookieSettingsLink } from './ConsentBanner';
 
 export function Footer() {
   const { settings } = useSite();
@@ -20,7 +21,16 @@ export function Footer() {
             <p><a className="hover:text-white" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a></p>
             <p>{settings.supportPhone}</p>
           </div>
-          <a href="https://instagram.com/" target="_blank" rel="noreferrer noopener" aria-label="DATES on Instagram" className="inline-flex text-white/80 hover:text-white"><IconInstagram size={22} /></a>
+          {/* Only profiles the store has entered in Admin → Content are shown; no placeholder links. */}
+          {(() => {
+            const links = ([['instagram', 'Instagram', IconInstagram], ['facebook', 'Facebook', IconFacebook], ['youtube', 'YouTube', IconYoutube]] as const)
+              .filter(([k]) => /^https:\/\//.test(settings.social?.[k] ?? ''));
+            return links.length ? (
+              <div className="flex gap-4">
+                {links.map(([k, label, Icon]) => <a key={k} href={settings.social[k]} target="_blank" rel="noreferrer noopener" aria-label={`DATES on ${label}`} className="inline-flex text-white/80 hover:text-white"><Icon size={22} /></a>)}
+              </div>
+            ) : null;
+          })()}
         </div>
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
           {cols.map((c) => (
@@ -35,7 +45,7 @@ export function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-3 py-6 text-[12px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} DATES. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} DATES. All rights reserved. <CookieSettingsLink className="ml-3 underline hover:text-white" /></p>
           <p>Secure payments by Razorpay · UPI · Cards · Net banking · Cash on Delivery</p>
         </div>
       </div>

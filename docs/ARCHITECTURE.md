@@ -64,6 +64,13 @@ The status machine lives in `shared/orderStatus.ts` (`ORDER_TRANSITIONS`). Every
 - `syncShipments` (every 3 hours) re-checks tracking for active shipments in case a webhook was missed.
 - The provider sits behind an interface (`functions/src/lib/shipping.ts`), so another aggregator can be added later.
 
+## Returns, notifications and growth features (Phase 9)
+- **Returns:** `requestReturn` (customer, delivered order, within `returnWindowDays`) → `adminUpdateReturn` approve → `adminCreateReturnPickup` creates a Shiprocket **return order** (pickup at the customer, delivery to the Ludhiana warehouse, reference `<orderNumber>-RET`) and its AWB, stored on `returns/{id}.pickup`. A short lock in a transaction stops double booking. `courierWebhook` matches the return AWB and moves the return to `picked_up` (and the order to `return_picked_up`). Marking it received restocks inside one transaction, so it happens once.
+- **Email:** `sendMessage` (`functions/src/lib/email.ts`) writes every message to `notifications` (dedupe key = document id) and sends through Resend, or only records it with `EMAIL_PROVIDER=log`. Triggers: `onOrderWritten` (customer status emails, store-team new-order alert), `onRefundWritten` (every refund with its amount), `contactSupport` (customer confirmation with a reference, team copy), `abandonedCartRecovery` and `lowStockDigest` (scheduled).
+- **Unsubscribe:** marketing emails carry `/unsubscribe?t=<token>` (`unsubscribeTokens`), served by the `unsubscribe` function through a Hosting rewrite. GET shows a confirmation page; POST (the button, or a mail provider's one-click `List-Unsubscribe-Post`) turns `marketingConsent` off.
+- **SEO:** `sitemap` and `robots` functions (Hosting rewrites for `/sitemap.xml` and `/robots.txt`); `seoProduct` serves product pages with meta tags and JSON-LD.
+- **Analytics:** `web/src/lib/analytics.ts` loads GA4 only if `settings/site.analyticsId` is set **and** the visitor agreed in `ConsentBanner`. Events sent before the settings load are held, then sent or dropped. `purchase` is sent once per order from the confirmation page, only for server-confirmed orders.
+
 ## Admin panel (`/admin`, lazy-loaded)
 Dashboard · Orders · Payments · Shipping & tracking · Returns & refunds · Products · Categories · Media · Inventory · Coupons · Reviews · Customers · Reports · Support inbox · Content, SEO & team.
 - **Products**: details, prices, photos (upload, alt text, colour tag, order, main image), video, colours and sizes, variants, stock through `adminAdjustStock`, SEO fields. The editor never writes the server-kept counters (`totalStock`, ratings, sales).

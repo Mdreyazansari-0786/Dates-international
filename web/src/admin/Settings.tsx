@@ -30,7 +30,7 @@ export default function Settings() {
     getDoc(doc(db, 'settings', 'site')).then((snap) => {
       const d = { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<SiteSettings> | undefined) };
       d.hero = { ...DEFAULT_SETTINGS.hero, ...d.hero }; d.promo = { ...DEFAULT_SETTINGS.promo, ...d.promo };
-      d.seasonal = { ...DEFAULT_SETTINGS.seasonal, ...d.seasonal }; d.seo = { ...DEFAULT_SETTINGS.seo, ...d.seo };
+      d.seasonal = { ...DEFAULT_SETTINGS.seasonal, ...d.seasonal }; d.seo = { ...DEFAULT_SETTINGS.seo, ...d.seo }; d.social = { ...DEFAULT_SETTINGS.social, ...d.social };
       setS(d);
       setMoney(Object.fromEntries(MONEY.map(([k]) => [k, toRupees(d[k])])) as Record<MoneyKey, string>);
     }).catch((e) => toast(errorMessage(e), 'error'));
@@ -54,6 +54,9 @@ export default function Settings() {
     const badLink = [['Hero button link', next.hero.ctaHref], ['Promo button link', next.promo.href], ['Seasonal link', next.seasonal.href]]
       .find(([, v]) => v && !/^\/(?!\/)|^https:\/\//.test(v));
     if (badLink) return toast(`${badLink[0]} must start with / (a page on this site) or https://`, 'error');
+    const badSocial = (['instagram', 'facebook', 'youtube'] as const).find((k) => next.social[k] && !/^https:\/\/[^/]+/.test(next.social[k]));
+    if (badSocial) return toast(`The ${badSocial} link must be a full https:// address.`, 'error');
+    if (next.analyticsId && !/^G-[A-Z0-9]{4,20}$/.test(next.analyticsId)) return toast('The Google Analytics ID looks like G-XXXXXXXXXX.', 'error');
     if (next.returnWindowDays < 0 || next.returnWindowDays > 90) return toast('Return window must be 0–90 days.', 'error');
     if (next.abandonedCartMinutes < 30) return toast('Abandoned-cart delay must be at least 30 minutes.', 'error');
     setSaving(true);
@@ -110,6 +113,18 @@ export default function Settings() {
           {text('seo', 'defaultTitle', 'Default page title')}
           <ImageUploadField label="Default social share image" aspect="1200/630" value={s.seo.ogImage} onChange={(v) => sub('seo', 'ogImage', v)} hint="Shown when a page is shared on WhatsApp, Facebook or X. 1200 × 630 px." />
           <div className="md:col-span-2">{text('seo', 'defaultDescription', 'Default meta description', true)}</div>
+        </div>
+      </Panel>
+      <Panel title="Social & analytics">
+        <div className="grid gap-4 md:grid-cols-3">
+          {(['instagram', 'facebook', 'youtube'] as const).map((k) => (
+            <Field key={k} label={`${k === 'youtube' ? 'YouTube' : k[0].toUpperCase() + k.slice(1)} profile link`} hint="https://… · leave empty to hide the icon">
+              <input className={inputCls} value={s.social[k]} onChange={(e) => setS({ ...s, social: { ...s.social, [k]: e.target.value.trim() } })} placeholder="https://" />
+            </Field>
+          ))}
+          <Field label="Google Analytics 4 measurement ID" hint="G-XXXXXXXXXX from Google Analytics → Admin → Data streams. Public, not a secret. Visitors are asked before analytics loads. Empty = off.">
+            <input className={inputCls} value={s.analyticsId} onChange={(e) => set('analyticsId', e.target.value.trim().toUpperCase())} placeholder="G-…" />
+          </Field>
         </div>
       </Panel>
       <Team isOwner={isOwner} />
