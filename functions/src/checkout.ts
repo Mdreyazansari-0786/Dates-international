@@ -12,6 +12,7 @@ import {
   razorpayConfigured, createRazorpayOrder, fetchPayment, fetchOrderPayments, capturePayment, verifyCheckoutSignature, verifyWebhookSignature, type RzpPayment,
 } from './lib/razorpay';
 import { getShippingProvider, estimateParcel } from './lib/shipping';
+import { cancelShipmentForOrder } from './shipments';
 import {
   PINCODE_RE, PHONE_RE, EMAIL_RE, CUSTOMER_CANCELLABLE, computePricing, type Order,
 } from '../../shared';
@@ -45,16 +46,23 @@ const createOrderSchema = z.object({
   idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
 });
 
-async function expressAvailable(pincode: string, cod: boolean, units: number) {
+/**
+ * Server-side delivery check at order time (the browser's check is only a preview). A PIN code no courier serves,
+ * or COD where no courier collects cash, is refused. Express is allowed only if a courier confirms next-day delivery.
+ * If Shiprocket cannot be reached, the order goes through as standard and is flagged for the admin.
+ */
+async function deliveryCheck(pincode: string, cod: boolean, units: number) {
   const sp = getShippingProvider();
-  if (!sp.configured()) return false;
-  try {
-    const s = await sp.serviceability(pincode, estimateParcel([{ qty: units }]).weightKg, cod);
-    return s.fastestDays != null && s.fastestDays <= 1;
-  } catch (e) {
+  if (!sp.configured()) return { expressAllowed: false, unverified: false };
+  let s;
+  try { s = await sp.serviceability(pincode, estimateParcel([{ qty: units }]).weightKg, cod); } catch (e) {
     logger.warn('serviceability check failed', e);
-    return false;
+    return { expressAllowed: false, unverified: true };
   }
+  if (!s.serviceable) throw new HttpsError('failed-precondition', 'Sorry, we do not deliver to this PIN code yet.', { code: 'not-serviceable' });
+  if (cod && !s.couriers.some((c) => c.cod)) throw new HttpsError('failed-precondition', 'Cash on Delivery is not available for this PIN code. Please pay online.', { code: 'cod-not-serviceable' });
+  const usable = cod ? s.couriers.filter((c) => c.cod) : s.couriers;
+  return { expressAllowed: usable.some((c) => c.etdDays != null && c.etdDays <= 1), unverified: false };
 }
 
 /** Public: PIN code serviceability + delivery options for the checkout page. */
@@ -65,12 +73,18 @@ export const checkServiceability = onCall({ region: REGION, secrets: SHIPPING_SE
   if (!sp.configured()) {
     return { configured: false, serviceable: null, express: false, fastestDays: null, couriers: [], message: 'Live courier check is not configured yet — standard delivery in 3–7 working days.' };
   }
-  const s = await sp.serviceability(pincode, estimateParcel([{ qty: units }]).weightKg, cod);
+  let s;
+  try { s = await sp.serviceability(pincode, estimateParcel([{ qty: units }]).weightKg, cod); } catch (e) {
+    logger.warn('serviceability check failed', e);
+    return { configured: true, serviceable: null, express: false, fastestDays: null, couriers: [], message: 'We could not check this PIN code right now. You can still order; we will confirm delivery by email.' };
+  }
+  const usable = cod ? s.couriers.filter((c) => c.cod) : s.couriers;
+  const fastest = usable.map((c) => c.etdDays).filter((d): d is number => d != null);
   return {
     configured: true,
     serviceable: s.serviceable,
-    express: s.fastestDays != null && s.fastestDays <= 1,
-    fastestDays: s.fastestDays,
+    express: fastest.length > 0 && Math.min(...fastest) <= 1,
+    fastestDays: fastest.length ? Math.min(...fastest) : null,
     codAvailable: s.couriers.some((c) => c.cod),
     couriers: s.couriers.slice(0, 5).map((c) => ({ name: c.name, etdDays: c.etdDays, etd: c.etd })),
     message: s.serviceable ? null : 'Sorry, we do not deliver to this PIN code yet.',
@@ -114,8 +128,10 @@ export const createOrder = onCall({ region: REGION, secrets: [...PAYMENT_SECRETS
     throw new HttpsError('failed-precondition', 'Online payment is not configured yet. Please choose Cash on Delivery.', { code: 'payments-not-configured' });
 
   const units = input.items.reduce((s, i) => s + i.qty, 0);
-  const expressAllowed = input.shippingMethod === 'express' ? await expressAvailable(input.address.pincode, input.paymentMethod === 'cod', units) : false;
-  const { order, duplicate } = await createOrderTx(auth.uid, input as Parameters<typeof createOrderTx>[1], { expressAllowed });
+  const delivery = await deliveryCheck(input.address.pincode, input.paymentMethod === 'cod', units);
+  const { order, duplicate } = await createOrderTx(auth.uid, input as Parameters<typeof createOrderTx>[1], { expressAllowed: delivery.expressAllowed });
+  if (delivery.unverified && !duplicate)
+    await ordersCol().doc(order.id).update({ needsAttention: 'Courier serviceability could not be checked when this order was placed — check the PIN code before shipping.' });
 
   if (order.paymentMethod === 'cod') {
     return { orderId: order.id, orderNumber: order.orderNumber, total: order.pricing.total, paymentMethod: 'cod', duplicate };
@@ -290,6 +306,7 @@ export const cancelMyOrder = onCall({ region: REGION }, async (req) => {
   const order = await getOrder(orderId);
   if (order.userId !== auth.uid) throw new HttpsError('permission-denied', 'Not your order.');
   if (!CUSTOMER_CANCELLABLE.includes(order.status)) throw new HttpsError('failed-precondition', 'This order can no longer be cancelled.');
+  await cancelShipmentForOrder(orderId, 'customer'); // never let a cancelled order be picked up
   await transitionOrder(orderId, 'cancelled', 'customer', {
     note: reason || 'Cancelled by customer', releaseStock: 'release', strict: true,
     extra: order.paymentStatus === 'paid' ? { paymentStatus: 'refund_pending', needsAttention: 'Customer cancelled a paid order — issue refund.' } : {},

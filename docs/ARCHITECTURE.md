@@ -9,7 +9,7 @@ Firebase Hosting ──► /product/**, /sitemap.xml, /robots.txt ──► SEO 
   │
 Cloud Functions (asia-south1, Node 22)
   ├─ callables: pricing, orders, payments, returns, admin actions
-  ├─ webhooks:  razorpayWebhook (HMAC), shiprocketWebhook (token)
+  ├─ webhooks:  razorpayWebhook (HMAC), courierWebhook (Shiprocket, token)
   ├─ triggers:  onOrderWritten (emails, counters), onReviewWritten (ratings), onVariantWritten (stock totals)
   └─ schedules: expirePendingOrders (10 min), abandonedCartRecovery (30 min), lowStockDigest (daily 09:00 IST)
   │
@@ -56,9 +56,12 @@ Full field-level schema, the mapping to the master plan's collection names, and 
 The status machine lives in `shared/orderStatus.ts` (`ORDER_TRANSITIONS`). Every status change goes through `transitionOrder`, which rejects illegal jumps and appends to `statusHistory`.
 
 ## Shipping flow (Shiprocket)
-- `checkServiceability` asks Shiprocket for couriers from pickup PIN **141008** to the customer PIN. It returns serviceability, COD availability, express availability and the fastest ETA.
-- Admin → order → **Create shipment**: creates the Shiprocket order and shipment, assigns an AWB (auto or chosen courier), and stores the tracking URL. Then **Label**, **Manifest**, **Schedule pickup**, **Track** and **Cancel**.
-- `shiprocketWebhook` (authenticated by the `x-api-key` token) maps courier statuses onto order statuses, moving **forward only**. On delivery it marks COD as collected. "RTO delivered" restocks once.
+- `checkServiceability` asks Shiprocket for couriers from pickup PIN **141008** to the customer PIN. It returns serviceability, COD availability, express availability and the fastest ETA (counting only couriers that can take the order, e.g. COD couriers for COD). If Shiprocket is unreachable it says so instead of failing.
+- `createOrder` repeats the check on the server: PIN codes no courier serves, and COD where no courier collects cash, are refused. Express is sold only if a courier confirms next-day delivery. If Shiprocket is down, the order is taken as standard and flagged.
+- Admin → order → **See couriers & rates** (`adminShippingQuote`): the couriers this order can use, with rate and delivery days. **Create shipment & AWB** (`adminCreateShipment`) creates the Shiprocket order and assigns the AWB with the chosen courier (default: Shiprocket's recommendation; the fastest next-day courier for express). It is locked against double clicks. Then **Label**, **Manifest**, **Request pickup**, **Refresh tracking** and **Cancel shipment**. A cancelled shipment can be re-created; it gets a new courier reference (`DT…-R2`).
+- Cancelling an order (customer or admin) first cancels its courier shipment; once the parcel is with the courier, cancellation is refused.
+- `courierWebhook` (authenticated by the `x-api-key` token, constant-time compare) maps courier statuses onto order statuses, moving **forward only**. On delivery it marks COD as collected. Failed delivery, lost, damaged and pickup problems flag the order. A courier-side cancellation only cancels the shipment. RTO flags the order (refund for prepaid) and "RTO delivered" restocks once. Updates for an old AWB or a reverse pickup are recorded but do not move the order.
+- `syncShipments` (every 3 hours) re-checks tracking for active shipments in case a webhook was missed.
 - The provider sits behind an interface (`functions/src/lib/shipping.ts`), so another aggregator can be added later.
 
 ## Security model

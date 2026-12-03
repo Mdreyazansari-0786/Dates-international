@@ -6,7 +6,7 @@ import { clearCatalogCache } from '@/lib/catalog';
 import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
-import { adminApi } from './adminApi';
+import { adminApi, type ShippingSetup } from './adminApi';
 import { ImageUploadField } from './ImageUpload';
 import { AdminPage, Field, Panel, Table, Td, btn, btnDanger, btnGhost, inputCls, toPaise, toRupees } from './ui';
 
@@ -94,6 +94,7 @@ export default function Settings() {
           {num('abandonedCartMinutes', 'Abandoned-cart reminder after (minutes)', 'Sent once, only to customers who opted in to marketing.')}
         </div>
       </Panel>
+      <ShippingSetupCheck />
       <Panel title="Support & SEO">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Support email"><input type="email" className={inputCls} value={s.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} /></Field>
@@ -133,6 +134,32 @@ function Team({ isOwner }: { isOwner: boolean }) {
         {rows?.map((r) => <tr key={r.id}><Td>{r.email}</Td><Td>{formatDate(r.createdAt)}</Td><Td className="text-right">{isOwner && <button type="button" className={btnDanger} disabled={busy} onClick={() => confirm(`Remove admin access for ${r.email}?`) && void change(r.email, false)}>Remove</button>}</Td></tr>)}
       </Table>
       <p className="mt-2 text-[12px] text-smoke">The first owner is set with <code>npm run make-admin -- --project <code>npm run grant-owner -- you@example.com</code>lt;id<code>npm run grant-owner -- you@example.com</code>gt; you@example.com</code> (see docs/DEPLOYMENT.md).</p>
+    </Panel>
+  );
+}
+
+/** Confirms the Shiprocket login works and the pickup address used for every shipment exists (Ludhiana 141008). */
+function ShippingSetupCheck() {
+  const toast = useToast();
+  const [r, setR] = useState<ShippingSetup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    try { setR(await adminApi.shippingSetup()); } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
+  };
+  const ok = r?.configured && r.found && r.pinMatches;
+  return (
+    <Panel title="Shipping (Shiprocket) connection">
+      <p className="text-[14px]">Shipments are booked from the pickup address named in the <code>SHIPROCKET_PICKUP_LOCATION</code> setting. This check signs in to Shiprocket and confirms that address exists with PIN 141008.</p>
+      <button type="button" className={`${btnGhost} mt-3`} disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check Shiprocket setup'}</button>
+      {r && (
+        <div className="mt-3 text-[14px]">
+          {!r.configured ? <p className="text-sale">Shiprocket is not connected yet: add the SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD secrets (see docs/CONFIGURATION.md §5).</p>
+            : ok ? <p className="text-ok">✓ Signed in. Pickup “{r.pickup.name}” found at PIN {r.pickup.pincode}.</p>
+            : <p className="text-sale">{r.found ? `Pickup “${r.pickup.name}” exists but its PIN is not ${r.pickup.pincode}.` : `No pickup address named “${r.pickup.name}”. Add it in Shiprocket → Settings → Pickup Addresses, or change SHIPROCKET_PICKUP_LOCATION.`}</p>}
+          {r.locations.length > 0 && <ul className="mt-2 text-[13px] text-smoke">{r.locations.map((l) => <li key={l.name}>{l.name} · {l.city} {l.pincode}</li>)}</ul>}
+        </div>
+      )}
     </Panel>
   );
 }

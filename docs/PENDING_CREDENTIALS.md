@@ -10,9 +10,9 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 4 | Razorpay **test** key id + secret | Test-mode payments — **blocks Phase 6 sign-off** ([TESTING.md](TESTING.md#razorpay-test-mode-phase-6-sign-off)) | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | ⏳ Pending |
 | 5 | Razorpay webhook secret (test, later live) | Reliable payment confirmation and refunds | `RAZORPAY_WEBHOOK_SECRET` secret | ⏳ Pending |
 | 6 | Razorpay **live** keys (after KYC) | Real payments | same as 4–5 | ⏳ Pending |
-| 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets | ⏳ Pending |
+| 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup — **blocks Phase 7 sign-off** ([TESTING.md](TESTING.md#shiprocket-phase-7-sign-off)) | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets | ⏳ Pending |
 | 8 | Shiprocket pickup address nickname for the Ludhiana 141008 warehouse | Shipment creation | `SHIPROCKET_PICKUP_LOCATION` param | ⏳ Pending (default `Ludhiana Warehouse` must match exactly) |
-| 9 | Shiprocket webhook token | Tracking updates | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
+| 9 | Shiprocket webhook token | Tracking updates (webhook URL ends in `/courierWebhook`) | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
 | 10 | Email provider (Resend) API key + verified sending domain | Customer and admin emails | `EMAIL_API_KEY` secret, `EMAIL_PROVIDER=resend`, `EMAIL_FROM` | ⏳ Pending (emails are logged, not sent) |
 | 11 | Admin alert email | New-order alerts, low-stock digest | `ADMIN_ALERT_EMAIL` param | ⏳ Pending |
 | 12 | Domain name + DNS access | Production URL, SEO, auth domain, email | Firebase Hosting, `SITE_URL`, `VITE_SITE_URL` | ⏳ Pending |

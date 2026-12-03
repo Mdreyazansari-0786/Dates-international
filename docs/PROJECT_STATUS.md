@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 6 — Razorpay: 🧪 done against the test double, ⛔ real test-mode sign-off blocked on keys** (see section 11). Phases 2–5 are complete locally (sections 7–10). Waiting for owner review before Phase 7.
+Current phase: **Phase 7 — Shiprocket: 🧪 done against the test double, ⛔ real-account sign-off blocked on credentials** (see section 12). Phases 2–6 are complete locally (sections 7–11); Phase 6 still needs the real Razorpay test-mode run. Waiting for owner review before Phase 8.
 
 ---
 
@@ -204,6 +204,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 | 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
+| 2026-12-03 | 7 — Shiprocket | Audit found 11 gaps (section 12), all fixed; admin courier picker with rates and a setup check added. 14 new shipping tests (67 total) and a 6-check browser test (`npm run e2e:shipping`). Real account needs the owner's credentials. |
 | 2026-12-03 | 6 — Razorpay | Audit found 6 problems (section 11), all fixed. 17 new payment tests covering the plan's five cases (53 total), browser suites still pass. Real test mode needs the owner's keys. |
 | 2026-12-03 | 4 — Shopping | Audit against the plan; 6 bugs fixed (see section 9); 5 new server tests (31 total) and a 13-check browser test of the customer flow (`npm run e2e`). All pass. |
 
@@ -356,6 +357,50 @@ Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwrigh
 ### Not tested here
 
 - Real Razorpay test mode: UPI, cards with 3-D Secure, the real webhook payloads and dashboard resend. Our test double follows Razorpay's documented API and signatures, but only the real account proves it.
+
+## 12. Phase 7 — Shiprocket shipping: status
+
+| Plan item | Status | Notes |
+| --- | --- | --- |
+| Authentication | ✅ Tested (test double) | API-user login on the server; token cached 9 days in `system/` (no browser access); re-login on 401 |
+| Pickup address configuration | ✅ Tested (test double) | Ludhiana **141008** via `SHIPROCKET_PICKUP_LOCATION`; Admin → Settings → **Check Shiprocket setup** confirms it exists with that PIN |
+| PIN code serviceability | ✅ Tested | Product page and checkout preview; **enforced again in `createOrder`** (fix 1) |
+| Courier availability and shipping rates | ✅ Tested | Admin sees usable couriers with rate and days, and picks one (fix 2) |
+| Shipment creation, AWB generation | ✅ Tested | Locked against double clicks (fix 3); readable errors |
+| Shipping labels, manifests | ✅ Tested | Stored on the shipment; open from the order screen |
+| Order tracking | ✅ Tested | Admin and customer views; scheduled re-sync for missed webhooks (fix 7) |
+| Webhooks | ✅ Tested | URL renamed so Shiprocket accepts it (fix 6); constant-time token check |
+| Shipment cancellation | ✅ Tested | Cancel and re-create; cancelling an order cancels its shipment (fixes 4, 5) |
+| Delivery status updates | ✅ Tested | Forward-only; failed delivery, lost, damaged and pickup problems flagged (fix 8) |
+| RTO handling | ✅ Tested | Prepaid → refund flag; COD → no cash collected; stock back once on RTO delivered (fix 9) |
+| Prepaid and COD shipments | ✅ Tested | `payment_method` COD/Prepaid sent; only COD couriers used for COD (fix 10) |
+| No same/next-day promise unless a courier confirms | ✅ Tested | Express sold only with a 1-day courier and shipped with it; a slower courier needs an explicit override that flags the express-fee refund (fix 11) |
+| Credentials on the server only | ✅ | Secrets in Secret Manager; nothing in `VITE_*` |
+| **Real Shiprocket account** | ⛔ Blocked | Needs the owner's API user, pickup address and webhook token. Steps: [TESTING.md § Shiprocket](TESTING.md#shiprocket-phase-7-sign-off) |
+
+### Fixes
+
+1. **Orders to PIN codes no courier serves were accepted** if the browser check was skipped, and so was COD where no courier collects cash. `createOrder` now checks on the server. If Shiprocket is down, the order is still taken (as standard) and flagged for the admin, so a courier outage doesn't stop sales.
+2. **The admin could not see couriers or rates**; the "recommended" courier was always used, even for COD orders it might not support. The order screen now lists the usable couriers with rate and delivery days.
+3. **A double click could create two Shiprocket orders.** Creation is now locked per order.
+4. **A cancelled shipment could not be re-created** (the old AWB blocked it). It can now, with a new courier reference, and updates for the old AWB no longer move the order.
+5. **A customer could cancel an order after its AWB was assigned** and the courier would still pick it up. Cancelling an order now cancels the shipment first, and is refused once the parcel is with the courier.
+6. **Shiprocket would refuse our webhook URL**: a third-party guide quoting Shiprocket's docs says URLs containing "shiprocket" or "sr" are refused. The endpoint is now `courierWebhook`.
+7. **A missed webhook left tracking stale forever.** A job re-checks active shipments every 3 hours.
+8. **A courier "CANCELED" update would have cancelled the customer's order and released its stock.** It now only marks the shipment cancelled. Failed delivery, lost, damaged and pickup exceptions flag the order for the admin. Status names like "IN TRANSIT-AT DESTINATION HUB" are now understood.
+9. **RTO gave no instruction.** RTO now flags the order: refund for prepaid, "COD not collected" for COD. Stock returns once when the parcel is back.
+10. COD orders now only use couriers that collect cash.
+11. **Express could ship with a slow courier.** Express orders now default to the next-day courier, and choosing a slower one needs an explicit override that flags an express-fee refund.
+
+### Tests
+
+- `npm test`: **67 integration tests pass**, including 14 in `shipping.test.ts` (list in [TESTING.md](TESTING.md)).
+- `npm run e2e:shipping`: **6 browser checks pass**: setup check, courier rates, shipment + AWB with the chosen courier, label, tracking update on the admin screen, customer tracking on a phone-sized screen.
+- `npm run e2e` (13) and `npm run e2e:auth` (10) still pass.
+
+### Not tested here
+
+- The real Shiprocket API: exact field names, real courier rates, the real webhook payload, label/manifest PDFs, and **whether the COD amount Shiprocket collects equals our order total**. We send `sub_total` as the item subtotal before discount, with the discount, shipping and COD fee as separate fields; Shiprocket's docs don't make the arithmetic clear, so check 6 in the runbook confirms it.
 
 ### (Resolved) How photography was unblocked
 

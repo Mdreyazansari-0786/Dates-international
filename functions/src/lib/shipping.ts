@@ -22,13 +22,16 @@ export interface CreatedShipment {
   shipmentId: string;
 }
 export interface AwbResult { awb: string; courierName: string; courierId: number | null }
+export interface PickupLocation { name: string; pincode: string; city: string; state: string; active: boolean }
 export interface TrackingEvent { status: string; at: number; location?: string; activity?: string }
 
 export interface ShippingProvider {
   name: string;
   configured(): boolean;
   serviceability(deliveryPincode: string, weightKg: number, cod: boolean): Promise<Serviceability>;
-  createShipment(order: Order, parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }): Promise<CreatedShipment>;
+  pickupLocations(): Promise<PickupLocation[]>;
+  /** channelOrderId is our reference at the courier; it changes when a cancelled shipment is re-created. */
+  createShipment(order: Order, parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }, channelOrderId?: string): Promise<CreatedShipment>;
   assignAwb(shipmentId: string, courierId?: number | null): Promise<AwbResult>;
   generateLabel(shipmentId: string): Promise<string | null>;
   generateManifest(shipmentId: string): Promise<string | null>;
@@ -116,12 +119,21 @@ export const shiprocket: ShippingProvider = {
     };
   },
 
-  async createShipment(order, parcel) {
+  async pickupLocations() {
+    type R = { data?: { shipping_address?: Array<Record<string, unknown>> } };
+    const r = await sr<R>('GET', '/settings/company/pickup');
+    return (r.data?.shipping_address ?? []).map((a) => ({
+      name: String(a.pickup_location ?? ''), pincode: String(a.pin_code ?? ''), city: String(a.city ?? ''), state: String(a.state ?? ''),
+      active: a.status === undefined || Number(a.status) === 2 || Number(a.status) === 1,
+    }));
+  },
+
+  async createShipment(order, parcel, channelOrderId) {
     const a = order.shippingAddress;
     const [first, ...rest] = a.name.trim().split(/\s+/);
     type R = { order_id?: number; shipment_id?: number; status?: string; message?: string };
     const r = await sr<R>('POST', '/orders/create/adhoc', {
-      order_id: order.orderNumber,
+      order_id: channelOrderId ?? order.orderNumber,
       order_date: srDate(order.createdAt),
       pickup_location: cfg(SHIPROCKET_PICKUP_LOCATION),
       billing_customer_name: first,

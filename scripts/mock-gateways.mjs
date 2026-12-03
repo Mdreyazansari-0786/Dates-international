@@ -102,6 +102,10 @@ http.createServer(async (req, res) => {
 }).listen(7071, '127.0.0.1', () => console.log('mock Razorpay  → http://127.0.0.1:7071/v1'));
 
 // ---------------- Shiprocket ----------------
+// Simulated PIN codes: 141xxx local (next-day courier, prepaid only), 99xxxx not serviceable, 98xxxx prepaid only (no COD),
+// 97xxxx makes the courier API fail. Everything else: two couriers, both with COD.
+const COURIERS = { 10: 'Delhivery Surface', 20: 'Xpressbees', 30: 'Local Same Day' };
+const srStats = { created: 0, cancelled: 0, awb: 0 };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -109,39 +113,66 @@ http.createServer(async (req, res) => {
   let m;
   if (p === '/auth/login') return body.email ? json(res, 200, { token: 'mock-shiprocket-token' }) : json(res, 400, { message: 'invalid' });
   if (p === '/simulate/track') {
-    const r = await fetch(`${FUNCTIONS_BASE}/shiprocketWebhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': body.token ?? SR_WEBHOOK_TOKEN }, body: JSON.stringify({ awb: body.awb, current_status: body.status, order_id: body.orderNumber, scans: [{ date: '2026-12-03 12:00:00', activity: body.status, location: 'Ludhiana Hub', 'sr-status-label': body.status }] }) });
-    return json(res, 200, { webhookStatus: r.status });
+    const payload = { awb: body.awb, current_status: body.status, order_id: body.orderNumber, is_return: body.isReturn ? 1 : 0, scans: [{ date: '2026-12-03 12:00:00', activity: body.status, location: 'Ludhiana Hub', 'sr-status-label': body.status }] };
+    const r = await fetch(`${FUNCTIONS_BASE}/courierWebhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': body.token ?? SR_WEBHOOK_TOKEN }, body: JSON.stringify(payload) });
+    return json(res, 200, { webhookStatus: r.status, text: await r.text() });
+  }
+  if (p === '/simulate/stats') return json(res, 200, srStats);
+  if ((m = p.match(/^\/simulate\/orders\/(.+)$/))) {
+    const o = [...sr.orders.values()].find((x) => x.channel_order_id === decodeURIComponent(m[1]));
+    return o ? json(res, 200, o) : json(res, 404, {});
+  }
+  if ((m = p.match(/^\/simulate\/set-track\/(.+)$/))) { // what GET /courier/track/awb returns next
+    sr.track = sr.track ?? new Map(); sr.track.set(m[1], body.status); return json(res, 200, { ok: true });
   }
   if (req.headers.authorization !== 'Bearer mock-shiprocket-token') return json(res, 401, { message: 'Unauthenticated' });
+  if (p === '/settings/company/pickup') {
+    return json(res, 200, { data: { shipping_address: [{ pickup_location: 'Ludhiana Warehouse', pin_code: '141008', city: 'Ludhiana', state: 'Punjab', status: 2 }] } });
+  }
   if (p === '/courier/serviceability/' || p === '/courier/serviceability') {
     const pin = url.searchParams.get('delivery_postcode');
+    if (pin.startsWith('97')) return json(res, 500, { message: 'Courier partner API timeout (simulated)' });
     if (pin.startsWith('99')) return json(res, 200, { status: 404, data: { available_courier_companies: [] } });
     const local = pin.startsWith('141');
+    const noCod = pin.startsWith('98');
+    const w = Number(url.searchParams.get('weight') || 0.5);
     const couriers = [
-      { courier_company_id: 10, courier_name: 'Delhivery Surface', rate: 72, estimated_delivery_days: local ? '2' : '5', etd: 'in 5 days', cod: 1 },
-      { courier_company_id: 20, courier_name: 'Xpressbees', rate: 81, estimated_delivery_days: local ? '2' : '4', etd: 'in 4 days', cod: 1 },
-      ...(local ? [{ courier_company_id: 30, courier_name: 'Local Same Day', rate: 120, estimated_delivery_days: '1', etd: 'today', cod: 0 }] : []),
+      { courier_company_id: 10, courier_name: COURIERS[10], rate: Math.round(72 * Math.max(1, w * 2)), estimated_delivery_days: local ? '2' : '5', etd: 'in 5 days', cod: noCod ? 0 : 1 },
+      { courier_company_id: 20, courier_name: COURIERS[20], rate: Math.round(81 * Math.max(1, w * 2)), estimated_delivery_days: local ? '2' : '4', etd: 'in 4 days', cod: noCod ? 0 : 1 },
+      ...(local ? [{ courier_company_id: 30, courier_name: COURIERS[30], rate: 120, estimated_delivery_days: '1', etd: 'tomorrow', cod: 0 }] : []),
     ];
-    return json(res, 200, { status: 200, data: { available_courier_companies: couriers, recommended_courier_company_id: couriers[0].courier_company_id } });
+    return json(res, 200, { status: 200, data: { available_courier_companies: couriers, recommended_courier_company_id: 20 } });
   }
   if (p === '/orders/create/adhoc') {
-    const o = { order_id: Math.floor(Math.random() * 1e8), shipment_id: Math.floor(Math.random() * 1e8), status: 'NEW', channel_order_id: body.order_id, payment_method: body.payment_method };
+    if ([...sr.orders.values()].some((x) => x.channel_order_id === body.order_id && x.status !== 'CANCELED')) return json(res, 422, { message: 'Order Id already exists' });
+    const o = { order_id: Math.floor(Math.random() * 1e8), shipment_id: Math.floor(Math.random() * 1e8), status: 'NEW', channel_order_id: body.order_id, payment_method: body.payment_method, payload: body };
     sr.orders.set(String(o.order_id), o); sr.shipments.set(String(o.shipment_id), { ...o, awb: null });
-    return json(res, 200, o);
+    srStats.created++;
+    return json(res, 200, { order_id: o.order_id, shipment_id: o.shipment_id, status: o.status });
   }
   if (p === '/courier/assign/awb') {
     const s = sr.shipments.get(String(body.shipment_id));
     if (!s) return json(res, 400, { message: 'shipment not found' });
-    s.awb = `MOCKAWB${Math.floor(Math.random() * 1e9)}`;
-    return json(res, 200, { awb_assign_status: 1, response: { data: { awb_code: s.awb, courier_name: 'Delhivery Surface', courier_company_id: 10 } } });
+    if (s.status === 'CANCELED') return json(res, 400, { message: 'Shipment is cancelled' });
+    const cid = body.courier_id ?? 20;
+    if (!COURIERS[cid]) return json(res, 400, { message: 'Selected courier is not serviceable' });
+    s.awb = s.awb ?? `MOCKAWB${Math.floor(Math.random() * 1e9)}`;
+    srStats.awb++;
+    return json(res, 200, { awb_assign_status: 1, response: { data: { awb_code: s.awb, courier_name: COURIERS[cid], courier_company_id: cid } } });
   }
   if (p === '/courier/generate/label') return json(res, 200, { label_created: 1, label_url: 'http://127.0.0.1:7072/files/label.pdf' });
   if (p === '/manifests/generate') return json(res, 200, { status: 1, manifest_url: 'http://127.0.0.1:7072/files/manifest.pdf' });
   if (p === '/courier/generate/pickup') return json(res, 200, { pickup_status: 1 });
   if ((m = p.match(/^\/courier\/track\/awb\/(.+)$/))) {
-    return json(res, 200, { tracking_data: { track_status: 1, shipment_track: [{ current_status: 'IN TRANSIT' }], shipment_track_activities: [{ date: '2026-12-03 10:00:00', activity: 'Shipment picked up', location: 'Ludhiana', 'sr-status-label': 'PICKED UP' }], track_url: `https://shiprocket.co/tracking/${m[1]}` } });
+    const st = sr.track?.get(m[1]) ?? 'IN TRANSIT';
+    return json(res, 200, { tracking_data: { track_status: 1, shipment_track: [{ current_status: st }], shipment_track_activities: [{ date: '2026-12-03 10:00:00', activity: st, location: 'Ludhiana', 'sr-status-label': st }], track_url: `https://shiprocket.co/tracking/${m[1]}` } });
   }
-  if (p === '/orders/cancel') return json(res, 200, { status: 200, message: 'Order cancelled' });
-  // --- simulator: push a tracking update to our webhook ---
+  if (p === '/orders/cancel') {
+    for (const id of body.ids ?? []) {
+      const o = sr.orders.get(String(id));
+      if (o) { o.status = 'CANCELED'; const s = sr.shipments.get(String(o.shipment_id)); if (s) s.status = 'CANCELED'; srStats.cancelled++; }
+    }
+    return json(res, 200, { status: 200, message: 'Order cancelled' });
+  }
   json(res, 404, { message: `mock: no route ${p}` });
 }).listen(7072, '127.0.0.1', () => console.log('mock Shiprocket → http://127.0.0.1:7072'));

@@ -16,6 +16,10 @@ export interface SalesReport {
   topCategories: { categoryId: string; units: number; revenue: number }[];
 }
 
+export interface CourierQuote { courierId: number; name: string; rate: number; etdDays: number | null; etd: string | null; cod: boolean; recommended: boolean }
+export interface ShippingQuote { parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }; couriers: CourierQuote[]; suggestedCourierId: number | null; warning: string | null }
+export interface ShippingSetup { configured: boolean; pickup: { name: string; pincode: string }; locations: { name: string; pincode: string; city: string; state: string; active: boolean }[]; found: boolean; pinMatches: boolean; active?: boolean }
+
 export const adminApi = {
   dashboard: callable<void, DashboardData>('adminDashboard'),
   salesReport: callable<{ from: number; to: number }, SalesReport>('salesReport'),
@@ -23,7 +27,9 @@ export const adminApi = {
   adjustStock: callable<{ variantId: string; mode: 'set' | 'delta'; value: number; note?: string }, { stock: number }>('adminAdjustStock'),
   refund: callable<{ orderId: string; amount: number; returnId?: string | null; note?: string }, { ok: boolean; refundId: string }>('adminRefund'),
   updateReturn: callable<{ returnId: string; status: 'approved' | 'rejected' | 'picked_up' | 'received'; note?: string }, { ok: boolean }>('adminUpdateReturn'),
-  createShipment: callable<{ orderId: string; courierId?: number | null; weightKg?: number | null }, { ok: boolean; awb: string; courierName?: string; already?: boolean }>('adminCreateShipment'),
+  createShipment: callable<{ orderId: string; courierId?: number | null; weightKg?: number | null; allowSlowerExpress?: boolean }, { ok: boolean; awb: string; courierName?: string; already?: boolean; warning?: string | null }>('adminCreateShipment'),
+  shippingQuote: callable<{ orderId: string; weightKg?: number | null }, ShippingQuote>('adminShippingQuote'),
+  shippingSetup: callable<void, ShippingSetup>('adminShippingSetup'),
   shipmentAction: callable<{ orderId: string; action: 'label' | 'manifest' | 'pickup' | 'track' | 'cancel' }, { url?: string; ok?: boolean; status?: string }>('adminShipmentAction'),
   releaseStock: callable<{ orderId: string }, { ok: boolean }>('adminReleaseStock'),
   setAdminRole: callable<{ email: string; admin: boolean }, { ok: boolean }>('setAdminRole'),

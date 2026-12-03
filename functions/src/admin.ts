@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { REGION, PAYMENT_SECRETS, adminAuth, db, FieldValue, parse, requireAdmin, requireAuth, rateLimit, getSettings, logger } from './lib/core';
 import { getOrder, ordersCol, transitionOrder, releaseOrderStockTx } from './lib/orders';
 import { createRefund, razorpayConfigured } from './lib/razorpay';
+import { cancelShipmentForOrder } from './shipments';
 import { ADMIN_SETTABLE, LIVE_ORDER_STATUSES, type Order, type OrderStatus, type ReturnRequest, type ReturnStatus } from '../../shared';
 
 export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => {
@@ -15,6 +16,8 @@ export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => 
   const order = await getOrder(orderId);
   const extra: Record<string, unknown> = {};
   if (status === 'delivered' && order.paymentMethod === 'cod') extra.paymentStatus = 'cod_collected';
+  // A cancelled order must never be picked up: cancel the courier shipment first (fails if already handed over).
+  if (status === 'cancelled' && ['payment_confirmed', 'cod_confirmed', 'processing', 'packed'].includes(order.status)) await cancelShipmentForOrder(orderId, `admin:${a.uid}`);
   if (status === 'cancelled' && order.paymentStatus === 'paid') { extra.paymentStatus = 'refund_pending'; extra.needsAttention = 'Paid order cancelled — issue refund.'; }
   await transitionOrder(orderId, status, 'admin', {
     note: note || `Updated by ${a.token.email ?? a.uid}`,

@@ -129,3 +129,15 @@ export async function simulateWebhook(event: string, payload: unknown, opts: { e
 export async function mockPayment(paymentId: string) {
   return (await fetch(`http://127.0.0.1:7071/simulate/payments/${paymentId}`)).json() as Promise<any>;
 }
+
+const SR_MOCK = 'http://127.0.0.1:7072';
+export async function shiprocketStats() { return (await fetch(`${SR_MOCK}/simulate/stats`)).json() as Promise<{ created: number; cancelled: number; awb: number }>; }
+export async function shiprocketOrder(channelOrderId: string) { return (await fetch(`${SR_MOCK}/simulate/orders/${encodeURIComponent(channelOrderId)}`)).json() as Promise<any>; }
+export async function setCourierTracking(awb: string, status: string) {
+  await fetch(`${SR_MOCK}/simulate/set-track/${awb}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+}
+/** Push a raw courier webhook (lets tests send an old AWB, a return shipment, etc.). */
+export async function courierEvent(body: Record<string, unknown>) {
+  const r = await fetch(`${SR_MOCK}/simulate/track`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json() as Promise<{ webhookStatus: number; text: string }>;
+}

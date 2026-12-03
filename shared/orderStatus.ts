@@ -75,12 +75,24 @@ export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = {
 };
 
 // Map Shiprocket tracking status text to our order status. Unknown values are ignored.
+// A courier-side cancellation only cancels the shipment, never the customer's order.
 export function mapShiprocketStatus(raw: string): OrderStatus | null {
   const s = raw.trim().toUpperCase();
-  if (['PICKED UP', 'SHIPPED', 'IN TRANSIT', 'REACHED AT DESTINATION HUB', 'REACHED DESTINATION HUB'].includes(s)) return 'shipped';
+  if (s.startsWith('RTO')) return 'rto';
   if (s === 'OUT FOR DELIVERY') return 'out_for_delivery';
   if (s === 'DELIVERED') return 'delivered';
-  if (s.startsWith('RTO')) return 'rto';
-  if (s === 'CANCELED' || s === 'CANCELLED') return 'cancelled';
+  if (s === 'PICKED UP' || s === 'SHIPPED' || s.startsWith('IN TRANSIT') || s.includes('DESTINATION HUB')) return 'shipped';
   return null;
 }
+
+// Courier statuses that need someone to act (failed delivery, lost, damaged, pickup problem).
+export function shiprocketException(raw: string): string | null {
+  const s = raw.trim().toUpperCase();
+  if (s.startsWith('UNDELIVERED')) return 'Delivery attempt failed — contact the customer and re-attempt or approve RTO in Shiprocket (NDR).';
+  if (['LOST', 'DAMAGED', 'DESTROYED'].includes(s)) return `Courier reports the parcel ${s.toLowerCase()} — raise a claim in Shiprocket and refund or reship.`;
+  if (s.includes('PICKUP EXCEPTION') || s.includes('PICKUP ERROR')) return 'Courier could not pick up the parcel — reschedule the pickup.';
+  return null;
+}
+
+// Shipment statuses after which no more tracking updates are expected.
+export const SHIPMENT_TERMINAL = ['DELIVERED', 'RTO DELIVERED', 'CANCELED', 'CANCELLED', 'LOST', 'DESTROYED'];

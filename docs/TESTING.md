@@ -9,7 +9,7 @@ npm test                 # builds functions and runs the suite inside a fresh em
 npm run test:int
 ```
 
-`functions/test/integration` (53 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
+`functions/test/integration` (67 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
 
 - **Orders:** server-side pricing (client prices ignored), stock reservation, inventory movements, cart clearing, idempotent `createOrder`, and **no oversell under concurrent orders**.
 - **Validation:** address validation, out-of-stock and quantity errors, and customer cancellation with restock.
@@ -21,7 +21,7 @@ npm run test:int
   4. *Duplicates* — two simultaneous verifies, the same webhook event twice, and a second different payment for a paid order (flagged for refund) each confirm once. A webhook that fails part-way is not remembered, so Razorpay's retry is processed.
   5. *Webhooks* — webhook-only confirmation, wrong signature refused, order ids in payment notes ignored, authorized payments captured (webhook and browser paths, with a late `payment.authorized` harmless), a wrong amount flagged and not confirmed (and acknowledged so Razorpay does not retry forever), `refund.processed` recorded.
   Also: reconciliation confirms a payment whose webhook was lost; admin refunds are capped at the refundable amount.
-- **Shipping:** serviceability (local, metro and non-serviceable PINs; express refused where unavailable), plus shipment → AWB → label → pickup. The tracking webhook moves the order shipped → out for delivery → delivered and marks COD collected. A wrong webhook token gets 401.
+- **Shipping** (`shipping.test.ts`, Phase 7, plus `orders.test.ts`): Shiprocket login and the Ludhiana 141008 pickup address; orders refused server-side to unserviceable PINs and for COD where no courier collects cash; a courier outage still takes the order (flagged); admin courier list with rates and delivery days; express only with a next-day courier (and shipped with it); one courier order per double click; COD/Prepaid sent correctly; label, manifest, pickup; missed webhooks recovered by the sync job; failed delivery flagged; a courier "CANCELED" never cancels the customer's order; shipment cancel and re-create (old AWB ignored); cancelling an order cancels its shipment, refused once picked up; RTO for prepaid and COD (restock once, refund flag). A wrong webhook token gets 401.
 - **Returns and reviews:** the returns → refund workflow, and review submission and moderation with rating recalculation.
 - **Admin reports:** dashboard and sales report maths (gross, discounts, cancelled, refunds, each counted once).
 - **Abandoned cart:** recovery is sent only with marketing consent and only once.
@@ -70,10 +70,27 @@ Phase 6 is done only when these five cases pass against **real Razorpay test mod
 
 Also check: Firestore `webhookEvents` docs show `status: done`; no order has an unexpected `needsAttention`; the browser network tab never shows the key secret. Record the date and result in `docs/PROJECT_STATUS.md` §11.
 
+## Shiprocket (Phase 7 sign-off)
+
+Phase 7 is done only when these pass on the **real Shiprocket account** with the deployed functions (setup: [CONFIGURATION.md §5](CONFIGURATION.md#5-shiprocket)). Use a real test parcel; cancel shipments you don't send.
+
+| # | Check | Expected |
+| --- | --- | --- |
+| 1 | Admin → Settings → **Check Shiprocket setup** | "Signed in. Pickup … found at PIN 141008" |
+| 2 | Product page PIN check for 141001 (Ludhiana), 400001 (Mumbai), a remote PIN (e.g. 744101) | Real couriers and day estimates; no next-day promise unless a courier shows 1 day |
+| 3 | Place a COD order and a prepaid order (500 g–1 kg) | Both accepted; a PIN Shiprocket doesn't serve is refused |
+| 4 | Admin → order → **See couriers & rates** | Same couriers and rates as Shiprocket's rate calculator for 141008 → that PIN |
+| 5 | **Create shipment & AWB**, then **Label**, **Request pickup**, **Manifest** | AWB shown; label and manifest PDFs open; pickup scheduled in the Shiprocket panel |
+| 6 | In the Shiprocket panel, open the COD order | **COD amount to collect equals the order total** shown on our site (confirms the `sub_total` field mapping) |
+| 7 | Cancel one shipment, then create it again | Cancelled in Shiprocket; new AWB; reference `…-R2` |
+| 8 | After pickup, watch the order | Status moves Shipped → Out for delivery → Delivered by webhook; Shiprocket → Webhooks shows 2xx |
+| 9 | Refuse delivery on a test COD parcel (or ask the courier for RTO) | Order shows RTO and is flagged; stock returns once the parcel is back |
+
+Record the date and result in `docs/PROJECT_STATUS.md` §12.
+
 ### Fulfilment (Shiprocket)
-- [ ] Admin → order → Create shipment → AWB assigned → label PDF opens → pickup scheduled
-- [ ] Shiprocket test webhook updates the order timeline; the customer gets the shipped email with tracking
-- [ ] Cancel a shipment before pickup
+- [ ] The Shiprocket steps: see [Shiprocket](#shiprocket-phase-7-sign-off) above
+- [ ] The customer gets the shipped email with tracking
 
 ### Post-purchase
 - [ ] Customer cancels before dispatch → stock restored; an online payment is refunded from Admin → Refund

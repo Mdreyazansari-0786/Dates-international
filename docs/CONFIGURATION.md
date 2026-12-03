@@ -57,8 +57,10 @@ For the emulator, `functions/.secret.local` holds **fake** values that only matc
 
 ## 5. Shiprocket
 1. Create an **API user** (Settings → API → Configure → Create API user). It must be a different email from the main login. Set `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD` secrets. The server exchanges them for a token and caches it.
-2. Settings → Pickup addresses: add the Ludhiana warehouse (PIN **141008**). Use its **nickname** as `SHIPROCKET_PICKUP_LOCATION`.
-3. Settings → API → Webhooks: URL `https://asia-south1-<project-id>.cloudfunctions.net/shiprocketWebhook`. Set the token to a random string and store it as `SHIPROCKET_WEBHOOK_TOKEN` (sent in the `x-api-key` header).
+2. Settings → Pickup addresses: add the Ludhiana warehouse (PIN **141008**) and verify its phone number. Use its **nickname** as `SHIPROCKET_PICKUP_LOCATION` (default `Ludhiana Warehouse`). Then Admin → Settings → **Check Shiprocket setup** confirms the login works and the address exists with PIN 141008.
+3. Settings → API → Webhooks: URL `https://asia-south1-<project-id>.cloudfunctions.net/courierWebhook`. Set the token to a random string and store it as `SHIPROCKET_WEBHOOK_TOKEN` (sent in the `x-api-key` header).
+   - The function is named `courierWebhook` because Shiprocket refuses webhook URLs containing "shiprocket", "kartrocket", "sr" or "kr". If your Firebase project id contains one of those, use a custom domain (Firebase Hosting rewrite to the function) for the webhook URL.
+   - If a webhook is missed, the `syncShipments` job refreshes tracking for active shipments every 3 hours.
 4. Until Shiprocket is configured, checkout still works. The PIN check reports "couriers not configured", and admin shipping actions explain what is missing.
 
 ## 6. Email (Resend)

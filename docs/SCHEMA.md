@@ -88,7 +88,7 @@ Payment: `orderId`, `userId`, `provider`, `razorpayOrderId`, `razorpayPaymentId`
 `event`, `status` (`processing` → `done`), `note` (e.g. `confirmed`, `already paid`, `duplicate payment flagged`), `at`, `doneAt`. A delivery whose id is already here is answered `duplicate`. If processing fails, the marker is deleted so Razorpay's retry is handled; a marker stuck in `processing` for over a minute is retried too.
 
 ### `shipments/{orderId}`
-`orderId`, `orderNumber`, `provider`, `providerOrderId`, `shipmentId`, `awb`, `courierId`, `courierName`, `trackingUrl`, `status`, `events[]` (courier tracking updates), `createdAt`, `updatedAt`. Labels and manifests are fetched on demand through `adminShipmentAction`.
+`orderId`, `orderNumber`, `provider`, `channelOrderId` (our reference at Shiprocket: the order number, or `…-R2` after a re-creation), `providerOrderId`, `shipmentId`, `parcel`, `awb`, `courierId`, `courierName`, `rate`, `etdDays`, `trackingUrl`, `status` (`creating`/`created`/`awb_assigned`/`pickup_scheduled`/`cancelled`), `lastStatus` (courier text), `active` (still being tracked), `lastCheckedAt`, `events[]` (courier scans), `webhookEvents[]`, `labelUrl`, `manifestUrl`, `history[]` (cancelled earlier shipments), `attempt`, `lockUntil`, `lastError`, `createdAt`, `updatedAt`.
 
 ### `returns/{auto}`
 `orderId`, `orderNumber`, `userId`, `items[]` (`variantId`, `qty`), `reason`, `comment`, `status` (`requested` → `approved`/`rejected` → `picked_up` → `received` → `refunded`), `refundAmount`, `history[]`, `createdAt`.

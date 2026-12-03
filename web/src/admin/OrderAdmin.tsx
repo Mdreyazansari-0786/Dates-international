@@ -7,10 +7,10 @@ import { useOrder } from '@/lib/useOrder';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
 import { OrderAddress, OrderItems, OrderTotals, PAYMENT_LABEL, Timeline } from '@/components/OrderBits';
-import { adminApi } from './adminApi';
+import { adminApi, type ShippingQuote } from './adminApi';
 import { AdminPage, Field, Panel, btn, btnDanger, btnGhost, inputCls, toPaise } from './ui';
 
-interface Shipment { awb?: string; courierName?: string; status?: string; lastStatus?: string; labelUrl?: string; manifestUrl?: string; events?: { status: string; at: number; location?: string }[]; shipmentId?: string }
+interface Shipment { awb?: string; courierName?: string; status?: string; history?: { awb: string | null; courierName: string | null }[]; lastError?: string; lastStatus?: string; labelUrl?: string; manifestUrl?: string; events?: { status: string; at: number; location?: string }[]; shipmentId?: string }
 interface Refund { id: string; amount: number; status: string; provider: string; providerRefundId: string | null; createdAt: number; by: string; note: string | null }
 
 export default function OrderAdmin() {
@@ -45,6 +45,7 @@ export default function OrderAdmin() {
   const refundable = order.pricing.total - refunded;
   const paid = order.paymentStatus === 'paid' || order.paymentStatus === 'cod_collected' || order.paymentStatus === 'refund_pending' || order.paymentStatus === 'partially_refunded';
   const canShip = ['payment_confirmed', 'cod_confirmed', 'processing', 'packed'].includes(order.status);
+  const liveShipment = Boolean(shipment?.awb && shipment.status !== 'cancelled');
 
   return (
     <AdminPage title={`Order ${order.orderNumber}`} subtitle={`Placed ${formatDate(order.createdAt, true)} · ${ORDER_STATUS_LABEL[order.status]} · ${PAYMENT_LABEL[order.paymentStatus]}`}
@@ -65,7 +66,7 @@ export default function OrderAdmin() {
             <p className="mt-3 text-[12px] text-smoke">Only transitions allowed by the order workflow are offered; the server re-checks every change. Shipment events from Shiprocket update status automatically.</p>
           </Panel>
           <Panel title="Shipment (Shiprocket)">
-            {shipment?.awb || order.shipment?.awb ? (
+            {liveShipment ? (
               <div className="space-y-3 text-[14px]">
                 <p>{shipment?.courierName ?? order.shipment?.courierName} · AWB <strong>{shipment?.awb ?? order.shipment?.awb}</strong> · {shipment?.lastStatus ?? shipment?.status ?? order.shipment?.status}</p>
                 <div className="flex flex-wrap gap-2">
@@ -79,10 +80,9 @@ export default function OrderAdmin() {
                 {shipment?.events && shipment.events.length > 0 && <ol className="max-h-56 space-y-1 overflow-y-auto border-l border-line pl-3 text-[12px]">{shipment.events.map((e, i) => <li key={i}>{formatDate(e.at, true)} · <strong>{e.status}</strong>{e.location ? ` · ${e.location}` : ''}</li>)}</ol>}
               </div>
             ) : canShip ? (
-              <div className="space-y-3 text-[14px]">
-                <p>Creates the Shiprocket order and assigns an AWB from pickup location Ludhiana (141008). The recommended courier is chosen automatically.</p>
-                <button type="button" className={btn} disabled={busy === 'ship'} onClick={() => void run('ship', () => adminApi.createShipment({ orderId: order.id }), 'Shipment created')}>{busy === 'ship' ? 'Creating…' : 'Create shipment & AWB'}</button>
-              </div>
+              <ShipmentCreator orderId={order.id} express={order.shippingMethod === 'express'} cod={order.paymentMethod === 'cod'} busy={busy} run={run}
+                previous={shipment?.status === 'cancelled' ? shipment.history?.length ? 'A previous shipment was cancelled. Creating a new one gives a new courier reference and AWB.' : 'The previous shipment was cancelled. Creating a new one gives a new AWB.' : null}
+                lastError={shipment?.lastError ?? null} />
             ) : <p className="text-[13px] text-smoke">Shipments can be created once the order is confirmed (paid or COD-confirmed).</p>}
           </Panel>
           <Panel title="Payments & refunds">
@@ -121,5 +121,57 @@ export default function OrderAdmin() {
         </div>
       </div>
     </AdminPage>
+  );
+}
+
+/** Courier choice with live rates and delivery estimates from Shiprocket (pickup: Ludhiana 141008). */
+function ShipmentCreator({ orderId, express, cod, busy, run, previous, lastError }: {
+  orderId: string; express: boolean; cod: boolean; busy: string; previous: string | null; lastError: string | null;
+  run: (label: string, fn: () => Promise<unknown>, ok: string) => Promise<unknown>;
+}) {
+  const [quote, setQuote] = useState<ShippingQuote | null>(null);
+  const [courierId, setCourierId] = useState<number | null>(null);
+  const [weight, setWeight] = useState('');
+  const [slower, setSlower] = useState(false);
+  const load = async () => {
+    const q = (await run('quote', () => adminApi.shippingQuote({ orderId, weightKg: Number(weight) || null }), 'Courier rates loaded')) as ShippingQuote | undefined;
+    if (!q) return;
+    setQuote(q);
+    setCourierId(q.suggestedCourierId);
+    if (!weight) setWeight(String(q.parcel.weightKg));
+  };
+  const chosen = quote?.couriers.find((c) => c.courierId === courierId);
+  const slowExpress = express && chosen != null && !(chosen.etdDays != null && chosen.etdDays <= 1);
+  return (
+    <div className="space-y-3 text-[14px]">
+      {previous && <p className="text-[13px] text-smoke">{previous}</p>}
+      {lastError && <p className="text-[13px] text-sale">Last attempt failed: {lastError}</p>}
+      <p>Pickup from Ludhiana (141008). {cod ? 'Only couriers that collect cash are shown.' : ''}{express ? ' The customer paid for express: pick a courier that confirms next-day delivery.' : ''}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Parcel weight (kg)"><input inputMode="decimal" className={`${inputCls} w-28`} value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="auto" /></Field>
+        <button type="button" className={btnGhost} disabled={Boolean(busy)} onClick={() => void load()}>{busy === 'quote' ? 'Checking…' : quote ? 'Refresh rates' : 'See couriers & rates'}</button>
+      </div>
+      {quote && (
+        quote.couriers.length === 0 ? <p className="text-sale">{quote.warning ?? 'No courier available.'}</p> : (
+          <fieldset className="space-y-1">
+            <legend className="sr-only">Courier</legend>
+            {quote.couriers.map((c) => (
+              <label key={c.courierId} className="flex cursor-pointer items-center gap-3 border border-line px-3 py-2 has-[:checked]:border-ink">
+                <input type="radio" name="courier" checked={courierId === c.courierId} onChange={() => { setCourierId(c.courierId); setSlower(false); }} />
+                <span className="flex-1"><strong>{c.name}</strong>{c.recommended && <span className="ml-2 text-[11px] uppercase tracking-wider text-smoke">recommended</span>}</span>
+                <span>{formatINR(c.rate)}</span>
+                <span className="w-24 text-right text-smoke">{c.etdDays != null ? `${c.etdDays} day${c.etdDays === 1 ? '' : 's'}` : c.etd ?? '—'}</span>
+              </label>
+            ))}
+            {quote.warning && <p className="text-[13px] text-sale">{quote.warning}</p>}
+          </fieldset>
+        )
+      )}
+      {slowExpress && <label className="flex items-center gap-2 text-[13px] text-sale"><input type="checkbox" checked={slower} onChange={(e) => setSlower(e.target.checked)} /> Ship slower than next-day anyway (the order will be flagged to refund the express fee)</label>}
+      <button type="button" className={btn} disabled={busy === 'ship' || !quote || !courierId || (slowExpress && !slower)}
+        onClick={() => void run('ship', () => adminApi.createShipment({ orderId, courierId, weightKg: Number(weight) || null, allowSlowerExpress: slowExpress && slower }), 'Shipment created')}>
+        {busy === 'ship' ? 'Creating…' : 'Create shipment & AWB'}
+      </button>
+    </div>
   );
 }

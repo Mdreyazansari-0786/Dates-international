@@ -1,6 +1,6 @@
 // DATES Cloud Functions entry point.
 export { checkServiceability, validateCoupon, quoteOrder, createOrder, retryPayment, verifyPayment, razorpayWebhook, cancelMyOrder, expirePendingOrders } from './checkout';
-export { adminCreateShipment, adminShipmentAction, shiprocketWebhook } from './shipments';
+export { adminCreateShipment, adminShipmentAction, adminShippingQuote, adminShippingSetup, courierWebhook, syncShipments } from './shipments';
 export { adminUpdateOrderStatus, adminAdjustStock, adminRefund, requestReturn, adminUpdateReturn, setAdminRole, adminDashboard, salesReport, adminReleaseStock } from './admin';
 export { ensureProfile, subscribeNewsletter, submitReview, contactSupport, supportChat } from './customer';
 export { onOrderWritten, onReviewWritten, onVariantWritten, abandonedCartRecovery, lowStockDigest } from './background';
