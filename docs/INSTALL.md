@@ -7,6 +7,8 @@
 
 ## Steps
 
+> **Windows / VS Code (PowerShell):** Windows PowerShell 5 does not support `&&`. Run each command on its own line. Open more terminals with the **+** button in the VS Code terminal panel. `npm run emulators:fresh` compiles the functions before starting, so a fresh download works without a separate build step.
+
 ```bash
 npm run install:all     # root, web/ and functions/ dependencies
 npm run setup           # copies functions/secret.local.example → functions/.secret.local
