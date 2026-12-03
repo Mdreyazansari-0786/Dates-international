@@ -36,6 +36,7 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 - [docs/TESTING.md](docs/TESTING.md): automated suite and manual pre-launch checklist
 - [docs/PENDING_CREDENTIALS.md](docs/PENDING_CREDENTIALS.md): what the store owner still has to provide
 - [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md): honest list of gaps and trade-offs
-- [docs/PROGRESS.md](docs/PROGRESS.md): module-by-module status
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md): current phase, audit, plan and module status
+- [.env.example](.env.example): every configuration variable and where it goes
 
 `legacy/` holds the earlier static "Try the Look" runway page and is not part of the new app.

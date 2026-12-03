@@ -1,0 +1,202 @@
+# DATES — Project status
+
+This is the single development progress document. Every phase updates it before moving on.
+
+Status legend:
+
+| Mark | Meaning |
+| --- | --- |
+| ✅ Complete | Built and tested locally (Firebase emulators) |
+| 🟡 Partial | Built but missing part of the master plan, or quality not yet acceptable |
+| 🧪 Not tested for real | Built, tested only against local test doubles, needs real credentials |
+| ⛔ Blocked | Cannot continue without an asset, credential or decision from the owner |
+| ⬜ Not started | |
+
+**The project is not production-ready.** Real photography, real credentials and a real Firebase project are all still missing (see section 4).
+
+Current phase: **Phase 1 — Audit and architecture (awaiting owner approval before Phase 2).**
+
+---
+
+## 1. Current project audit (Phase 1)
+
+Audit date: 2026-12-03, at commit `eeffa94` on `main`.
+
+### 1.1 Framework and dependencies
+
+| Layer | What is there | Verdict |
+| --- | --- | --- |
+| Monorepo | Root `package.json` with scripts; `web/`, `functions/`, `shared/`, `scripts/` | Keep |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, GSAP 3, Three.js 0.187 + React Three Fiber 9, Firebase JS SDK 12 | Keep. Matches the required stack. |
+| Backend | Firebase Cloud Functions v2 (Node 22, region asia-south1), firebase-admin 14, zod 4 for input validation | Keep |
+| Data | Cloud Firestore + Firebase Storage, with rules and composite indexes | Keep. Firebase, not MongoDB, as required. |
+| Payments | Razorpay: server order creation, HMAC signature check, payment fetch, webhook with event de-duplication, refunds, 30-min expiry + reconciliation | Keep. Never verified with real keys. |
+| Shipping | Shiprocket provider: auth token cache, serviceability, rates, adhoc order, AWB, label, manifest, pickup, tracking, webhook, cancel, RTO status mapping | Keep. Never verified with real credentials. |
+| Email | Provider abstraction (Resend or log-only) | Keep. Logs only until a key is supplied. |
+| Tests | Vitest integration suite against the emulators: 26 tests covering rules, pricing, coupons, stock, payments, webhooks, returns | Keep |
+| Legacy | `legacy/runway/`: an older static "Try the Look" page with SVG dummies | Not used by the app. Proposed removal in Phase 2 (section 5, decision D7). |
+
+### 1.2 Health check run for this audit
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (web + functions) | ✅ Passes, no errors |
+| `npm --prefix web run build` | ✅ Passes |
+| Integration tests (emulators) | ✅ 26 / 26 pass |
+| Earlier Playwright run: sign in → bag → checkout → simulated payment → confirmation → my orders → admin | ✅ Passed against the emulators and mock gateways |
+| Running on the owner's Windows PC | ⛔ Not yet. Node.js is not installed there (`node` not recognised). See [INSTALL.md](INSTALL.md). |
+
+No build or runtime errors were found. The problems are the ones below.
+
+### 1.3 Why the previous output was not acceptable (root causes)
+
+1. **No real photography.** All 151 product images and 10 editorial images in `web/public/images/` are **vector illustrations** of garments, drawn by `scripts/generate-images.mjs`, with the DATES badge stamped on them. They are not real photographs of real models. This breaks the Phase 2 rules ("no random illustrations, no generic placeholders").
+2. **The 3D hero uses stylised mannequins**, not models wearing clothes. There is no hero video (`public/videos/dates-hero.mp4` does not exist).
+3. **The owner could not see the shopping and order flow working.** It only runs with Node.js, Java, the Firebase emulators and the mock gateways set up locally, and that set-up failed on Windows. Nothing is deployed to a real Firebase project, so there is no URL to open.
+4. **Status was over-stated.** The old `PROGRESS.md` marked modules "✅ done" when they were only tested against local test doubles. This document replaces it with stricter statuses.
+
+### 1.4 Reusable functionality (keep, do not rewrite)
+
+| Area | What works today (local emulators) |
+| --- | --- |
+| Catalogue | Men / Women / Kids, 9 product types, filters, sort, search, collections |
+| Product page | Gallery, zoom lightbox, size and colour selection, live variant stock, quantity, add to bag, buy now, wishlist, reviews and ratings, related products, PIN-code check, size guide |
+| Bag | Add, remove, change quantity, change size/colour (`swapVariant`), coupons, server quote, persists in Firestore for signed-in users |
+| Checkout | Contact, address, PIN validation and serviceability, shipping quote, coupon, summary, prepaid (Razorpay) and COD |
+| Server rules | Prices, discounts and stock computed only in Cloud Functions; stock reserved transactionally; idempotency keys; an order is marked paid only after a server-side signature check **and** a Razorpay payment fetch |
+| Accounts | Email/password with verification, Google, phone OTP (code present; Google and phone need a real project) |
+| Customer area | Orders, tracking timeline, invoice, returns, addresses, wishlist, reviews, notifications |
+| Admin | Dashboard, orders, shipments, payments, refunds, returns, products (image upload, delete, reorder; first image is the main image), variants and stock, categories, inventory audit trail, coupons, review moderation, customers, sales reports + CSV, support inbox, settings, team roles |
+| Extras | Abandoned-cart emails, low-stock digest, rule-based support chatbot, SEO meta, JSON-LD, sitemap, robots.txt |
+| Security | Firestore and Storage rules, admin = server-side custom claim, rate limits on serviceability, coupon, order and support endpoints |
+
+### 1.5 Gaps against the new master plan
+
+| # | Gap | Phase |
+| --- | --- | --- |
+| G1 | Real model photography for Men, Women and Kids, plus caps, windcheaters and cord sets | 2 |
+| G2 | Image folders `public/images/{models,men,women,kids,banners}` and `src/config/imageAssets.ts` do not exist. Current folders are `images/products` and `images/editorial`. | 2 |
+| G3 | No shared responsive image component. There are 30 plain `<img>` tags with no `srcset`, no AVIF/WebP `<picture>` and no fallback handling. | 2 |
+| G4 | No image source and licence register | 2 |
+| G5 | Admin cannot **upload** campaign banners; banners are pasted as URLs in Settings. There is no explicit "set as main image" button (reorder only). | 2 / 8 |
+| G6 | No hero video and no `public/videos/` folder. The 3D hero shows mannequins. | 3 |
+| G7 | Hero copy is not the required "DATES / DEFINE YOUR STYLE. / Discover the latest collection." (it comes from editable settings). | 3 |
+| G8 | Homepage order and sections differ from the required 12. There are extra "Trending", "Seasonal" and "Instagram" sections. The Instagram section links to a placeholder profile, which breaks the rule on non-functional links. | 3 |
+| G9 | Product type **Capri** is missing; the other nine types exist. | 4 |
+| G10 | Collection names differ from the plan's list. `inventory` = `productVariants` + `inventoryMovements`, `shipping` = `shipments`, `websiteSettings` = `settings`. | 5 (see D4) |
+| G11 | Razorpay, Shiprocket, email, Google sign-in and phone OTP have never been tested with real credentials | 6, 7 (⛔) |
+| G12 | No Shiprocket reverse-pickup (return) automation; returns are tracked by admin status | 7 |
+| G13 | No Lighthouse, accessibility, broken-link or broken-image audit has been run, and there is no written testing report | 10 |
+| G14 | Legal pages are drafts; the invoice has no GSTIN or HSN breakdown | 10 (⛔ owner input) |
+
+---
+
+## 2. Proposed folder structure
+
+Changes from today are marked **(new)** or **(moved)**. Everything else already exists.
+
+```
+Dates-international/
+├─ .env.example                  (new) index of every variable and where it lives
+├─ firebase.json  firestore.rules  firestore.indexes.json  storage.rules
+├─ shared/                       types, pricing, validation, order status machine (used by web + functions)
+├─ functions/                    Cloud Functions (server only; secrets live here)
+│  ├─ src/{checkout,shipments,admin,customer,background,seo,dev}.ts
+│  ├─ src/lib/{core,razorpay,shiprocket,email,...}.ts
+│  └─ test/integration/
+├─ scripts/                      seed, make-admin, mock gateways, image pipeline
+│  └─ optimise-images.mjs        (new) AVIF + WebP at several widths from licensed originals
+├─ assets-src/                   (new) original licensed photos/video, before optimisation (kept out of the web bundle)
+├─ docs/
+│  ├─ PROJECT_STATUS.md          (new) this file; replaces PROGRESS.md
+│  ├─ IMAGE_LICENSES.md          (new) source, author, licence and URL for every image and video
+│  └─ ARCHITECTURE.md  CONFIGURATION.md  DEPLOYMENT.md  INSTALL.md  TESTING.md  ...
+└─ web/
+   ├─ public/
+   │  ├─ images/
+   │  │  ├─ models/              (new) campaign and lookbook photos
+   │  │  ├─ men/                 (new) demo catalogue photos (moved from images/products)
+   │  │  ├─ women/               (new)
+   │  │  ├─ kids/                (new)
+   │  │  └─ banners/             (new) hero poster, promo and category banners (moved from images/editorial)
+   │  ├─ videos/dates-hero.mp4   (new) plus dates-hero-mobile.mp4 and a poster image
+   │  └─ brand/
+   └─ src/
+      ├─ config/
+      │  └─ imageAssets.ts       (new) one map of every static image: path, widths, alt, aspect, licence id
+      ├─ components/
+      │  ├─ media/ResponsiveImage.tsx  (new) <picture> AVIF/WebP, srcset, lazy, aspect, fallback
+      │  └─ media/HeroVideo.tsx        (new) autoplay/muted/loop/playsInline, poster, reduced-motion
+      ├─ hero/  pages/  admin/  context/  lib/   (existing)
+      └─ admin/Banners.tsx       (new) upload, order and schedule campaign banners
+```
+
+---
+
+## 3. Development plan
+
+Each phase ends with a check and an update to this file. The next phase starts only after the owner approves.
+
+| Phase | Work | Done when |
+| --- | --- | --- |
+| **1 Audit** (this) | Audit; plan; `.env.example`; this document | Owner approves |
+| **2 Images** | Source licensed real-model photography (see D1). Optimise to AVIF/WebP with `optimise-images.mjs`. New folders, `imageAssets.ts`, `ResponsiveImage`. Replace every illustration. Label demo products as demo on the site. Write `IMAGE_LICENSES.md`. Add admin banner upload and a "set as main image" button. Remove `legacy/`. | No illustration is left anywhere; every image has a licence entry; Lighthouse shows no oversized images; admin can upload, reorder, set main and delete images and banners |
+| **3 Homepage** | Hero video with poster and mobile version (3D hero kept as the fallback only when there is no video). Exact hero copy and the three buttons. The 12 required sections in the required order. Remove the placeholder Instagram link. | Visual review on mobile and desktop; reduced-motion works; LCP under 2.5 s on a throttled mobile run |
+| **4 Shopping** | Add Capri. Re-check product page, bag and checkout against the plan; out-of-stock and unavailable-size blocking; server price validation tests | Customer flow passes in Playwright, including stock edge cases |
+| **5 Firebase** | Schema doc with the collection mapping (D4); rules review; rate limits; Google and phone sign-in on a real project | Rules tests pass; sign-in works on the real project (⛔ project needed) |
+| **6 Razorpay** | Test mode with real test keys: success, failure, cancel, duplicate callback, webhook | All 5 cases pass on Razorpay test mode (⛔ keys needed) |
+| **7 Shiprocket** | Real API: serviceability from 141008, rates, shipment, AWB, label, manifest, tracking webhook, cancel, RTO; reverse pickup for returns | One real test shipment cycle (⛔ account needed) |
+| **8 Admin** | Close gaps (banners, SEO management screen review); permission review | Admin test list in the master plan passes |
+| **9 Extras** | Re-verify wishlist, reviews, coupons, tracking, returns, abandoned cart, emails, chatbot, sitemap, robots, reports | Each item demonstrably works, or is clearly labelled unavailable |
+| **10 Testing + deploy** | Full customer and admin journeys; Lighthouse; axe accessibility; broken links and images; testing report; deploy to the owner's Firebase project | Written testing report; live URL on the owner's project |
+
+---
+
+## 4. Missing assets and credentials
+
+### Assets (owner or licensed sources)
+
+| Asset | Status | Notes |
+| --- | --- | --- |
+| Real DATES product photographs | ⛔ Missing | Needed before launch. Until then, licensed sample photos are shown and labelled "Sample — not DATES stock". |
+| Licensed model photography for the demo catalogue and campaign | ⛔ Blocked in this cloud session | The session's network blocks unsplash.com and pexels.com. Phase 2 needs those hosts allowed, or the owner uploads photos (see D1). |
+| Hero campaign video (5–12 s) | ⛔ Missing | From the brand, or a licensed stock clip (same network block applies) |
+| DATES logo | ✅ Present | `brand/dates-logo-source.jpg`, badge PNG/WebP. A vector (SVG) logo would give sharper results. |
+| Business details: legal name, address, GSTIN, HSN codes, support contacts | ⛔ Missing | For invoices and the footer |
+| Reviewed legal text: privacy, terms, returns | ⛔ Missing | Current text is a draft, not legal advice |
+| Instagram handle | ⛔ Missing | Section hidden until supplied |
+
+### Credentials
+
+Full table: [PENDING_CREDENTIALS.md](PENDING_CREDENTIALS.md). In short, all of these are still **pending**:
+
+- A Firebase project on the Blaze plan, plus its web config
+- Razorpay test keys and webhook secret (live keys after KYC)
+- A Shiprocket API user, the exact pickup-location name for Ludhiana 141008, and a webhook token
+- Resend API key and a verified sending domain
+- Domain name, admin alert email, and the owner's email for the first admin account
+
+Variable names are listed in [`../.env.example`](../.env.example). No credential has been invented, and no secret is in frontend code.
+
+---
+
+## 5. Important technical decisions (for owner approval)
+
+| # | Decision | Recommendation |
+| --- | --- | --- |
+| D1 | **Where the photography comes from** | (a) Best: real DATES photos uploaded by the owner. (b) Until then: real-model photos from **Unsplash or Pexels**. Both licences allow free commercial use, and their image files are downloaded and self-hosted, not hotlinked. Each one is recorded in `IMAGE_LICENSES.md`, and every product using one is labelled as sample content. **Caveat:** those sites do not guarantee model releases, and the clothes are not DATES garments. They are fine for development and editorial mood, **not** for live product listings. AI-generated "models" will not be used. |
+| D2 | **Hero** | A licensed or brand video at `public/videos/dates-hero.mp4`: desktop and mobile encodes, a poster image, and a still image under reduced-motion. The R3F 3D scene is used only if no video is available, and gets real lighting and camera work rather than mannequins. |
+| D3 | **Image pipeline** | Originals go in `assets-src/` (not served). A script writes AVIF + WebP at 480, 800, 1200 and 1600 px with a JPEG fallback. `ResponsiveImage` uses `<picture>`, `srcset`, `sizes`, `loading="lazy"`, a fixed aspect ratio and a fallback. Admin uploads go to Storage and get resized with the Firebase "Resize Images" extension when deployed. |
+| D4 | **Firestore collection names** | Keep the current names: they are already used by the rules, functions and tests. Document the mapping: `inventory` → `productVariants` (stock per size/colour) + `inventoryMovements` (audit trail); `shipping` → `shipments`; `websiteSettings` → `settings`. The other collections in the plan (users, products, categories, carts, orders, payments, coupons, reviews, returns, notifications) already exist under those names. |
+| D5 | **DATES logo on product images** | Do not burn a watermark into real product photos. Show the DATES mark as a small overlay on product cards and the gallery instead. That covers uploaded photos too, and keeps originals clean for marketplaces. |
+| D6 | **Reuse rather than rewrite** | The commerce engine, security model and admin work and are tested. Phases 2–3 replace the visual layer (images, hero, homepage). Later phases focus on verifying with real credentials. |
+| D7 | **Remove `legacy/`** | The old static runway page is unused and full of SVG dummies. Delete it in Phase 2. It stays recoverable from git history. |
+| D8 | **Let the owner see it without installing anything** | Optional: deploy a **staging** site to the owner's own Firebase project as soon as one exists, with Razorpay in test mode, so the flow can be checked from a browser. |
+
+---
+
+## 6. Phase log
+
+| Date | Phase | Result |
+| --- | --- | --- |
+| 2026-12-03 | 1 — Audit | Audit done. Typecheck, build and 26 integration tests pass. Gaps G1–G14 recorded. Waiting for approval of the plan and decisions D1–D8. |
