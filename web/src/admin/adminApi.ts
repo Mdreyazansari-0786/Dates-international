@@ -20,9 +20,19 @@ export interface CourierQuote { courierId: number; name: string; rate: number; e
 export interface ShippingQuote { parcel: { weightKg: number; lengthCm: number; breadthCm: number; heightCm: number }; couriers: CourierQuote[]; suggestedCourierId: number | null; warning: string | null }
 export interface ShippingSetup { configured: boolean; pickup: { name: string; pincode: string }; locations: { name: string; pincode: string; city: string; state: string; active: boolean }[]; found: boolean; pinMatches: boolean; active?: boolean }
 
+export interface MediaUse { type: 'product' | 'category' | 'settings'; id: string; label: string; field: string }
+export interface MediaAudit {
+  files: { path: string; size: number; contentType: string; updated: string | null; usedBy: MediaUse[] }[];
+  inUse: { url: string; usedBy: MediaUse[]; stored: boolean }[];
+  issues: { severity: 'error' | 'warning'; text: string; link: string }[];
+}
+
 export const adminApi = {
   dashboard: callable<void, DashboardData>('adminDashboard'),
   salesReport: callable<{ from: number; to: number }, SalesReport>('salesReport'),
+  resolveAttention: callable<{ orderId: string; note: string }, { ok: boolean }>('adminResolveAttention'),
+  mediaAudit: callable<void, MediaAudit>('adminMediaAudit'),
+  mediaDelete: callable<{ paths: string[] }, { deleted: number }>('adminMediaDelete'),
   updateOrderStatus: callable<{ orderId: string; status: OrderStatus; note?: string }, { ok: boolean }>('adminUpdateOrderStatus'),
   adjustStock: callable<{ variantId: string; mode: 'set' | 'delta'; value: number; note?: string }, { stock: number }>('adminAdjustStock'),
   refund: callable<{ orderId: string; amount: number; returnId?: string | null; note?: string }, { ok: boolean; refundId: string }>('adminRefund'),

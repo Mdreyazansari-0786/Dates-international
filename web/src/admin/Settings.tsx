@@ -51,6 +51,9 @@ export default function Settings() {
       if (!Number.isFinite(p) || p < 0) return toast(`${label} must be a positive number.`, 'error');
       next[k] = p;
     }
+    const badLink = [['Hero button link', next.hero.ctaHref], ['Promo button link', next.promo.href], ['Seasonal link', next.seasonal.href]]
+      .find(([, v]) => v && !/^\/(?!\/)|^https:\/\//.test(v));
+    if (badLink) return toast(`${badLink[0]} must start with / (a page on this site) or https://`, 'error');
     if (next.returnWindowDays < 0 || next.returnWindowDays > 90) return toast('Return window must be 0–90 days.', 'error');
     if (next.abandonedCartMinutes < 30) return toast('Abandoned-cart delay must be at least 30 minutes.', 'error');
     setSaving(true);
@@ -73,6 +76,11 @@ export default function Settings() {
           {text('hero', 'eyebrow', 'Hero eyebrow')}
           {text('hero', 'title', 'Hero headline')}
           {text('hero', 'subtitle', 'Hero sub-headline', true)}
+          {text('hero', 'ctaLabel', 'Hero button text')}
+          {text('hero', 'ctaHref', 'Hero button link (e.g. /collections/new)')}
+          <ImageUploadField label="Hero video (desktop)" kind="video" aspect="16/9" value={s.hero.videoUrl} onChange={(v) => sub('hero', 'videoUrl', v)} hint="MP4 or WebM under 60 MB, 1080p, muted, 10–20 s loop. Leave empty to use the DATES campaign film." />
+          <ImageUploadField label="Hero video (phones, optional)" kind="video" aspect="9/16" value={s.hero.mobileVideoUrl} onChange={(v) => sub('hero', 'mobileVideoUrl', v)} hint="A smaller 540p encode saves mobile data. Empty uses the desktop video." />
+          <ImageUploadField label="Hero poster image" aspect="16/9" value={s.hero.posterUrl} onChange={(v) => sub('hero', 'posterUrl', v)} hint="Shown while the video loads and for visitors who prefer reduced motion. Use a still from the video. Empty uses the campaign still." />
         </div>
       </Panel>
       <Panel title="Promotional banner">

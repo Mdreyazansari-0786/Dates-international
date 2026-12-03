@@ -43,7 +43,8 @@ export default function ProductEditor() {
     if (isNew) return;
     getDoc(doc(db, 'products', id)).then((s) => {
       if (!s.exists()) { toast('Product not found', 'error'); nav('/admin/products'); return; }
-      const d = s.data() as Product;
+      // Counters the server maintains (stock, ratings, sales) stay out of the form, so Save never writes back a stale copy.
+      const { ratingAvg: _r, ratingCount: _c, totalStock: _t, soldCount: _s, createdAt: _a, ...d } = s.data() as Product;
       setF({ ...blank(), ...d });
       setPriceStr(toRupees(d.price)); setSaleStr(toRupees(d.salePrice));
       setLoaded(true);

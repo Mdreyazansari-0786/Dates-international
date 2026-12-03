@@ -22,7 +22,8 @@
     "images:optimise": "node scripts/optimise-images.mjs",
     "e2e": "node scripts/e2e-shopping.mjs",
     "e2e:auth": "node scripts/e2e-auth.mjs",
-    "e2e:shipping": "node scripts/e2e-shipping.mjs"
+    "e2e:shipping": "node scripts/e2e-shipping.mjs",
+    "e2e:admin": "node scripts/e2e-admin.mjs"
   },
   "devDependencies": {
     "firebase-admin": "^14.5.1",

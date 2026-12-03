@@ -13,6 +13,8 @@ const NEXT: Record<ReturnStatus, ('approved' | 'rejected' | 'picked_up' | 'recei
   requested: ['approved', 'rejected'], approved: ['picked_up', 'received'], picked_up: ['received'], received: [], rejected: [], refunded: [],
 };
 
+const ACTION = { approved: 'Approve', rejected: 'Reject', picked_up: 'Mark picked up', received: 'Mark received (restock)' } as const;
+
 export default function Returns() {
   const toast = useToast();
   const [status, setStatus] = useState<ReturnStatus | ''>('requested');
@@ -52,7 +54,7 @@ export default function Returns() {
               <Td>{r.items.map((i) => { const line = o?.items.find((l) => l.variantId === i.variantId); return <div key={i.variantId}>{i.qty} × {line ? `${line.name} (${line.colour}/${line.size})` : i.variantId}</div>; })}</Td>
               <Td>{r.reason}{r.comment && <span className="block text-[12px] text-smoke">“{r.comment}”</span>}</Td>
               <Td>{RETURN_STATUS_LABEL[r.status]}</Td>
-              <Td><div className="flex flex-col gap-1">{NEXT[r.status].map((to) => <button key={to} type="button" className={btnGhost} onClick={() => void act(r, to)}>{to === 'picked_up' ? 'Mark picked up' : to === 'received' ? 'Mark received (restock)' : to[0].toUpperCase() + to.slice(1)}</button>)}</div></Td>
+              <Td><div className="flex flex-col gap-1">{NEXT[r.status].map((to) => <button key={to} type="button" className={btnGhost} onClick={() => void act(r, to)}>{ACTION[to]}</button>)}</div></Td>
               <Td>{r.status === 'received' && o ? <RefundForm r={r} order={o} onDone={load} /> : r.status === 'refunded' ? formatINR(r.refundAmount ?? 0) : '—'}</Td>
             </tr>
           );

@@ -50,7 +50,20 @@ export default function OrderAdmin() {
   return (
     <AdminPage title={`Order ${order.orderNumber}`} subtitle={`Placed ${formatDate(order.createdAt, true)} · ${ORDER_STATUS_LABEL[order.status]} · ${PAYMENT_LABEL[order.paymentStatus]}`}
       actions={<Link to="/admin/orders" className={btnGhost}>← Orders</Link>}>
-      {(order as { needsAttention?: string }).needsAttention && <p className="border border-sale bg-sale/5 p-3 text-[14px] text-sale">{(order as { needsAttention?: string }).needsAttention}</p>}
+      {order.needsAttention && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-sale bg-sale/5 p-3 text-[14px] text-sale">
+          <p>{order.needsAttention}</p>
+          <button type="button" className={btnGhost} disabled={Boolean(busy)} onClick={() => {
+            const note = prompt('What was done? (kept in the order log)');
+            if (note?.trim()) void run('resolve', () => adminApi.resolveAttention({ orderId: order.id, note: note.trim() }), 'Marked as resolved');
+          }}>Mark resolved</button>
+        </div>
+      )}
+      {order.attentionLog?.length ? (
+        <details className="text-[13px] text-smoke"><summary className="cursor-pointer">Resolved issues</summary>
+          <ul className="mt-2 space-y-1">{order.attentionLog!.map((l, i) => <li key={i}>{formatDate(l.at, true)} · {l.by}: <span className="text-ink">{l.resolution}</span> — was: {l.flag}</li>)}</ul>
+        </details>
+      ) : null}
       <Panel title="Progress"><Timeline order={order} /></Panel>
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-6">

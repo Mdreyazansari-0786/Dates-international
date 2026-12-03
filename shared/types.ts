@@ -179,6 +179,9 @@ export interface Order {
     status?: string | null;
   } | null;
   stockReleased?: boolean;
+  /** Set when someone must act (refund, failed delivery…); cleared by a refund or "Mark resolved". */
+  needsAttention?: string;
+  attentionLog?: { flag: string; resolution: string; by: string; at: number }[];
   isTest?: boolean;
   createdAt: number;
   updatedAt: number;
@@ -243,7 +246,8 @@ export interface SiteSettings {
   supportEmail: string;
   supportPhone: string;
   announcement: string;
-  hero: { eyebrow: string; title: string; subtitle: string };
+  /** Homepage hero. Empty media fields fall back to the bundled DATES campaign film and poster. */
+  hero: { eyebrow: string; title: string; subtitle: string; ctaLabel: string; ctaHref: string; videoUrl: string; mobileVideoUrl: string; posterUrl: string };
   promo: { title: string; subtitle: string; cta: string; href: string; image: string; active: boolean };
   seasonal: { title: string; subtitle: string; href: string; image: string };
   seo: { defaultTitle: string; defaultDescription: string; ogImage: string };
@@ -265,6 +269,11 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     eyebrow: 'DATES',
     title: 'Define your style.',
     subtitle: 'Discover the latest collection.',
+    ctaLabel: 'Shop now',
+    ctaHref: '/collections/new',
+    videoUrl: '',
+    mobileVideoUrl: '',
+    posterUrl: '',
   },
   promo: {
     title: 'The Outerwear Edit',

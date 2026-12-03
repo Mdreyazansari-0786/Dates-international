@@ -21,7 +21,9 @@ service firebase.storage {
     // Banners / editorial content
     match /content/{file} {
       allow read: if true;
-      allow write: if isAdmin() && isImage() && request.resource.size < 10 * 1024 * 1024;
+      allow write: if isAdmin() && (
+        (isImage() && request.resource.size < 10 * 1024 * 1024) ||
+        (isVideo() && request.resource.size < 60 * 1024 * 1024));
       allow delete: if isAdmin();
     }
     match /{allPaths=**} { allow read, write: if false; }

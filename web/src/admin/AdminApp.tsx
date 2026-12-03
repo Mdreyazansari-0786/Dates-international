@@ -22,10 +22,14 @@ const Customers = lazy(() => import('./Customers'));
 const Reports = lazy(() => import('./Reports'));
 const Support = lazy(() => import('./Support'));
 const SettingsPage = lazy(() => import('./Settings'));
+const Payments = lazy(() => import('./Payments'));
+const Shipping = lazy(() => import('./Shipping'));
+const Media = lazy(() => import('./Media'));
 
 const NAV = [
-  ['', 'Dashboard'], ['orders', 'Orders'], ['returns', 'Returns & refunds'], ['products', 'Products'], ['categories', 'Categories'],
-  ['inventory', 'Inventory'], ['coupons', 'Coupons'], ['reviews', 'Reviews'], ['customers', 'Customers'], ['reports', 'Reports'],
+  ['', 'Dashboard'], ['orders', 'Orders'], ['payments', 'Payments'], ['shipping', 'Shipping & tracking'], ['returns', 'Returns & refunds'],
+  ['products', 'Products'], ['categories', 'Categories'], ['media', 'Media'], ['inventory', 'Inventory'], ['coupons', 'Coupons'],
+  ['reviews', 'Reviews'], ['customers', 'Customers'], ['reports', 'Reports'],
   ['support', 'Support inbox'], ['settings', 'Content, SEO & team'],
 ] as const;
 
@@ -82,6 +86,9 @@ export default function AdminApp() {
               <Route index element={<Dashboard />} />
               <Route path="orders" element={<Orders />} />
               <Route path="orders/:id" element={<OrderAdmin />} />
+              <Route path="payments" element={<Payments />} />
+              <Route path="shipping" element={<Shipping />} />
+              <Route path="media" element={<Media />} />
               <Route path="products" element={<Products />} />
               <Route path="products/:id" element={<ProductEditor />} />
               <Route path="categories" element={<Categories />} />

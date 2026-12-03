@@ -64,6 +64,15 @@ The status machine lives in `shared/orderStatus.ts` (`ORDER_TRANSITIONS`). Every
 - `syncShipments` (every 3 hours) re-checks tracking for active shipments in case a webhook was missed.
 - The provider sits behind an interface (`functions/src/lib/shipping.ts`), so another aggregator can be added later.
 
+## Admin panel (`/admin`, lazy-loaded)
+Dashboard · Orders · Payments · Shipping & tracking · Returns & refunds · Products · Categories · Media · Inventory · Coupons · Reviews · Customers · Reports · Support inbox · Content, SEO & team.
+- **Products**: details, prices, photos (upload, alt text, colour tag, order, main image), video, colours and sizes, variants, stock through `adminAdjustStock`, SEO fields. The editor never writes the server-kept counters (`totalStock`, ratings, sales).
+- **Payments**: verified payments, payments flagged for refund, failed attempts and refunds, read straight from Firestore (admin-only rules), with CSV export.
+- **Shipping & tracking**: orders ready to ship, and shipments grouped by awaiting pickup, in transit, problems, RTO, delivered and cancelled; tracking refresh per shipment or for all active ones.
+- **Media**: `adminMediaAudit` lists every upload under `products/` and `content/` with the product, category or homepage section using it, and reports problems (published products without photos, missing alt text, colours without a photo, links to deleted files). `adminMediaDelete` deletes only uploads nothing uses.
+- **Content, SEO & team**: announcement, hero copy, button, desktop/phone video and poster, promo and seasonal banners, store settings, SEO defaults, admin team (owner only).
+- **Flags**: an order with `needsAttention` shows a banner; **Mark resolved** (`adminResolveAttention`) clears it and keeps the flag and the admin's note in `attentionLog`.
+
 ## Security model
 - **Admin = Firebase custom claim** `admin: true` **plus** a record in `adminUsers/{uid}` (`owner: true` marks the store owner). Every admin callable (`requireAdmin`), the Firestore rules and the Storage rules check both, so removing an admin takes effect immediately rather than when their token expires (up to an hour); removal also revokes their sessions. The admin UI makes the same check, but it is only a convenience. Only the owner can grant or revoke admin (`setAdminRole`).
 - **Rate limits** on every customer callable (see [SCHEMA.md](SCHEMA.md#rate-limits-per-signed-in-user-unless-noted)). Storage accepts only JPEG/PNG/WebP/AVIF images and MP4/WebM video (no SVG).

@@ -238,7 +238,7 @@ export async function markOrderPaid(orderId: string, payment: { id: string; orde
     const mismatch = !duplicatePayment && payment.amount !== order.pricing.total;
     if (!pSnap.exists) {
       tx.set(pRef, {
-        orderId, userId: order.userId, provider: 'razorpay', razorpayOrderId: payment.orderId, razorpayPaymentId: payment.id,
+        orderId, orderNumber: order.orderNumber, userId: order.userId, provider: 'razorpay', razorpayOrderId: payment.orderId, razorpayPaymentId: payment.id,
         amount: payment.amount, currency: 'INR', status: payment.status, method: payment.method ?? null, source, createdAt: now,
         ...(mismatch ? { flag: 'amount_mismatch' } : duplicatePayment ? { flag: 'duplicate_payment' } : {}),
       });

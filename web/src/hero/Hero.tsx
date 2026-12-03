@@ -30,11 +30,17 @@ export function Hero() {
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const userPaused = useRef(false);
-  const [src] = useState(() => {
-    if (typeof window === 'undefined') return HERO_VIDEO.desktop;
+  // Media set in Admin → Content overrides the bundled campaign film; a missing mobile encode falls back to the desktop one.
+  const hero = settings.hero;
+  const desktop = hero.videoUrl || HERO_VIDEO.desktop;
+  const mobile = hero.mobileVideoUrl || (hero.videoUrl ? hero.videoUrl : HERO_VIDEO.mobile);
+  const poster = hero.posterUrl || HERO_VIDEO.poster;
+  const [small] = useState(() => {
+    if (typeof window === 'undefined') return false;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    return saveData || window.matchMedia('(max-width: 767px)').matches ? HERO_VIDEO.mobile : HERO_VIDEO.desktop;
+    return Boolean(saveData || window.matchMedia('(max-width: 767px)').matches);
   });
+  const src = small ? mobile : desktop;
 
   // autoplay (unless reduced motion), pause when off-screen or tab hidden
   useEffect(() => {
@@ -76,13 +82,13 @@ export function Hero() {
   return (
     <section ref={root} className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
       <div ref={media} className="absolute inset-0 will-change-transform">
-        <img src={HERO_VIDEO.poster} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={poster} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
         <video
           ref={video}
           className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
           style={{ opacity: ready ? 1 : 0 }}
           src={src}
-          poster={HERO_VIDEO.poster}
+          poster={poster}
           muted
           loop
           playsInline
@@ -111,8 +117,8 @@ export function Hero() {
         <p data-hero-fade className="mt-3 max-w-md text-[16px] md:mt-5 leading-relaxed text-white/85 md:text-[18px]">{settings.hero.subtitle}</p>
 
         <div data-hero-fade className="mt-6 grid max-w-xl grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 md:mt-9">
-          <Link to="/collections/new" className="btn-light group col-span-3 sm:col-auto">
-            Shop now
+          <Link to={hero.ctaHref || '/collections/new'} className="btn-light group col-span-3 sm:col-auto">
+            {hero.ctaLabel || 'Shop now'}
             <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
           </Link>
           {SHOP.map((s) => (

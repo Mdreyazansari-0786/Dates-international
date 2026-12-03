@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 7 — Shiprocket: 🧪 done against the test double, ⛔ real-account sign-off blocked on credentials** (see section 12). Phases 2–6 are complete locally (sections 7–11); Phase 6 still needs the real Razorpay test-mode run. Waiting for owner review before Phase 8.
+Current phase: **Phase 8 — Admin panel: ✅ complete locally** (see section 13). Phases 2–8 are complete locally (sections 7–13); Phase 6 still needs the real Razorpay test-mode run and Phase 7 the real Shiprocket account. Waiting for owner review before Phase 9.
 
 ---
 
@@ -204,6 +204,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 | 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
+| 2026-12-03 | 8 — Admin panel | Audit of the 16 admin modules: 6 gaps closed (Payments, Shipping & tracking and Media pages; hero video, poster and button editing; safe homepage links; resolving flagged orders) and 4 bugs fixed (section 13). 4 new server tests (71 total) and a 24-check admin browser test (`npm run e2e:admin`). All suites pass. |
 | 2026-12-03 | 7 — Shiprocket | Audit found 11 gaps (section 12), all fixed; admin courier picker with rates and a setup check added. 14 new shipping tests (67 total) and a 6-check browser test (`npm run e2e:shipping`). Real account needs the owner's credentials. |
 | 2026-12-03 | 6 — Razorpay | Audit found 6 problems (section 11), all fixed. 17 new payment tests covering the plan's five cases (53 total), browser suites still pass. Real test mode needs the owner's keys. |
 | 2026-12-03 | 4 — Shopping | Audit against the plan; 6 bugs fixed (see section 9); 5 new server tests (31 total) and a 13-check browser test of the customer flow (`npm run e2e`). All pass. |
@@ -409,3 +410,57 @@ The owner shared a Google Drive folder. The options below remain the way to add 
 1. **Pexels API key (free):** add it in the cloud environment settings under *Network secrets* for host `api.pexels.com`. Photos and the hero video are then picked through the official API.
 2. **Send photos:** put real DATES photos (or stock photos you downloaded from Unsplash or Pexels) in a Google Drive folder, or upload them to `assets-src/<folder>/`, with the photo page link for each stock photo.
 3. **Admin upload:** product photos can be uploaded directly in Admin → Products once a Firebase project exists.
+
+---
+
+## 13. Phase 8 — Admin panel: status
+
+The admin panel is at `/admin`. It loads only for admins, and every action is checked again on the server. Screenshots: `docs/screenshots/admin-payments.png`, `admin-shipping.png`, `admin-media.png`.
+
+| Module (plan) | Status | Where / notes |
+| --- | --- | --- |
+| 1 Dashboard | ✅ Tested | Today's and 30-day sales, orders, pending fulfilment, low stock, a "needs attention" list and a sales trend |
+| 2 Product management | ✅ Tested | Add, edit, publish, delete; prices; flags; specifications and care; per-product SEO |
+| 3 Category management | ✅ Tested | Subcategories with image, order, visibility and SEO |
+| 4 Image management | ✅ Tested | **New Media page**: every upload with the product or section using it, photo problems, deleting unused uploads (fix 3). Upload, alt text, colour tag, reorder and main image happen on each product |
+| 5 Inventory management | ✅ Tested | Per-variant stock with a reason and history (`inventoryMovements`), low-stock filter, CSV |
+| 6 Order management | ✅ Tested | List, search, filters, CSV; order screen with timeline, status changes limited to allowed steps, refunds |
+| 7 Payment management | ✅ Tested | **New Payments page**: verified payments, payments flagged for refund, failed attempts, refunds, CSV (fix 1) |
+| 8 Shipping and tracking | ✅ Tested (test double) | **New Shipping & tracking page**: ready to ship, awaiting pickup, in transit, problems, RTO, delivered, cancelled; tracking refresh (fix 2). Courier choice, AWB, label, manifest, pickup, cancel on the order screen |
+| 9 Customer management | ✅ Tested | Search, profile, addresses, order history, marketing consent, CSV |
+| 10 Coupons and discounts | ✅ Tested | Percent/fixed, cap, minimum, dates, usage limits, category/product limits, first order only; the server applies them |
+| 11 Returns and refunds | ✅ Tested | Approve/reject → picked up → received (restock) → refund (Razorpay, or recorded manual refund for COD) |
+| 12 Reviews | ✅ Tested | Pending/approved/rejected; approving updates the product rating |
+| 13 Homepage banners | ✅ Tested | Announcement; hero text, **button, desktop and phone video and poster** (fix 4); promo and seasonal banners with uploads |
+| 14 SEO management | ✅ Tested | Store defaults and share image; per-product and per-category title and description |
+| 15 Sales reports | ✅ Tested | Date range, daily/weekly/monthly, gross, discounts, refunds, cancellations, net, AOV, prepaid vs COD, top products, CSV |
+| 16 Website settings | ✅ Tested | Shipping fees, free-shipping threshold, COD fee and limit, return window, low-stock threshold, abandoned-cart delay, support contacts, Shiprocket setup check |
+| Role-based permissions | ✅ Tested | Two roles: **owner** (also manages the admin team) and **admin**. All 13 admin server functions check the admin claim and the `adminUsers` record first; Firestore and Storage rules do the same. Finer staff roles (e.g. packing staff who cannot refund) are not built; they can be added if the owner wants them |
+
+The plan's "Admin must be able to" list is covered by `npm run e2e:admin` in a real browser: add/edit products, upload real photos, colours/sizes/variants, update stock, view new orders, change status, generate shipments, view payment status, process returns and refunds, manage banners.
+
+### Gaps closed and bugs fixed
+
+1. **No payment management screen.** Payments were visible only one order at a time. Added the Payments page; payment and failed-attempt records now carry the order number (older records show "Open order") and the failed-attempts table shows the Razorpay payment id for matching with the Razorpay dashboard.
+2. **No shipping overview.** Added the Shipping & tracking page, which groups shipments by stage and highlights problems and RTO.
+3. **No image management.** Added the Media page and two admin functions (`adminMediaAudit`, `adminMediaDelete`). Deleting a product used to leave its photos in storage; they now show under *Unused uploads* and can be deleted. The server refuses to delete anything still in use or outside `products/` and `content/`.
+4. **The hero video, poster and button were fixed in code.** They are now editable under Content, SEO & team, with video uploads up to 60 MB (Storage rules updated). Empty fields fall back to the built-in campaign film.
+5. **Homepage links were not checked.** A `javascript:` link could have been saved as a banner button. The form checks links, and the Firestore rules now accept only `/…` (same site) or `https://…`.
+6. **A flagged order could only be cleared by refunding it.** Added **Mark resolved** with a required note; the flag and note are kept in `attentionLog` (`adminResolveAttention`).
+7. **Bug: saving a product failed with "permission denied" after its stock changed** while the editor was open. The editor sent back its stale copy of server-kept counters (`totalStock`, ratings, sales), which the rules rightly refuse. The editor no longer writes them. Found by the new browser test.
+8. Return action buttons read "Approved"/"Rejected" (a status); they now read "Approve"/"Reject".
+9. The media audit showed "undefined" for products without a name; it now shows "Unnamed product <id>".
+
+### Tests
+
+- `npm test`: **71 integration tests pass**, including 4 new in `admin.test.ts` (resolving flags, order numbers on payment records, homepage link rules, media audit and safe delete).
+- `npm run e2e:admin`: **24 browser checks pass** (list in [TESTING.md](TESTING.md)).
+- `npm run e2e` (13), `npm run e2e:auth` (10) and `npm run e2e:shipping` (6) still pass; typecheck and production build pass.
+- The new pages were checked at phone width (390 px): no sideways scrolling; wide tables scroll inside their box.
+
+### Not tested here
+
+- Real Firebase Storage and real large video uploads (tested on the Storage emulator with small files).
+- Razorpay refunds against the real API (test double only; covered by the Phase 6 runbook).
+- The local emulator holds leftover test products from the server tests, so its Media page shows many "no photos" warnings; `npm run emulators:fresh` clears them. A real project will not have them.
+

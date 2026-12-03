@@ -9,7 +9,7 @@ npm test                 # builds functions and runs the suite inside a fresh em
 npm run test:int
 ```
 
-`functions/test/integration` (67 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
+`functions/test/integration` (71 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
 
 - **Orders:** server-side pricing (client prices ignored), stock reservation, inventory movements, cart clearing, idempotent `createOrder`, and **no oversell under concurrent orders**.
 - **Validation:** address validation, out-of-stock and quantity errors, and customer cancellation with restock.
@@ -22,11 +22,23 @@ npm run test:int
   5. *Webhooks* — webhook-only confirmation, wrong signature refused, order ids in payment notes ignored, authorized payments captured (webhook and browser paths, with a late `payment.authorized` harmless), a wrong amount flagged and not confirmed (and acknowledged so Razorpay does not retry forever), `refund.processed` recorded.
   Also: reconciliation confirms a payment whose webhook was lost; admin refunds are capped at the refundable amount.
 - **Shipping** (`shipping.test.ts`, Phase 7, plus `orders.test.ts`): Shiprocket login and the Ludhiana 141008 pickup address; orders refused server-side to unserviceable PINs and for COD where no courier collects cash; a courier outage still takes the order (flagged); admin courier list with rates and delivery days; express only with a next-day courier (and shipped with it); one courier order per double click; COD/Prepaid sent correctly; label, manifest, pickup; missed webhooks recovered by the sync job; failed delivery flagged; a courier "CANCELED" never cancels the customer's order; shipment cancel and re-create (old AWB ignored); cancelling an order cancels its shipment, refused once picked up; RTO for prepaid and COD (restock once, refund flag). A wrong webhook token gets 401.
+- **Admin panel** (`admin.test.ts`, Phase 8): resolving a flagged order keeps the flag and the note in `attentionLog` (customers refused, a note required); payments and failed attempts carry the order number; homepage links accept `/…` and `https://…` but the rules refuse `javascript:`, `//host` and `http://`; the media audit lists each upload with what uses it, reports photo problems, and deletes only unused uploads under `products/` and `content/`.
 - **Returns and reviews:** the returns → refund workflow, and review submission and moderation with rating recalculation.
 - **Admin reports:** dashboard and sales report maths (gross, discounts, cancelled, refunds, each counted once).
 - **Abandoned cart:** recovery is sent only with marketing consent and only once.
 - **Other services:** chatbot order lookup (own orders only) and profile bootstrap.
 - **Security rules:** customers cannot write orders, payments, stock or coupons, and cannot read other customers' orders or carts. Admins still cannot edit stock directly. Only the owner can grant admin. Unpublished products and pending reviews are hidden.
+
+Browser tests (need `npm run dev`, emulators, `npm run seed` and `npm run mocks` running):
+
+| Command | Checks |
+| --- | --- |
+| `npm run e2e` | 13: the customer journey from browsing to a confirmed order |
+| `npm run e2e:auth` | 10: sign-up, verification, reset, phone OTP, Google, account and admin guards |
+| `npm run e2e:shipping` | 6: Shiprocket setup check, courier rates, AWB, label, tracking for admin and customer |
+| `npm run e2e:admin` | 24: every "admin must be able to" item in the plan (see below) |
+
+`e2e:admin` (Phase 8) drives the admin panel as the owner: add a product with colours and sizes, create its variants, set stock, upload a real photo and tag its colour, edit the sale price and see it on the storefront, adjust stock in Inventory with a reason; see new orders, the Shipping page's ready-to-ship list, change an order's status, create a shipment and AWB, see tracking move it to *In transit*; see the payment and the failed attempt on the Payments page, refund part of a prepaid order through Razorpay, resolve a flagged order; approve a return, receive it (restock) and record the COD refund; edit a category's SEO title; create a coupon and see the server apply it; approve a verified buyer's review and see the rating update; find the buyer under Customers; load the dashboard and sales report; refuse a `javascript:` hero link, change the hero button and poster and see them on the homepage; find the photo on the Media page with its photo problems, and delete an unused upload.
 
 Also run `npm run typecheck` and `npm run build` before every deploy.
 
@@ -105,6 +117,9 @@ Record the date and result in `docs/PROJECT_STATUS.md` §12.
 - [ ] Reports: date ranges, daily/weekly/monthly views, CSV exports open correctly in Excel or Sheets
 - [ ] Settings change (e.g. shipping fee) reflects in the checkout total
 - [ ] Owner adds and removes an admin
+- [ ] Content: change the hero button and upload a hero video and poster; check the homepage on a phone and a desktop
+- [ ] Payments page totals match the Razorpay dashboard for the same days
+- [ ] Media → Unused uploads: delete one; the storefront still shows every product photo
 
 ### Non-functional
 - [ ] Lighthouse mobile: Performance ≥ 80, Accessibility ≥ 95, SEO ≥ 95 on home and product pages

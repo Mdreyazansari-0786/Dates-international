@@ -266,9 +266,14 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: [RAZORPAY_WE
         }
       }
     } else if (body.event === 'payment.failed') {
-      const p = body.payload.payment.entity as { id: string; order_id: string; error_description?: string };
+      const p = body.payload.payment.entity as { id: string; order_id: string; amount?: number; method?: string; error_description?: string };
       const orderId = await orderIdForRzp(p.order_id);
-      if (orderId) await db.collection('paymentAttempts').doc(p.id).set({ orderId, razorpayPaymentId: p.id, status: 'failed', reason: p.error_description ?? null, at: Date.now() });
+      if (orderId) {
+        const o = await getOrder(orderId);
+        await db.collection('paymentAttempts').doc(p.id).set({
+          orderId, orderNumber: o.orderNumber, razorpayPaymentId: p.id, amount: p.amount ?? null, method: p.method ?? null, status: 'failed', reason: p.error_description ?? null, at: Date.now(),
+        });
+      }
       // The order stays "placed" so the customer can retry; expirePendingOrders releases stock later.
     } else if (body.event === 'refund.processed' || body.event === 'refund.failed') {
       const r = body.payload.refund.entity as { id: string; status: string };

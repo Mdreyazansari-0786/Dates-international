@@ -28,6 +28,25 @@ export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => 
   return { ok: true };
 });
 
+/** Admin: clear an order's "needs attention" flag once it has been dealt with. The flag and the note are kept in a log. */
+export const adminResolveAttention = onCall({ region: REGION }, async (req) => {
+  const a = await requireAdmin(req);
+  const { orderId, note } = parse(z.object({ orderId: z.string().min(1).max(64), note: z.string().trim().min(3, 'Say what was done.').max(300) }), req.data);
+  const ref = ordersCol().doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) throw new HttpsError('not-found', 'Order not found.');
+    const flag = s.data()!.needsAttention as string | undefined;
+    if (!flag) throw new HttpsError('failed-precondition', 'This order has nothing to resolve.');
+    tx.update(ref, {
+      needsAttention: FieldValue.delete(),
+      attentionLog: FieldValue.arrayUnion({ flag, resolution: note, by: a.token.email ?? a.uid, at: Date.now() }),
+      updatedAt: Date.now(),
+    });
+  });
+  return { ok: true };
+});
+
 /** Stock adjustments always go through here so every change is in inventoryMovements. */
 export const adminAdjustStock = onCall({ region: REGION }, async (req) => {
   const a = await requireAdmin(req);
