@@ -30,6 +30,9 @@ export const createRazorpayOrder = (amount: number, receipt: string, notes: Reco
 export const fetchPayment = (id: string) => call<RzpPayment>('GET', `/payments/${encodeURIComponent(id)}`);
 export const fetchOrderPayments = (orderId: string) =>
   call<{ items: RzpPayment[] }>('GET', `/orders/${encodeURIComponent(orderId)}/payments`);
+/** Capture an authorized payment (needed when the Razorpay account does not auto-capture). */
+export const capturePayment = (id: string, amount: number) =>
+  call<RzpPayment>('POST', `/payments/${encodeURIComponent(id)}/capture`, { amount, currency: 'INR' });
 export const createRefund = (paymentId: string, amount: number, notes: Record<string, string>) =>
   call<RzpRefund>('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, notes, speed: 'normal' });
 

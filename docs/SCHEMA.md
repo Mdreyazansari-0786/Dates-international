@@ -82,10 +82,10 @@ Cart: `items[]` (`productId`, `variantId`, `qty` 1–10), `updatedAt`; server ma
 Maps an idempotency key to the order it created, so a double-click or retry returns the same order.
 
 ### `payments/{razorpayPaymentId}`, `paymentAttempts/{auto}`, `refunds/{auto}`
-Payment: `orderId`, `userId`, `provider`, `razorpayOrderId`, `razorpayPaymentId`, `amount`, `currency`, `status`, `method`, `source` (`checkout`/`webhook`/`reconcile`), `createdAt`. Written only after signature and gateway verification, and only if the amount matches the order total. Attempt: failed payments with the gateway reason. Refund: `orderId`, `orderNumber`, `userId`, `returnId`, `amount`, `full`, `provider`, `providerRefundId`, `status`, `by`, `note`, `createdAt`. No card data is ever stored.
+Payment: `orderId`, `userId`, `provider`, `razorpayOrderId`, `razorpayPaymentId`, `amount`, `currency`, `status` (always `captured`), `method`, `source` (`checkout`/`webhook`/`reconcile`), `flag` (`amount_mismatch` or `duplicate_payment`, when set the order is **not** confirmed by it and carries `needsAttention` for a refund), `createdAt`. Written only after signature (browser) or webhook-signature verification **and** a fresh check with Razorpay; authorized payments are captured first. Attempt: failed payments with the gateway reason. Refund: `orderId`, `orderNumber`, `userId`, `returnId`, `amount`, `full`, `provider`, `providerRefundId`, `status`, `by`, `note`, `createdAt`. No card data is ever stored.
 
 ### `webhookEvents/{provider}_{eventId}`
-One per processed webhook, so a replayed event is ignored.
+`event`, `status` (`processing` → `done`), `note` (e.g. `confirmed`, `already paid`, `duplicate payment flagged`), `at`, `doneAt`. A delivery whose id is already here is answered `duplicate`. If processing fails, the marker is deleted so Razorpay's retry is handled; a marker stuck in `processing` for over a minute is retried too.
 
 ### `shipments/{orderId}`
 `orderId`, `orderNumber`, `provider`, `providerOrderId`, `shipmentId`, `awb`, `courierId`, `courierName`, `trackingUrl`, `status`, `events[]` (courier tracking updates), `createdAt`, `updatedAt`. Labels and manifests are fetched on demand through `adminShipmentAction`.

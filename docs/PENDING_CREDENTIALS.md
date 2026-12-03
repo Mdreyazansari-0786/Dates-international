@@ -7,7 +7,7 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 1 | Firebase project on the **Blaze** plan (region asia-south1) | Everything in production | `firebase use`, `web/.env.local` | ⏳ Pending |
 | 2 | Firebase web app config | Storefront connecting to the project | `web/.env.local` (`VITE_FIREBASE_*`) | ⏳ Pending |
 | 3 | Auth providers enabled: Email, Google, Phone; authorised domain | Sign-in | Firebase console | ⏳ Pending |
-| 4 | Razorpay **test** key id + secret | Test-mode payments | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | ⏳ Pending |
+| 4 | Razorpay **test** key id + secret | Test-mode payments — **blocks Phase 6 sign-off** ([TESTING.md](TESTING.md#razorpay-test-mode-phase-6-sign-off)) | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | ⏳ Pending |
 | 5 | Razorpay webhook secret (test, later live) | Reliable payment confirmation and refunds | `RAZORPAY_WEBHOOK_SECRET` secret | ⏳ Pending |
 | 6 | Razorpay **live** keys (after KYC) | Real payments | same as 4–5 | ⏳ Pending |
 | 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets | ⏳ Pending |

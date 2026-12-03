@@ -217,35 +217,56 @@ export async function transitionOrder(
   });
 }
 
-/** Idempotently record a verified Razorpay payment and confirm the order. */
-export async function markOrderPaid(orderId: string, payment: { id: string; orderId: string; amount: number; method?: string; status: string }, source: 'checkout' | 'webhook' | 'reconcile') {
-  return db.runTransaction(async (tx) => {
+export type MarkPaidResult = { order: Order; alreadyPaid?: boolean; late?: boolean; mismatch?: boolean; duplicatePayment?: boolean };
+
+/**
+ * Idempotently record a verified, CAPTURED Razorpay payment and confirm the order.
+ * Money that has already been taken is never just rejected: an amount mismatch or a second payment on a paid
+ * order is recorded and flagged on the order (needsAttention) so the admin can refund it.
+ */
+export async function markOrderPaid(orderId: string, payment: { id: string; orderId: string; amount: number; method?: string; status: string }, source: 'checkout' | 'webhook' | 'reconcile'): Promise<MarkPaidResult> {
+  if (payment.status !== 'captured') throw new HttpsError('failed-precondition', `Payment is ${payment.status}, not captured.`);
+  return db.runTransaction(async (tx): Promise<MarkPaidResult> => {
     const ref = ordersCol().doc(orderId);
     const pRef = db.collection('payments').doc(payment.id);
     const [snap, pSnap] = [await tx.get(ref), await tx.get(pRef)];
     if (!snap.exists) throw new HttpsError('not-found', 'Order not found.');
     const order = { id: snap.id, ...(snap.data() as Omit<Order, 'id'>) } as Order;
     if (order.razorpayOrderId !== payment.orderId) throw new HttpsError('failed-precondition', 'Payment does not belong to this order.');
-    if (payment.amount !== order.pricing.total) throw new HttpsError('failed-precondition', 'Payment amount mismatch.');
     const now = Date.now();
+    const duplicatePayment = order.paymentStatus === 'paid' && Boolean(order.razorpayPaymentId) && order.razorpayPaymentId !== payment.id;
+    const mismatch = !duplicatePayment && payment.amount !== order.pricing.total;
     if (!pSnap.exists) {
       tx.set(pRef, {
         orderId, userId: order.userId, provider: 'razorpay', razorpayOrderId: payment.orderId, razorpayPaymentId: payment.id,
         amount: payment.amount, currency: 'INR', status: payment.status, method: payment.method ?? null, source, createdAt: now,
+        ...(mismatch ? { flag: 'amount_mismatch' } : duplicatePayment ? { flag: 'duplicate_payment' } : {}),
       });
+    } else if (order.paymentStatus === 'paid' || pSnap.data()!.flag) {
+      // This exact payment was handled before: report the same outcome again.
+      const flag = pSnap.data()!.flag as string | undefined;
+      return { alreadyPaid: order.paymentStatus === 'paid', mismatch: flag === 'amount_mismatch', duplicatePayment: flag === 'duplicate_payment', order };
+    }
+    if (mismatch) {
+      tx.update(ref, { needsAttention: `Payment ${payment.id} of ₹${payment.amount / 100} does not match the order total of ₹${order.pricing.total / 100} — order not confirmed; refund it in Razorpay.`, updatedAt: now });
+      return { mismatch: true, order };
+    }
+    if (duplicatePayment) {
+      tx.update(ref, { needsAttention: `Second payment ${payment.id} received for an order already paid by ${order.razorpayPaymentId} — refund ₹${payment.amount / 100}.`, updatedAt: now });
+      return { alreadyPaid: true, duplicatePayment: true, order };
     }
     if (order.paymentStatus === 'paid') return { alreadyPaid: true, order };
     if (order.stockReleased) {
       // Payment arrived after the order expired: keep the money traceable and flag for refund.
       tx.update(ref, { paymentStatus: 'paid', razorpayPaymentId: payment.id, needsAttention: 'Payment received after order expired — refund or re-reserve stock.', updatedAt: now });
-      return { alreadyPaid: false, late: true, order };
+      return { late: true, order };
     }
     const ev: StatusEvent = { status: 'payment_confirmed', at: now, by: 'razorpay' };
     tx.update(ref, {
       paymentStatus: 'paid', razorpayPaymentId: payment.id, status: 'payment_confirmed', countsAsOrder: true,
       statusHistory: FieldValue.arrayUnion(ev), updatedAt: now,
     });
-    return { alreadyPaid: false, order };
+    return { order };
   });
 }
 

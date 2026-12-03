@@ -120,3 +120,12 @@ export async function devJob(job: string, params: Record<string, string | number
   const r = await fetch(`${FN_BASE}/devTools?${q}`);
   return r.json() as Promise<any>;
 }
+
+/** Deliver one signed Razorpay webhook through the mock (same eventId = an exact replay). */
+export async function simulateWebhook(event: string, payload: unknown, opts: { eventId?: string; badSignature?: boolean } = {}) {
+  const r = await fetch('http://127.0.0.1:7071/simulate/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event, payload, ...opts }) });
+  return r.json() as Promise<{ status: number; text: string; eventId: string }>;
+}
+export async function mockPayment(paymentId: string) {
+  return (await fetch(`http://127.0.0.1:7071/simulate/payments/${paymentId}`)).json() as Promise<any>;
+}

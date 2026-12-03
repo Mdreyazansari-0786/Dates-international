@@ -50,9 +50,10 @@ For the emulator, `functions/.secret.local` holds **fake** values that only matc
 2. Dashboard → Webhooks → Add:
    - URL: `https://asia-south1-<project-id>.cloudfunctions.net/razorpayWebhook`
    - Secret: a long random string. Store the same value as `RAZORPAY_WEBHOOK_SECRET`.
-   - Events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`
+   - Events: `payment.authorized`, `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`, `refund.failed`
+   - `payment.authorized` matters only if the account is set to manual capture: the server then captures the payment (after checking the amount) before confirming the order. With automatic capture it is harmless.
 3. Payment methods (UPI, cards, net banking, wallets) are enabled in the Razorpay dashboard. Checkout shows whatever is active on the account.
-4. Run the [TESTING.md](TESTING.md) payment checklist in test mode, then switch to live keys.
+4. Run [TESTING.md § Razorpay test mode](TESTING.md#razorpay-test-mode-phase-6-sign-off) in test mode, then switch to live keys.
 
 ## 5. Shiprocket
 1. Create an **API user** (Settings → API → Configure → Create API user). It must be a different email from the main login. Set `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD` secrets. The server exchanges them for a token and caches it.

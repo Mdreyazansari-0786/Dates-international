@@ -9,7 +9,7 @@ import {
   createOrderTx, transitionOrder, markOrderPaid, getOrder, priceCart, applyCoupon, ordersCol, releaseOrderStockTx,
 } from './lib/orders';
 import {
-  razorpayConfigured, createRazorpayOrder, fetchPayment, fetchOrderPayments, verifyCheckoutSignature, verifyWebhookSignature,
+  razorpayConfigured, createRazorpayOrder, fetchPayment, fetchOrderPayments, capturePayment, verifyCheckoutSignature, verifyWebhookSignature, type RzpPayment,
 } from './lib/razorpay';
 import { getShippingProvider, estimateParcel } from './lib/shipping';
 import {
@@ -173,15 +173,38 @@ export const verifyPayment = onCall({ region: REGION, secrets: PAYMENT_SECRETS }
   if (order.razorpayOrderId !== d.razorpay_order_id) throw new HttpsError('failed-precondition', 'Payment does not match this order.');
   if (!verifyCheckoutSignature(d.razorpay_order_id, d.razorpay_payment_id, d.razorpay_signature))
     throw new HttpsError('permission-denied', 'Payment signature verification failed.');
-  // Defence in depth: confirm with Razorpay that the payment is real, captured and for the right amount.
-  const p = await fetchPayment(d.razorpay_payment_id);
-  if (p.order_id !== d.razorpay_order_id || !['captured', 'authorized'].includes(p.status))
-    throw new HttpsError('failed-precondition', `Payment is ${p.status}.`);
+  // Defence in depth: confirm with Razorpay that the payment is real and for this order, and capture it if needed.
+  const p = await settlePayment(await fetchPayment(d.razorpay_payment_id), order);
+  if (p.order_id !== d.razorpay_order_id) throw new HttpsError('failed-precondition', 'Payment does not match this order.');
   const r = await markOrderPaid(order.id, { id: p.id, orderId: p.order_id, amount: p.amount, method: p.method, status: p.status }, 'checkout');
-  return { ok: true, orderId: order.id, orderNumber: order.orderNumber, late: Boolean((r as { late?: boolean }).late) };
+  if (r.mismatch) throw new HttpsError('failed-precondition', 'The amount paid does not match this order. Our team has been alerted and will refund you.');
+  return { ok: true, orderId: order.id, orderNumber: order.orderNumber, late: Boolean(r.late) };
 });
 
-/** Razorpay webhook: payment.captured / payment.failed / refund.processed. */
+/**
+ * An authorized payment is only an approval to charge: capture it (amount checked first) before treating the order
+ * as paid. Accounts with auto-capture send captured payments and skip this. Anything else is not paid.
+ */
+async function settlePayment(p: RzpPayment, order: Order): Promise<RzpPayment> {
+  if (p.status === 'captured') return p;
+  if (p.status === 'authorized' && p.order_id === order.razorpayOrderId && p.amount === order.pricing.total) {
+    try {
+      const c = await capturePayment(p.id, p.amount);
+      return { ...p, ...c, status: c.status ?? 'captured' };
+    } catch (e) {
+      // Another path (browser verify, webhook or reconcile) may have captured it a moment ago.
+      const again = await fetchPayment(p.id);
+      if (again.status === 'captured') return again;
+      throw e;
+    }
+  }
+  throw new HttpsError('failed-precondition', p.status === 'authorized' ? 'Payment amount does not match this order.' : `Payment is ${p.status}.`);
+}
+
+/**
+ * Razorpay webhook. Subscribe to: payment.authorized, payment.captured, order.paid, payment.failed,
+ * refund.processed, refund.failed. Each event id is processed once; a failed attempt is retried by Razorpay.
+ */
 export const razorpayWebhook = onRequest({ region: REGION, secrets: [RAZORPAY_WEBHOOK_SECRET, ...PAYMENT_SECRETS] }, async (req, res) => {
   if (req.method !== 'POST') { res.status(405).send('Method not allowed'); return; }
   const sig = String(req.get('x-razorpay-signature') || '');
@@ -192,25 +215,44 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: [RAZORPAY_WE
   }
   const eventId = String(req.get('x-razorpay-event-id') || '');
   const body = req.body as { event: string; payload: Record<string, { entity: Record<string, unknown> }> };
-  // de-duplicate deliveries
-  if (eventId) {
-    const ref = db.collection('webhookEvents').doc(`rzp_${eventId}`);
+  // De-duplicate deliveries. The marker is only kept once the event is fully handled, so a failed attempt
+  // is processed again when Razorpay retries it (every handler below is idempotent as well).
+  const ref = eventId ? db.collection('webhookEvents').doc(`rzp_${eventId}`) : null;
+  if (ref) {
     const fresh = await db.runTransaction(async (tx) => {
-      if ((await tx.get(ref)).exists) return false;
-      tx.set(ref, { event: body.event, at: Date.now() });
+      const m = await tx.get(ref);
+      if (m.exists && (m.data()!.status !== 'processing' || Date.now() - (m.data()!.at as number) < 60_000)) return false;
+      tx.set(ref, { event: body.event, status: 'processing', at: Date.now() });
       return true;
     });
     if (!fresh) { res.status(200).send('duplicate'); return; }
   }
+  const finish = (status: string, note?: string) => ref?.update({ status, note: note ?? null, doneAt: Date.now() });
   try {
-    if (body.event === 'payment.captured' || body.event === 'order.paid') {
-      const p = body.payload.payment.entity as { id: string; order_id: string; amount: number; method: string; status: string; notes?: { orderId?: string } };
-      const orderId = await orderIdForRzp(p.order_id, p.notes?.orderId);
-      if (orderId) await markOrderPaid(orderId, { id: p.id, orderId: p.order_id, amount: p.amount, method: p.method, status: p.status }, 'webhook');
+    let note: string | undefined;
+    if (body.event === 'payment.authorized' || body.event === 'payment.captured' || body.event === 'order.paid') {
+      const hinted = body.payload.payment.entity as unknown as RzpPayment;
+      // Look the order up by its Razorpay order id only: payment notes come from the browser and are not trusted.
+      const orderId = await orderIdForRzp(hinted.order_id);
+      // Use Razorpay's current view of the payment, not the event's snapshot (events can arrive late or out of order).
+      const p = orderId ? await fetchPayment(hinted.id) : hinted;
+      if (orderId && p.order_id !== hinted.order_id) throw new Error('payment/order mismatch in webhook');
+      if (!orderId) note = `no order for ${p.order_id}`;
+      else {
+        const order = await getOrder(orderId);
+        // Permanent problems (wrong amount, not a payable status) are recorded, not retried; anything else is thrown and retried.
+        const settled = await settlePayment(p, order).catch((e) => { if (!(e instanceof HttpsError)) throw e; note = e.message; return null; });
+        if (settled) {
+          const r = await markOrderPaid(orderId, { id: settled.id, orderId: settled.order_id, amount: settled.amount, method: settled.method, status: settled.status }, 'webhook');
+          note = r.mismatch ? 'amount mismatch flagged' : r.duplicatePayment ? 'duplicate payment flagged' : r.late ? 'late payment flagged' : r.alreadyPaid ? 'already paid' : 'confirmed';
+        } else if (p.status === 'authorized') {
+          await ordersCol().doc(orderId).update({ needsAttention: `Authorized payment ${p.id} could not be captured (${note}). It will be auto-refunded by Razorpay unless captured.`, updatedAt: Date.now() });
+        }
+      }
     } else if (body.event === 'payment.failed') {
       const p = body.payload.payment.entity as { id: string; order_id: string; error_description?: string };
       const orderId = await orderIdForRzp(p.order_id);
-      if (orderId) await db.collection('paymentAttempts').add({ orderId, razorpayPaymentId: p.id, status: 'failed', reason: p.error_description ?? null, at: Date.now() });
+      if (orderId) await db.collection('paymentAttempts').doc(p.id).set({ orderId, razorpayPaymentId: p.id, status: 'failed', reason: p.error_description ?? null, at: Date.now() });
       // The order stays "placed" so the customer can retry; expirePendingOrders releases stock later.
     } else if (body.event === 'refund.processed' || body.event === 'refund.failed') {
       const r = body.payload.refund.entity as { id: string; status: string };
@@ -224,16 +266,18 @@ export const razorpayWebhook = onRequest({ region: REGION, secrets: [RAZORPAY_WE
           await ordersCol().doc(orderId).update({ paymentStatus: refund.data().full ? 'refunded' : 'partially_refunded' });
         }
       }
-    }
+    } else note = 'event not handled';
+    await finish('done', note);
     res.status(200).send('ok');
   } catch (e) {
     logger.error('webhook processing failed', e);
-    res.status(500).send('error'); // Razorpay will retry
+    await ref?.delete().catch(() => {}); // let Razorpay's retry process it again
+    res.status(500).send('error');
   }
 });
 
-async function orderIdForRzp(rzpOrderId: string, hint?: string) {
-  if (hint) return hint;
+async function orderIdForRzp(rzpOrderId: string) {
+  if (!rzpOrderId) return null;
   const q = await ordersCol().where('razorpayOrderId', '==', rzpOrderId).limit(1).get();
   return q.empty ? null : q.docs[0].id;
 }
@@ -268,8 +312,13 @@ export async function expirePendingOrdersNow(maxAgeMs = 30 * 60 * 1000) {
     if (order.razorpayOrderId && razorpayConfigured()) {
       try {
         const { items } = await fetchOrderPayments(order.razorpayOrderId);
-        const paid = items.find((p) => p.status === 'captured');
-        if (paid) { await markOrderPaid(order.id, { id: paid.id, orderId: paid.order_id, amount: paid.amount, method: paid.method, status: paid.status }, 'reconcile'); continue; }
+        // A captured payment confirms the order; an authorized one for the right amount is captured first.
+        const candidate = items.find((p) => p.status === 'captured') ?? items.find((p) => p.status === 'authorized' && p.amount === order.pricing.total);
+        if (candidate) {
+          const paid = await settlePayment(candidate, order);
+          const r = await markOrderPaid(order.id, { id: paid.id, orderId: paid.order_id, amount: paid.amount, method: paid.method, status: paid.status }, 'reconcile');
+          if (!r.mismatch) continue; // a mismatched payment is flagged for refund and the order expires below
+        }
       } catch (e) {
         logger.warn('Could not reconcile with Razorpay; will retry next run', { orderId: order.id, error: (e as Error).message });
         continue;

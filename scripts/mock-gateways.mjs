@@ -20,13 +20,13 @@ const json = (res, code, body) => {
 };
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b ? JSON.parse(b) : {})); });
 
-async function fireRazorpayWebhook(event, payload) {
+async function fireRazorpayWebhook(event, payload, eventId = id('evt'), opts = {}) {
   const body = JSON.stringify({ event, payload, created_at: Math.floor(Date.now() / 1000) });
-  const sig = createHmac('sha256', WEBHOOK_SECRET).update(body).digest('hex');
+  const sig = createHmac('sha256', opts.badSignature ? 'wrong_secret' : WEBHOOK_SECRET).update(body).digest('hex');
   try {
-    const r = await fetch(`${FUNCTIONS_BASE}/razorpayWebhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Razorpay-Signature': sig, 'X-Razorpay-Event-Id': id('evt') }, body });
-    return r.status;
-  } catch (e) { return String(e); }
+    const r = await fetch(`${FUNCTIONS_BASE}/razorpayWebhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Razorpay-Signature': sig, 'X-Razorpay-Event-Id': eventId }, body });
+    return { status: r.status, text: await r.text(), eventId };
+  } catch (e) { return { status: String(e), eventId }; }
 }
 
 // ---------------- Razorpay ----------------
@@ -48,24 +48,55 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (m = p.match(/^\/v1\/orders\/([^/]+)\/payments$/))) {
     return json(res, 200, { items: [...rzp.payments.values()].filter((x) => x.order_id === m[1]) });
   }
-  if (req.method === 'POST' && (m = p.match(/^\/v1\/payments\/([^/]+)\/refund$/))) {
+  if (req.method === 'POST' && (m = p.match(/^\/v1\/payments\/([^/]+)\/capture$/))) {
     const pay = rzp.payments.get(m[1]);
     if (!pay) return json(res, 400, { error: { description: 'payment not found' } });
+    if (pay.status !== 'authorized') return json(res, 400, { error: { description: 'This payment has already been captured' } });
+    if (body.amount !== pay.amount) return json(res, 400, { error: { description: 'Capture amount must be equal to the amount authorized' } });
+    Object.assign(pay, { status: 'captured', captured: true });
+    return json(res, 200, pay);
+  }
+  if (req.method === 'POST' && (m = p.match(/^\/v1\/payments\/([^/]+)\/refund$/))) {
+    const pay = rzp.payments.get(m[1]);
+    if (!pay || pay.status !== 'captured') return json(res, 400, { error: { description: 'payment not found or not captured' } });
     const r = { id: id('rfnd'), payment_id: pay.id, amount: body.amount, status: 'processed' };
     rzp.refunds.set(r.id, r);
     return json(res, 200, r);
   }
   // --- simulator (stands in for the customer completing Razorpay Checkout) ---
+  // body: order_id, outcome ('success' | 'failure'), capture (false = authorized only, like a manual-capture account),
+  // webhook (false = browser-only, no webhook), tamper (bad checkout signature), amount, method, paymentNotes.
+  // Like Razorpay, a captured payment sends payment.captured and order.paid as separate events with their own ids.
   if (req.method === 'POST' && p === '/simulate/pay') {
     const o = rzp.orders.get(body.order_id);
     if (!o) return json(res, 404, { error: 'unknown order' });
-    const pay = { id: id('pay'), entity: 'payment', order_id: o.id, amount: body.amount ?? o.amount, currency: 'INR', method: body.method || 'upi', status: body.outcome === 'failure' ? 'failed' : 'captured', captured: body.outcome !== 'failure', error_description: body.outcome === 'failure' ? 'Payment declined by bank (simulated)' : undefined };
+    const failed = body.outcome === 'failure';
+    const status = failed ? 'failed' : body.capture === false ? 'authorized' : 'captured';
+    const pay = { id: id('pay'), entity: 'payment', order_id: o.id, amount: body.amount ?? o.amount, currency: 'INR', method: body.method || 'upi', status, captured: status === 'captured', notes: body.paymentNotes ?? {}, error_description: failed ? 'Payment declined by bank (simulated)' : undefined };
     rzp.payments.set(pay.id, pay);
-    let webhook = null;
-    if (body.webhook !== false) webhook = await fireRazorpayWebhook(pay.status === 'captured' ? 'payment.captured' : 'payment.failed', { payment: { entity: { ...pay, notes: o.notes } } });
-    if (pay.status !== 'captured') return json(res, 200, { failed: true, error: pay.error_description, webhook });
+    const webhooks = [];
+    if (body.webhook !== false) {
+      const entity = { payment: { entity: { ...pay } } };
+      if (failed) webhooks.push(await fireRazorpayWebhook('payment.failed', entity));
+      else if (status === 'authorized') webhooks.push(await fireRazorpayWebhook('payment.authorized', entity));
+      else {
+        webhooks.push(await fireRazorpayWebhook('payment.captured', entity));
+        webhooks.push(await fireRazorpayWebhook('order.paid', { ...entity, order: { entity: { ...o, status: 'paid' } } }));
+      }
+    }
+    const webhook = webhooks[0]?.status ?? null;
+    if (failed) return json(res, 200, { failed: true, error: pay.error_description, payment_id: pay.id, webhook, webhooks });
     const signature = createHmac('sha256', KEY_SECRET).update(`${o.id}|${pay.id}`).digest('hex');
-    return json(res, 200, { razorpay_order_id: o.id, razorpay_payment_id: pay.id, razorpay_signature: body.tamper ? (signature[0] === '0' ? '1' : '0') + signature.slice(1) : signature, webhook });
+    return json(res, 200, { razorpay_order_id: o.id, razorpay_payment_id: pay.id, razorpay_signature: body.tamper ? (signature[0] === '0' ? '1' : '0') + signature.slice(1) : signature, webhook, webhooks });
+  }
+  // Deliver one webhook exactly as given (same event id = a replay), optionally with a wrong signature.
+  if (req.method === 'POST' && p === '/simulate/webhook') {
+    return json(res, 200, await fireRazorpayWebhook(body.event, body.payload, body.eventId || id('evt'), { badSignature: body.badSignature }));
+  }
+  // Look up a mock payment (tests use it to build exact webhook payloads).
+  if (req.method === 'GET' && (m = p.match(/^\/simulate\/payments\/([^/]+)$/))) {
+    const pay = rzp.payments.get(m[1]);
+    return pay ? json(res, 200, pay) : json(res, 404, {});
   }
   json(res, 404, { error: { description: `mock: no route ${req.method} ${p}` } });
 }).listen(7071, '127.0.0.1', () => console.log('mock Razorpay  → http://127.0.0.1:7071/v1'));

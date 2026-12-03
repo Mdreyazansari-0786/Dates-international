@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 5 — Firebase and accounts: 🟡 done locally, ⛔ real-project check blocked** (see section 10). Phases 2–4 are complete locally (sections 7–9). Waiting for owner review before Phase 6.
+Current phase: **Phase 6 — Razorpay: 🧪 done against the test double, ⛔ real test-mode sign-off blocked on keys** (see section 11). Phases 2–5 are complete locally (sections 7–10). Waiting for owner review before Phase 7.
 
 ---
 
@@ -204,6 +204,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 | 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
+| 2026-12-03 | 6 — Razorpay | Audit found 6 problems (section 11), all fixed. 17 new payment tests covering the plan's five cases (53 total), browser suites still pass. Real test mode needs the owner's keys. |
 | 2026-12-03 | 4 — Shopping | Audit against the plan; 6 bugs fixed (see section 9); 5 new server tests (31 total) and a 13-check browser test of the customer flow (`npm run e2e`). All pass. |
 
 ---
@@ -321,6 +322,40 @@ Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwrigh
 - Turn on the sign-in providers and check each one live, including real SMS and the Google pop-up.
 - Deploy the rules and approve the Storage → Firestore permission; create the owner with `scripts/make-admin.mjs`.
 - Recommended before launch: **App Check** (reCAPTCHA Enterprise), so only the real site can call the functions. It needs a site key from the project.
+
+## 11. Phase 6 — Razorpay: status
+
+| Plan item | Status | Notes |
+| --- | --- | --- |
+| Server-side order creation | ✅ Tested (test double) | `createOrder` prices from the database, reserves stock and creates the Razorpay order with the server's total |
+| Razorpay checkout | ✅ Tested (test double) | Browser gets only the order id, amount and public key id |
+| Payment signature verification | ✅ Tested | HMAC-SHA256 of `order_id|payment_id`, constant-time compare, then a fresh lookup with Razorpay |
+| Webhook verification | ✅ Tested | HMAC-SHA256 of the raw body; wrong signature → 401, nothing stored |
+| Success and failure handling | ✅ Tested | Failures recorded in `paymentAttempts`; the order stays open for a retry, then expires after 30 minutes |
+| Duplicate payment protection | ✅ Tested | A second payment for a paid order is recorded and flagged for refund (fix 4) |
+| Idempotent order processing | ✅ Tested | Concurrent verifies, both webhooks and replays confirm once |
+| Payment transaction records | ✅ | `payments`, `paymentAttempts`, `refunds`, `webhookEvents` ([SCHEMA.md](SCHEMA.md)) |
+| No secret keys in the browser | ✅ | Key secret and webhook secret are Cloud Functions secrets only |
+| Paid only after server verification | ✅ Tested | Also: only **captured** payments count (fix 3) |
+| **Five cases on real Razorpay test mode** | ⛔ Blocked | Needs the owner's test keys and webhook secret on the deployed functions. Steps: [TESTING.md § Razorpay test mode](TESTING.md#razorpay-test-mode-phase-6-sign-off) |
+
+### Fixes
+
+1. **A webhook could be lost.** The "already handled" marker was saved before processing, so if processing failed, Razorpay's retry was answered "duplicate" and the payment was never recorded. The marker is now kept only after success.
+2. **The webhook trusted an order id from the payment's notes**, which the browser controls. Orders are now found only by their Razorpay order id.
+3. **"Authorized" payments were treated as paid without being captured.** On a manual-capture account that money is auto-refunded after a few days, while the order shipped. The server now captures the payment (after checking the amount) and counts only captured payments, on the browser, webhook and reconciliation paths. Webhooks use Razorpay's current view of the payment, not the event's snapshot.
+4. **A second payment for an already-paid order was silently ignored**, so the customer was charged twice with no trace. It is now recorded and the order is flagged for a refund.
+5. **A wrong amount threw an error and left no record**; on the webhook this meant endless retries. The payment is now recorded, the order is not confirmed and is flagged for a refund, and the webhook is acknowledged.
+6. The old "webhook replay" test never replayed an event. Real replay tests now exist, using a new mock endpoint that resends an exact event.
+
+### Tests
+
+- `npm test`: **53 integration tests pass**, including 17 in `payments.test.ts` for the plan's five cases (list in [TESTING.md](TESTING.md)).
+- `npm run e2e` (13 checks) and `npm run e2e:auth` (10 checks) still pass.
+
+### Not tested here
+
+- Real Razorpay test mode: UPI, cards with 3-D Secure, the real webhook payloads and dashboard resend. Our test double follows Razorpay's documented API and signatures, but only the real account proves it.
 
 ### (Resolved) How photography was unblocked
 

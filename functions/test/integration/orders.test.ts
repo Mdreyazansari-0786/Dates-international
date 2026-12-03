@@ -153,7 +153,7 @@ describe('coupons', () => {
 });
 
 describe('Razorpay (against local mock gateway)', () => {
-  it('confirms only after server-side signature + gateway verification; webhook replay is idempotent', async () => {
+  it('confirms only after server-side signature + gateway verification; verifying twice is a no-op', async () => {
     const c = await newClient();
     const p = await makeProduct({ price: 250000, stock: [3] });
     const r = await c.call<any>('createOrder', { ...codOrder([{ productId: p.id, variantId: p.variants[0], qty: 1 }]), paymentMethod: 'razorpay' });

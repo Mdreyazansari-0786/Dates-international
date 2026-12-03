@@ -9,12 +9,18 @@ npm test                 # builds functions and runs the suite inside a fresh em
 npm run test:int
 ```
 
-`functions/test/integration` (26 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
+`functions/test/integration` (53 tests) runs against the real Auth, Firestore and Functions emulators, with the local Razorpay and Shiprocket **test doubles**. It covers:
 
 - **Orders:** server-side pricing (client prices ignored), stock reservation, inventory movements, cart clearing, idempotent `createOrder`, and **no oversell under concurrent orders**.
 - **Validation:** address validation, out-of-stock and quantity errors, and customer cancellation with restock.
 - **Coupons:** minimum cart value, first-order-only, maximum-discount cap, per-customer limit; coupon usage is released when an unpaid order expires.
-- **Razorpay:** a tampered signature is rejected, `verifyPayment` is idempotent, an invalid webhook signature gets 401, and payment expiry restocks. Reconciliation confirms a payment captured late. Admin refunds are capped at the refundable amount.
+- **Razorpay** (`payments.test.ts`, the five Phase 6 cases, plus `orders.test.ts`):
+  1. *Success* — browser verify plus both webhooks (`payment.captured`, `order.paid`) give one payment record and one confirmation; browser-only success works; a tampered signature or someone else's order is refused.
+  2. *Failure* — the attempt is recorded, the order stays open with stock held, a correctly signed but failed payment is still refused, and a retry on the same Razorpay order succeeds.
+  3. *Cancelled* — closing checkout leaves the order pending; retry reuses the Razorpay order; expiry releases stock; a payment arriving after expiry is kept and flagged for refund, not silently confirmed; a customer can cancel an unpaid order.
+  4. *Duplicates* — two simultaneous verifies, the same webhook event twice, and a second different payment for a paid order (flagged for refund) each confirm once. A webhook that fails part-way is not remembered, so Razorpay's retry is processed.
+  5. *Webhooks* — webhook-only confirmation, wrong signature refused, order ids in payment notes ignored, authorized payments captured (webhook and browser paths, with a late `payment.authorized` harmless), a wrong amount flagged and not confirmed (and acknowledged so Razorpay does not retry forever), `refund.processed` recorded.
+  Also: reconciliation confirms a payment whose webhook was lost; admin refunds are capped at the refundable amount.
 - **Shipping:** serviceability (local, metro and non-serviceable PINs; express refused where unavailable), plus shipment → AWB → label → pickup. The tracking webhook moves the order shipped → out for delivery → delivered and marks COD collected. A wrong webhook token gets 401.
 - **Returns and reviews:** the returns → refund workflow, and review submission and moderation with rating recalculation.
 - **Admin reports:** dashboard and sales report maths (gross, discounts, cancelled, refunds, each counted once).
@@ -41,13 +47,28 @@ Also run `npm run typecheck` and `npm run build` before every deploy.
 
 ### Checkout and payments (Razorpay test mode)
 - [ ] Coupon: valid code, expired code, below minimum, first-order-only on a second order
-- [ ] Pay by **UPI** (test VPA `success@razorpay`) → confirmation page → email → order shows **Paid**
-- [ ] Pay by **card** (Razorpay test card) including the 3-D Secure page
-- [ ] Failed payment (`failure@razorpay`) → order shows **Payment failed**; retry from the order page works
-- [ ] Close the Razorpay popup after paying (simulates a lost tab) → the webhook still confirms the order within a minute
-- [ ] Leave an order unpaid for 30+ minutes → it expires and stock returns
+- [ ] The Razorpay payment steps: see [Razorpay test mode](#razorpay-test-mode-phase-6-sign-off) below
 - [ ] **COD** order below the limit; COD unavailable above the limit
 - [ ] Razorpay dashboard → Webhooks shows 2xx deliveries
+
+## Razorpay test mode (Phase 6 sign-off)
+
+Phase 6 is done only when these five cases pass against **real Razorpay test mode** on the deployed functions. The automated tests above prove our code against a test double; this proves the real account and webhook.
+
+**Before you start**
+1. Razorpay dashboard in **Test mode** → API Keys → generate a key pair. Set `RAZORPAY_KEY_ID` (`rzp_test_…`) and `firebase functions:secrets:set RAZORPAY_KEY_SECRET`. Never put the secret in `web/.env*` or any `VITE_` variable.
+2. Webhooks → Add the URL and events from [CONFIGURATION.md §4](CONFIGURATION.md#4-razorpay); `firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET` with the same secret.
+3. Deploy (`firebase deploy --only functions,firestore,hosting`) and sign in on the site as a test customer. Keep the Firebase console (Firestore) and Razorpay dashboard open.
+
+| # | Case | Steps | Expected |
+| --- | --- | --- | --- |
+| 1 | Successful payment | Checkout → pay by UPI `success@razorpay` (and once by a test card through the 3-D Secure page) | Confirmation page; order **Paid / Payment confirmed**; one doc in `payments`; confirmation email; stock reduced once |
+| 2 | Failed payment | Checkout → UPI `failure@razorpay` | Message "Payment failed"; order stays **Awaiting payment**; doc in `paymentAttempts`; **Retry payment** on the order page opens the same order and succeeds |
+| 3 | Cancelled payment | Checkout → close the Razorpay window without paying | Order stays **Awaiting payment**, retry works; leave it 30+ minutes → **Payment failed**, stock returns |
+| 4 | Duplicate callback | Razorpay dashboard → Webhooks → open a delivered `payment.captured` event → **Resend** | Response `duplicate`; still one `payments` doc and one "payment confirmed" in the order timeline |
+| 5 | Webhook processing | Pay, then close the tab on Razorpay's success screen before returning to the site | Order is confirmed by the webhook within a minute; `payments` doc has `source: webhook`; dashboard shows 2xx deliveries for `payment.captured` and `order.paid` |
+
+Also check: Firestore `webhookEvents` docs show `status: done`; no order has an unexpected `needsAttention`; the browser network tab never shows the key secret. Record the date and result in `docs/PROJECT_STATUS.md` §11.
 
 ### Fulfilment (Shiprocket)
 - [ ] Admin → order → Create shipment → AWB assigned → label PDF opens → pickup scheduled
