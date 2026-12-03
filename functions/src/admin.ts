@@ -1,12 +1,12 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { REGION, PAYMENT_SECRETS, adminAuth, db, FieldValue, parse, requireAdmin, requireAuth, getSettings, logger } from './lib/core';
+import { REGION, PAYMENT_SECRETS, adminAuth, db, FieldValue, parse, requireAdmin, requireAuth, rateLimit, getSettings, logger } from './lib/core';
 import { getOrder, ordersCol, transitionOrder, releaseOrderStockTx } from './lib/orders';
 import { createRefund, razorpayConfigured } from './lib/razorpay';
 import { ADMIN_SETTABLE, LIVE_ORDER_STATUSES, type Order, type OrderStatus, type ReturnRequest, type ReturnStatus } from '../../shared';
 
 export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => {
-  const a = requireAdmin(req);
+  const a = await requireAdmin(req);
   const { orderId, status, note } = parse(z.object({
     orderId: z.string().min(1).max(64),
     status: z.enum(ADMIN_SETTABLE as [OrderStatus, ...OrderStatus[]]),
@@ -27,7 +27,7 @@ export const adminUpdateOrderStatus = onCall({ region: REGION }, async (req) => 
 
 /** Stock adjustments always go through here so every change is in inventoryMovements. */
 export const adminAdjustStock = onCall({ region: REGION }, async (req) => {
-  const a = requireAdmin(req);
+  const a = await requireAdmin(req);
   const { variantId, mode, value, note } = parse(z.object({
     variantId: z.string().min(1).max(120),
     mode: z.enum(['set', 'delta']),
@@ -52,7 +52,7 @@ export const adminAdjustStock = onCall({ region: REGION }, async (req) => {
 
 /** Refund an order (full or partial). Razorpay for prepaid; recorded manual refund for COD. */
 export const adminRefund = onCall({ region: REGION, secrets: PAYMENT_SECRETS }, async (req) => {
-  const a = requireAdmin(req);
+  const a = await requireAdmin(req);
   const { orderId, amount, returnId, note } = parse(z.object({
     orderId: z.string().min(1).max(64),
     amount: z.number().int().positive(),
@@ -91,6 +91,7 @@ export const adminRefund = onCall({ region: REGION, secrets: PAYMENT_SECRETS }, 
 /** Customer: request a return within the return window for a delivered order. */
 export const requestReturn = onCall({ region: REGION }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`return_${auth.uid}`, 10, 3600);
   const d = parse(z.object({
     orderId: z.string().min(1).max(64),
     items: z.array(z.object({ variantId: z.string().min(1).max(120), qty: z.number().int().min(1).max(10) })).min(1).max(30),
@@ -120,7 +121,7 @@ export const requestReturn = onCall({ region: REGION }, async (req) => {
 
 /** Admin: move a return through approve → picked_up → received (restock) or reject. */
 export const adminUpdateReturn = onCall({ region: REGION }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const { returnId, status, note } = parse(z.object({
     returnId: z.string().min(1).max(64),
     status: z.enum(['approved', 'rejected', 'picked_up', 'received']),
@@ -161,7 +162,7 @@ export const adminUpdateReturn = onCall({ region: REGION }, async (req) => {
 
 /** Owner-only: grant or revoke admin access. The first owner is created with scripts/make-admin.mjs. */
 export const setAdminRole = onCall({ region: REGION }, async (req) => {
-  const a = requireAdmin(req);
+  const a = await requireAdmin(req);
   if (a.token.owner !== true) throw new HttpsError('permission-denied', 'Only the store owner can manage admins.');
   const { email, admin } = parse(z.object({ email: z.string().email(), admin: z.boolean() }), req.data);
   const user = await adminAuth.getUserByEmail(email).catch(() => null);
@@ -169,7 +170,10 @@ export const setAdminRole = onCall({ region: REGION }, async (req) => {
   if (user.uid === a.uid && !admin) throw new HttpsError('failed-precondition', 'You cannot remove your own admin access.');
   await adminAuth.setCustomUserClaims(user.uid, { ...(user.customClaims ?? {}), admin });
   if (admin) await db.collection('adminUsers').doc(user.uid).set({ email, role: 'admin', grantedBy: a.uid, createdAt: Date.now() });
-  else await db.collection('adminUsers').doc(user.uid).delete();
+  else {
+    await db.collection('adminUsers').doc(user.uid).delete();
+    await adminAuth.revokeRefreshTokens(user.uid); // signs them out everywhere; the registry check blocks the old token now
+  }
   return { ok: true };
 });
 
@@ -179,7 +183,7 @@ const startOfDayIST = (ms: number) => {
 };
 
 export const adminDashboard = onCall({ region: REGION }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const settings = await getSettings();
   const orders = db.collection('orders');
   const today = startOfDayIST(Date.now());
@@ -227,7 +231,7 @@ export const adminDashboard = onCall({ region: REGION }, async (req) => {
  * Net = gross − discounts − refunds. Shipping and COD fees are reported separately.
  */
 export const salesReport = onCall({ region: REGION }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const { from, to } = parse(z.object({ from: z.number().int(), to: z.number().int() }), req.data);
   if (to < from || to - from > 400 * 86400000) throw new HttpsError('invalid-argument', 'Choose a range of up to 400 days.');
   const snap = await db.collection('orders').where('createdAt', '>=', from).where('createdAt', '<=', to).get();
@@ -285,7 +289,7 @@ export const salesReport = onCall({ region: REGION }, async (req) => {
 
 /** Admin: release stock for a cancelled order that somehow kept its reservation (repair tool). */
 export const adminReleaseStock = onCall({ region: REGION }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
   const order = await getOrder(orderId);
   if (!['cancelled', 'payment_failed'].includes(order.status)) throw new HttpsError('failed-precondition', 'Only cancelled or failed orders can release stock.');

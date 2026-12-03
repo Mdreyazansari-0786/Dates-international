@@ -42,6 +42,7 @@ export async function newClient(opts: { admin?: boolean; owner?: boolean; consen
   const uid = cred.user.uid;
   if (opts.admin || opts.owner) {
     await aauth.setCustomUserClaims(uid, { admin: true, ...(opts.owner ? { owner: true } : {}) });
+    await adb.collection('adminUsers').doc(uid).set({ email, role: opts.owner ? 'owner' : 'admin', createdAt: Date.now() });
     await cred.user.getIdToken(true);
   }
   await adb.collection('users').doc(uid).set({ name: 'Test Customer', email, phone: null, addresses: [], marketingConsent: opts.consent ?? false, createdAt: Date.now(), updatedAt: Date.now() });

@@ -19,8 +19,9 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 13 | Store owner's email | First owner/admin account | `scripts/make-admin.mjs` | ⏳ Pending |
 | 14 | Business details: legal name, address, GSTIN, HSN codes, support phone and email | Invoices, footer, legal pages | Admin → Settings; invoice template | ⏳ Pending |
 | 15 | Reviewed legal text: privacy policy, terms, returns policy | Compliance | `web/src/pages/help/Help.tsx` | ⏳ Pending (current text is a reasonable draft, not legal advice) |
-| 16 | Real product photography, real catalogue and stock | Launch | Admin → Products | ⏳ Pending (demo catalogue uses generated images) |
-| 17 | Instagram handle / feed source | Instagram section | Footer link + section | ⏳ Pending (section links to a placeholder profile) |
+| 16 | Real prices, sizes and stock for the 23 products (photos are the owner's own DATES photos); photos for shirts, t-shirts, jeans, pants, cord sets, capri and caps | Launch | Admin → Products | 🟡 Photos supplied; prices and stock are placeholders |
+| 17 | Instagram handle / feed source | Instagram section | Footer link + section | ⏳ Pending (the placeholder section was removed; it returns once a real handle is supplied) |
+| 18 | App Check: reCAPTCHA Enterprise site key | Only the real site can call the functions (recommended before launch) | Firebase console → App Check; `VITE_` site key | ⏳ Pending (not wired yet; needs the real project) |
 
 ## External verification still to do
 These integrations are **implemented and tested only against local test doubles**. Each needs a pass with real credentials ([TESTING.md](TESTING.md)):

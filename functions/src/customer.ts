@@ -8,6 +8,7 @@ import { EMAIL_RE, ORDER_STATUS_LABEL, formatINR, effectivePrice, type Order, ty
 /** Create the customer profile document on first sign-in and send a welcome email once. */
 export const ensureProfile = onCall({ region: REGION, secrets: EMAIL_SECRETS }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`profile_${auth.uid}`, 10, 60);
   const d = parse(z.object({
     // nullish: the callable SDK sends undefined fields as null (e.g. Google or phone sign-in with no pending signup name)
     name: z.string().trim().max(80).nullish(),

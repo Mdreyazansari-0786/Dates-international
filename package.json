@@ -20,7 +20,8 @@
     "mocks": "node scripts/mock-gateways.mjs",
     "test:int": "npm --prefix functions run test:int",
     "images:optimise": "node scripts/optimise-images.mjs",
-    "e2e": "node scripts/e2e-shopping.mjs"
+    "e2e": "node scripts/e2e-shopping.mjs",
+    "e2e:auth": "node scripts/e2e-auth.mjs"
   },
   "devDependencies": {
     "firebase-admin": "^14.5.1",

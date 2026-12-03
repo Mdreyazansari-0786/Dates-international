@@ -7,7 +7,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    // claim AND registry: removing someone from adminUsers takes effect at once, without waiting for their token to expire
+    function isAdmin() { return signedIn() && request.auth.token.admin == true && exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)); }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function nowish(ms) { return ms is int && ms > request.time.toMillis() - 120000 && ms < request.time.toMillis() + 120000; }
@@ -25,6 +26,9 @@ service cloud.firestore {
         && request.resource.data.published is bool;
       allow update: if isAdmin()
         && !changed().hasAny(systemProductFields())
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.slug is string && request.resource.data.slug.matches('^[a-z0-9-]+$')
+        && request.resource.data.published is bool
         && request.resource.data.price is int && request.resource.data.price > 0
         && (request.resource.data.salePrice == null || (request.resource.data.salePrice is int && request.resource.data.salePrice < request.resource.data.price));
       allow delete: if isAdmin();

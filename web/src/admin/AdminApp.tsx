@@ -4,7 +4,8 @@ import { useAuth } from '@/context/Auth';
 import { PageLoader } from '@/components/Layout';
 import { Seo } from '@/components/Seo';
 import { IconMenu, IconClose } from '@/components/Icons';
-import { USE_EMULATORS } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { db, USE_EMULATORS } from '@/lib/firebase';
 import { cx } from '@/lib/util';
 
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -37,10 +38,18 @@ export default function AdminApp() {
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [pathname]);
+  // The server and rules also require an adminUsers record (the claim alone can be up to an hour stale after removal).
+  const [registered, setRegistered] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!user || !isAdmin) { setRegistered(null); return; }
+    let live = true;
+    getDoc(doc(db, 'adminUsers', user.uid)).then((s) => live && setRegistered(s.exists()), () => live && setRegistered(false));
+    return () => { live = false; };
+  }, [user, isAdmin]);
 
-  if (loading) return <PageLoader />;
+  if (loading || (user && isAdmin && registered === null)) return <PageLoader />;
   if (!user) return <Gate title="Admin sign-in required" body="Sign in with an admin account to continue."><Link className="btn-dark" to="/login?next=/admin">Sign in</Link></Gate>;
-  if (!isAdmin) return (
+  if (!isAdmin || !registered) return (
     <Gate title="No admin access" body="This account does not have admin access. If access was just granted, refresh your session.">
       <button type="button" className="btn-outline" onClick={() => void refreshClaims()}>Refresh session</button><Link className="btn-dark" to="/">Back to store</Link>
     </Gate>

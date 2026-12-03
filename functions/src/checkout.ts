@@ -90,6 +90,7 @@ export const validateCoupon = onCall({ region: REGION }, async (req) => {
 /** Quote: authoritative server-side totals for the checkout summary. */
 export const quoteOrder = onCall({ region: REGION }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`quote_${auth.uid}`, 60, 60);
   const input = parse(z.object({ items: cartItems, couponCode: z.string().trim().max(40).nullish(), shippingMethod: z.enum(['standard', 'express']), paymentMethod: z.enum(['razorpay', 'cod']) }), req.data);
   const settings = await getSettings();
   const { lines, variants } = await priceCart(input.items);
@@ -149,6 +150,7 @@ async function ensureRazorpayOrder(order: Order) {
 /** Re-open the Razorpay checkout for an unpaid order (same Razorpay order, no new reservation). */
 export const retryPayment = onCall({ region: REGION, secrets: PAYMENT_SECRETS }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`retry_${auth.uid}`, 10, 60);
   const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
   const order = await getOrder(orderId);
   if (order.userId !== auth.uid) throw new HttpsError('permission-denied', 'Not your order.');
@@ -159,6 +161,7 @@ export const retryPayment = onCall({ region: REGION, secrets: PAYMENT_SECRETS },
 /** Called by the browser after Razorpay checkout succeeds. Signature AND gateway status are verified server-side. */
 export const verifyPayment = onCall({ region: REGION, secrets: PAYMENT_SECRETS }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`verify_${auth.uid}`, 20, 60);
   const d = parse(z.object({
     orderId: z.string().min(1).max(64),
     razorpay_order_id: z.string().min(1).max(64),
@@ -238,6 +241,7 @@ async function orderIdForRzp(rzpOrderId: string, hint?: string) {
 /** Customer cancellation before dispatch. Online payments are refunded by an admin-approved refund. */
 export const cancelMyOrder = onCall({ region: REGION }, async (req) => {
   const auth = requireAuth(req);
+  await rateLimit(`cancel_${auth.uid}`, 10, 60);
   const { orderId, reason } = parse(z.object({ orderId: z.string().min(1).max(64), reason: z.string().trim().max(300).optional() }), req.data);
   const order = await getOrder(orderId);
   if (order.userId !== auth.uid) throw new HttpsError('permission-denied', 'Not your order.');

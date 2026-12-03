@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 4 — Shopping: ✅ complete (local)** (see section 9). Phases 2 and 3 are complete (sections 7 and 8). Waiting for owner review before Phase 5.
+Current phase: **Phase 5 — Firebase and accounts: 🟡 done locally, ⛔ real-project check blocked** (see section 10). Phases 2–4 are complete locally (sections 7–9). Waiting for owner review before Phase 6.
 
 ---
 
@@ -203,6 +203,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. Photos were first blocked (stock sites refuse automated searching), then **unblocked by the owner's Google Drive folder of DATES photos**. |
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
+| 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
 | 2026-12-03 | 4 — Shopping | Audit against the plan; 6 bugs fixed (see section 9); 5 new server tests (31 total) and a 13-check browser test of the customer flow (`npm run e2e`). All pass. |
 
 ---
@@ -280,6 +281,46 @@ Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwrigh
 
 - Real Razorpay test mode (Phase 6, needs keys), real Shiprocket rates and serviceability (Phase 7, needs an account), Google and phone sign-in against a real Firebase project (Phase 5).
 - Safari and Firefox; only Chromium is available in this environment.
+
+## 10. Phase 5 — Firebase backend and customer accounts: status
+
+| Plan item | Status | Notes |
+| --- | --- | --- |
+| Email and password sign-in | ✅ Tested (emulator) | Register, verification email and link, wrong password, password reset, sign-in |
+| Google sign-in | ✅ Tested (emulator, partly) | The Google account path and profile creation pass. The pop-up itself could not run here: it loads `apis.google.com`, which this sandbox blocks. The test runs the pop-up automatically wherever that host is reachable. |
+| Phone OTP | ✅ Tested (emulator) | Send code, wrong code refused, right code signs in, profile has the number |
+| Customer profiles | ✅ Tested | Created by `ensureProfile` for every sign-in method (the Phase 4 fix covers Google and phone) |
+| Collections and schema document | ✅ | [SCHEMA.md](SCHEMA.md): every collection, its fields, who can read or write it, and the mapping to the plan's names (decision D4) |
+| Security rules | ✅ Tested | Customers cannot write orders, payments, stock, coupons, prices or system fields; they read only their own orders, returns and refunds |
+| Admin role-based access | ✅ Tested | Claim **and** `adminUsers` record, checked by functions, Firestore rules, Storage rules and the admin UI (fix 1) |
+| Customer-specific order access | ✅ Tested | |
+| Server-side validation | ✅ | zod on every function; rules validate product, coupon, cart and profile writes |
+| Protected admin routes | ✅ Tested | Signed-out visitors go to sign-in; customers see "No admin access"; the owner gets in |
+| Storage rules | ✅ Tested | Admin-only uploads; raster images ≤10 MB and MP4/WebM ≤60 MB (fix 3) |
+| Input validation | ✅ | |
+| Rate limiting | ✅ Tested | Every customer function now has a limit (fix 2). Table in SCHEMA.md. |
+| **Sign-in on a real Firebase project** | ⛔ Blocked | Needs the owner's Firebase project (Blaze plan) with the providers set up as in [CONFIGURATION.md §7](CONFIGURATION.md#7-firebase-authentication-providers) |
+
+### Fixes
+
+1. **Removing an admin was not immediate.** The admin flag lives in the sign-in token for up to an hour, and the rules and functions trusted it. Admin access now also needs the `adminUsers` record, which removal deletes, and removal signs the person out everywhere. The admin screen checks the same thing.
+2. **Some customer functions had no rate limit**: order quotes, payment verify and retry, cancel, returns and profile creation. All now have one.
+3. **Storage accepted any `image/*` or `video/*`**, including SVG, which can carry script. It now takes JPEG, PNG, WebP and AVIF images and MP4 or WebM video only, matching the upload screen.
+4. Admin product edits are now validated like new products (name, URL slug, published flag).
+5. Clear messages for more sign-in errors: blocked pop-up, account already using another method, SMS quota, network failure, and others. Before, these showed raw Firebase codes.
+6. Setup notes added for the real project: India-only SMS region (blocks SMS-pumping fraud), password policy, account linking, authorised domains, and the Storage-reads-Firestore permission.
+
+### Tests
+
+- `npm test`: **36 integration tests pass**. The 5 new ones cover: a removed admin is blocked while the token still says admin, owner removal, product edit validation, rate limiting, and Storage upload rules.
+- `npm run e2e:auth`: **10 browser checks pass** (sign-in flows and route guards).
+- `npm run e2e`: the 13 shopping checks still pass with the new rules.
+
+### Still to do on the real project (blocked)
+
+- Turn on the sign-in providers and check each one live, including real SMS and the Google pop-up.
+- Deploy the rules and approve the Storage → Firestore permission; create the owner with `scripts/make-admin.mjs`.
+- Recommended before launch: **App Check** (reCAPTCHA Enterprise), so only the real site can call the functions. It needs a site key from the project.
 
 ### (Resolved) How photography was unblocked
 

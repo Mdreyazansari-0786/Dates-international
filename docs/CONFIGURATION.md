@@ -70,3 +70,9 @@ Firebase console → Authentication → Sign-in method:
 - **Email/Password**: enable.
 - **Google**: enable and set the support email. Add your domain under Settings → Authorised domains.
 - **Phone**: enable. Phone OTP uses reCAPTCHA (invisible) and needs the **Blaze** plan for SMS beyond the free quota. Add test numbers in the console for QA.
+- **SMS region policy** (Authentication → Settings): set it to **allow India only**. This blocks SMS-pumping fraud, where bots trigger paid OTP texts to premium numbers abroad.
+- **Password policy** (Authentication → Settings): require at least 8 characters, matching the sign-up form.
+- **Email enumeration protection**: leave on (the default). The reset form already shows the same message whether or not the email exists.
+- **User account linking**: keep "Link accounts that use the same email" (the default), so a customer who signs up with email and later uses Google with the same address keeps one account and one order history.
+- **Authorised domains**: add the live domain (and the `*.web.app` domain while testing). Google sign-in and email links only work on listed domains.
+- **Email templates** (Authentication → Templates): set the sender name to DATES and the action URL to your domain.

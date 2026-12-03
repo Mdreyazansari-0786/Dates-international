@@ -25,6 +25,8 @@ npm run install:all
 npm run typecheck
 npm run build                       # functions bundle + web/dist + HTML shell for SEO
 firebase deploy --only firestore:rules,firestore:indexes,storage
+# The Storage rules check the adminUsers register in Firestore. On the first deploy the CLI asks to let
+# Storage read Firestore for rules: answer yes (or grant it in the console), or admin uploads are refused.
 firebase deploy --only functions
 firebase deploy --only hosting
 ```

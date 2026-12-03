@@ -16,7 +16,7 @@ function requireProvider() {
 
 /** Admin: create the Shiprocket order + shipment and assign an AWB. */
 export const adminCreateShipment = onCall({ region: REGION, secrets: SHIPPING_SECRETS }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const { orderId, courierId, weightKg } = parse(z.object({
     orderId: z.string().min(1).max(64),
     courierId: z.number().int().positive().nullish(),
@@ -52,7 +52,7 @@ export const adminCreateShipment = onCall({ region: REGION, secrets: SHIPPING_SE
 
 /** Admin: label / manifest / pickup / track / cancel for an existing shipment. */
 export const adminShipmentAction = onCall({ region: REGION, secrets: SHIPPING_SECRETS }, async (req) => {
-  requireAdmin(req);
+  await requireAdmin(req);
   const { orderId, action } = parse(z.object({ orderId: z.string().min(1).max(64), action: z.enum(['label', 'manifest', 'pickup', 'track', 'cancel']) }), req.data);
   const sp = requireProvider();
   const snap = await shipmentRef(orderId).get();

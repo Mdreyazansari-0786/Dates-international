@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
-import { newClient, cleanup, makeProduct, address, key, adb } from './helpers';
+import { getStorage, connectStorageEmulator, ref, uploadBytes } from 'firebase/storage';
+import { newClient, cleanup, makeProduct, address, key, adb, aauth } from './helpers';
 
 afterAll(cleanup);
 
@@ -77,5 +78,61 @@ describe('Firestore security rules', () => {
     await owner.call('setAdminRole', { email: target.email, admin: true });
     await target.auth.currentUser!.getIdToken(true);
     expect((await target.auth.currentUser!.getIdTokenResult()).claims.admin).toBe(true);
+  });
+
+  it('removing an admin takes effect at once, even while their token still says admin', async () => {
+    const a = await newClient({ admin: true });
+    expect((await getDocs(collection(a.db, 'coupons'))).size).toBeGreaterThanOrEqual(0);
+    await a.call('adminDashboard');
+    // claim still in the token, but the registry entry is gone (what setAdminRole does on removal)
+    await adb.collection('adminUsers').doc(a.uid).delete();
+    expect((await a.auth.currentUser!.getIdTokenResult()).claims.admin).toBe(true);
+    await expect(getDocs(collection(a.db, 'coupons'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(a.db, 'settings', 'site'), { announcement: 'x' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(a.call('adminDashboard')).rejects.toThrow(/removed/);
+  });
+
+  it('owner removing an admin deletes the registry entry and blocks admin functions', async () => {
+    const owner = await newClient({ owner: true });
+    const target = await newClient();
+    await owner.call('setAdminRole', { email: target.email, admin: true });
+    await target.auth.currentUser!.getIdToken(true);
+    await target.call('adminDashboard');
+    await owner.call('setAdminRole', { email: target.email, admin: false });
+    expect((await adb.collection('adminUsers').doc(target.uid).get()).exists).toBe(false);
+    expect((await aauth.getUser(target.uid)).customClaims?.admin).toBe(false);
+    await expect(target.call('adminDashboard')).rejects.toThrow();
+  });
+
+  it('admin product edits must keep a valid slug, name and published flag', async () => {
+    const a = await newClient({ admin: true });
+    const p = await makeProduct();
+    await updateDoc(doc(a.db, 'products', p.id), { name: 'Renamed', updatedAt: Date.now() });
+    await expect(updateDoc(doc(a.db, 'products', p.id), { slug: 'Bad Slug!' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(a.db, 'products', p.id), { published: 'yes' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(a.db, 'products', p.id), { name: '' })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('customer callables are rate limited', async () => {
+    const c = await newClient();
+    for (let i = 0; i < 10; i++) await expect(c.call('cancelMyOrder', { orderId: 'does-not-exist' })).rejects.toThrow(/not found/i);
+    await expect(c.call('cancelMyOrder', { orderId: 'does-not-exist' })).rejects.toThrow(/Too many requests/);
+  });
+});
+
+describe('Storage security rules', () => {
+  const storageOf = (c: Awaited<ReturnType<typeof newClient>>) => { const st = getStorage(c.app, 'demo-dates.appspot.com'); connectStorageEmulator(st, '127.0.0.1', 9199); return st; };
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  it('only current admins upload, and only raster images or MP4/WebM video', async () => {
+    const admin = await newClient({ admin: true });
+    const customer = await newClient();
+    const sa = storageOf(admin);
+    await uploadBytes(ref(sa, `content/rules-test-${Date.now()}.png`), png, { contentType: 'image/png' });
+    await expect(uploadBytes(ref(sa, `content/rules-test-${Date.now()}.svg`), new TextEncoder().encode('<svg/>'), { contentType: 'image/svg+xml' })).rejects.toMatchObject({ code: 'storage/unauthorized' });
+    await expect(uploadBytes(ref(sa, `products/x/clip-${Date.now()}.mov`), png, { contentType: 'video/quicktime' })).rejects.toMatchObject({ code: 'storage/unauthorized' });
+    await expect(uploadBytes(ref(storageOf(customer), `content/rules-test-${Date.now()}.png`), png, { contentType: 'image/png' })).rejects.toMatchObject({ code: 'storage/unauthorized' });
+    await adb.collection('adminUsers').doc(admin.uid).delete();
+    await expect(uploadBytes(ref(sa, `content/rules-test-${Date.now()}.png`), png, { contentType: 'image/png' })).rejects.toMatchObject({ code: 'storage/unauthorized' });
   });
 });

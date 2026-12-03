@@ -1,0 +1,123 @@
+# Firestore schema
+
+The source of truth for types is `shared/types.ts`, and for access it is `firestore.rules`. All money is stored as **integers in paise** (₹1 = 100). Timestamps are **epoch milliseconds** unless noted.
+
+## Plan names → collections (decision D4)
+
+The master plan lists 13 collections. The project keeps its existing names, which the rules, functions and tests already use.
+
+| Plan name | Collection(s) | Why |
+| --- | --- | --- |
+| users | `users` | same |
+| products | `products` | same |
+| categories | `categories` | same |
+| carts | `carts` | same |
+| orders | `orders` | same |
+| payments | `payments`, `paymentAttempts`, `refunds` | captured payments, failed attempts and refunds are separate records |
+| coupons | `coupons`, `couponUsage` | usage per customer is counted separately so it can be updated in the order transaction |
+| reviews | `reviews` | same |
+| inventory | `productVariants` (stock per size/colour) + `inventoryMovements` (audit trail) | stock lives on the variant that is sold; every change is logged |
+| shipping | `shipments` | one per order |
+| returns | `returns` | same |
+| notifications | `notifications` | same (email log) |
+| websiteSettings | `settings/site` | single document |
+
+## Who can do what
+
+**Customer** means a signed-in user acting on their own documents. **Admin** means the `admin` custom claim *and* a document in `adminUsers/{uid}`; both are required by the rules and by every admin function, so removing someone from `adminUsers` takes effect at once. **Functions** means Cloud Functions using the Admin SDK, which bypass the rules.
+
+| Collection | Public read | Customer | Admin (browser) | Written by functions |
+| --- | --- | --- | --- | --- |
+| `products` | published only | – | create, edit, delete (validated; rating and stock totals are function-only) | rating, stock and sold totals |
+| `productVariants` | yes | – | create, edit, delete; **not `stock`** | `stock` (orders, `adminAdjustStock`) |
+| `categories` | yes | – | all | – |
+| `settings/site` | yes | – | all | – |
+| `coupons` | – | – (checked through `validateCoupon`) | all (validated) | `usedCount` |
+| `users/{uid}` | – | read; edit `name`, `phone`, `addresses` (≤10), `marketingConsent` | read | create (`ensureProfile`) |
+| `carts/{uid}` | – | read, write (shape, ≤30 lines, fresh `updatedAt`) | read | cleared on order, recovery markers |
+| `wishlists/{uid}` | – | read, write (≤200) | read | – |
+| `orders` | – | read own | read | everything |
+| `shipments/{orderId}` | – | read own order's | read | everything |
+| `returns` | – | read own | read | everything (request via `requestReturn`) |
+| `refunds` | – | read own | read | everything (`adminRefund`) |
+| `reviews` | approved only | read own; create via `submitReview` | moderate (status only), delete | create, verified-purchase flag |
+| `notifications` | – | read own | read | everything |
+| `payments`, `paymentAttempts`, `inventoryMovements`, `abandonedCarts`, `adminUsers`, `newsletter` | – | – | read | everything |
+| `supportTickets` | – | – (create via `contactSupport`) | read; edit `status`, `adminNote` | create |
+| `checkoutKeys`, `couponUsage`, `rateLimits`, `webhookEvents`, `system` | – | – | – | everything |
+
+Anything not listed is denied by the final catch-all rule.
+
+## Collections
+
+### `products/{productId}`
+`slug` (unique, `^[a-z0-9-]+$`), `sku`, `name`, `description`, `gender` (`men`/`women`/`kids`), `categoryId` (e.g. `women-capri`), `price`, `salePrice` (null or below `price`), `images[]` (`url`, `alt`, `colour`), `videoUrl`, `sizes[]`, `colours[]` (`key`, `name`, `hex`), `material`, `specifications[]`, `care[]`, `tags[]`, `featured`, `newArrival`, `bestSeller`, `published`, `seoTitle`, `seoDescription`, `isDemo`.
+Function-maintained: `ratingAvg`, `ratingCount`, `totalStock`, `soldCount`. `createdAt`, `updatedAt`.
+
+### `productVariants/{variantId}`
+`productId`, `sku`, `size`, `colour`, `stock` (int ≥ 0), `active`, `isDemo`. One document per size and colour. The browser reads stock for display only; `createOrder` re-reads it inside the order transaction.
+
+### `inventoryMovements/{auto}`
+`variantId`, `productId`, `sku`, `delta` (negative = out), `type` (`reserve`, `release`, `adjust`, `return`, `rto`), `orderId`, `stockAfter`, `by`, `note`, `at`.
+
+### `categories/{gender}-{slug}`
+`name`, `slug`, `gender`, `parentId` (the gender, or null for the top level), `order`, `image`, `description`, `seoTitle`, `seoDescription`, `active`. Hidden (`active: false`) types such as Capri stay out of the shop until a product is published into them.
+
+### `settings/site`
+`SiteSettings` in `shared/types.ts`: shipping fees and free-shipping threshold, COD fee and maximum, return window, low-stock threshold, abandoned-cart delay, support contacts, announcement, hero, promo and seasonal copy, SEO defaults. Public by design: it contains nothing private.
+
+### `coupons/{CODE}` and `couponUsage/{CODE}_{uid}`
+Coupon: `code`, `type` (`percent`/`fixed`), `value`, `description`, `minCartValue`, `maxDiscount`, `startsAt`, `endsAt`, `usageLimit`, `usedCount`, `perCustomerLimit`, `firstOrderOnly`, `categoryIds[]`, `productIds[]`, `active`. Usage: `count` per customer, updated in the order transaction and given back when an order is cancelled or expires.
+
+### `users/{uid}`
+`name`, `email`, `phone`, `addresses[]` (`name`, `phone`, `line1`, `line2`, `landmark`, `city`, `state`, `pincode`, `country: 'IN'`, `isDefault`), `marketingConsent`, `createdAt`, `updatedAt`. Created by `ensureProfile` on first sign-in with any method.
+
+### `carts/{uid}` and `wishlists/{uid}`
+Cart: `items[]` (`productId`, `variantId`, `qty` 1–10), `updatedAt`; server markers `convertedAt`, `recoverySentAt`. Wishlist: `productIds[]`, `updatedAt`. Guest bags live in the browser and are merged in at sign-in.
+
+### `orders/{orderId}`
+`orderNumber` (`DTyymmdd-XXXXX`), `userId`, `email`, `phone`, `items[]` (snapshot at purchase: `productId`, `variantId`, `sku`, `name`, `size`, `colour`, `image`, `categoryId`, `unitPrice`, `qty`, `lineTotal`), `pricing` (`subtotal`, `discount`, `shipping`, `codFee`, `total`), `coupon`, `shippingAddress`, `shippingMethod`, `paymentMethod` (`razorpay`/`cod`), `paymentStatus`, `status`, `statusHistory[]` (`status`, `at`, `note`, `by`), `razorpayOrderId`, `razorpayPaymentId`, `shipment` (summary), `stockReleased`, `needsAttention`, `idempotencyKey`, `createdAt`, `updatedAt`. Every price is computed on the server from `products`.
+
+### `checkoutKeys/{uid}_{key}`
+Maps an idempotency key to the order it created, so a double-click or retry returns the same order.
+
+### `payments/{razorpayPaymentId}`, `paymentAttempts/{auto}`, `refunds/{auto}`
+Payment: `orderId`, `userId`, `provider`, `razorpayOrderId`, `razorpayPaymentId`, `amount`, `currency`, `status`, `method`, `source` (`checkout`/`webhook`/`reconcile`), `createdAt`. Written only after signature and gateway verification, and only if the amount matches the order total. Attempt: failed payments with the gateway reason. Refund: `orderId`, `orderNumber`, `userId`, `returnId`, `amount`, `full`, `provider`, `providerRefundId`, `status`, `by`, `note`, `createdAt`. No card data is ever stored.
+
+### `webhookEvents/{provider}_{eventId}`
+One per processed webhook, so a replayed event is ignored.
+
+### `shipments/{orderId}`
+`orderId`, `orderNumber`, `provider`, `providerOrderId`, `shipmentId`, `awb`, `courierId`, `courierName`, `trackingUrl`, `status`, `events[]` (courier tracking updates), `createdAt`, `updatedAt`. Labels and manifests are fetched on demand through `adminShipmentAction`.
+
+### `returns/{auto}`
+`orderId`, `orderNumber`, `userId`, `items[]` (`variantId`, `qty`), `reason`, `comment`, `status` (`requested` → `approved`/`rejected` → `picked_up` → `received` → `refunded`), `refundAmount`, `history[]`, `createdAt`.
+
+### `reviews/{productId}_{uid}`
+`productId`, `userId`, `userName`, `rating` (1–5), `title`, `body`, `verifiedPurchase`, `status` (`pending`/`approved`/`rejected`), `moderatedAt`, `moderatedBy`, `createdAt`. One per customer per product.
+
+### `notifications/{dedupeKey | auto}`
+`to`, `userId`, `orderId`, `template`, `subject`, `status` (`queued`/`sent`/`skipped`/`failed`), `providerMessageId`, `error`, timestamps. The dedupe key stops the same email going twice.
+
+### `abandonedCarts`, `newsletter`, `supportTickets`, `adminUsers`
+Abandoned cart (one per reminder): `userId`, `items`, `cartUpdatedAt`, `emailStatus`, `at`. Newsletter: `email`, `consent`, `source`, `uid`, `createdAt`. Support ticket: `name`, `email`, `orderNumber`, `message`, `transcript` (chatbot hand-off), `uid`, `status`, `adminNote`, `createdAt`. Admin user: `email`, `role` (`owner`/`admin`), `grantedBy`, `createdAt`.
+
+### `rateLimits/{key}`
+`count`, `windowStart`, `expiresAt`. A TTL policy on `expiresAt` (in `firestore.indexes.json`) deletes old windows automatically.
+
+## Rate limits (per signed-in user unless noted)
+
+| Function | Limit |
+| --- | --- |
+| `createOrder` | 10 / minute |
+| `quoteOrder` | 60 / minute |
+| `validateCoupon` | 20 / minute |
+| `verifyPayment` | 20 / minute |
+| `retryPayment`, `cancelMyOrder` | 10 / minute |
+| `ensureProfile` | 10 / minute |
+| `requestReturn`, `submitReview` | 10 / hour |
+| `checkServiceability` | 30 / minute per client |
+| `subscribeNewsletter`, `contactSupport` | 5 / hour per client |
+| `supportChat` | 40 / 10 minutes per client |
+
+Firebase Authentication also applies its own limits to sign-in, SMS and email sending.

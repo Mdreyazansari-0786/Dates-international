@@ -52,9 +52,14 @@ export function requireAuth(req: CallableRequest<unknown>) {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in to continue.');
   return req.auth;
 }
-export function requireAdmin(req: CallableRequest<unknown>) {
+/**
+ * Admin = the `admin` custom claim AND a record in `adminUsers`. The claim lives in the ID token for up to an
+ * hour, so the registry check makes removing an admin take effect immediately (the rules do the same).
+ */
+export async function requireAdmin(req: CallableRequest<unknown>) {
   const a = requireAuth(req);
   if (a.token.admin !== true) throw new HttpsError('permission-denied', 'Admin access required.');
+  if (!(await db.collection('adminUsers').doc(a.uid).get()).exists) throw new HttpsError('permission-denied', 'Admin access has been removed.');
   return a;
 }
 

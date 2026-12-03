@@ -24,6 +24,8 @@ Cloud Functions (asia-south1, Node 22)
 
 ## Data model (Firestore)
 
+Full field-level schema, the mapping to the master plan's collection names, and the access table: **[SCHEMA.md](SCHEMA.md)**.
+
 | Collection | Written by | Notes |
 | --- | --- | --- |
 | `products` | admin (rules) | `published`, `gender`, `categoryId`, `price`/`salePrice`, `images[]`, `colours[]`, `sizes[]`, flags (`newArrival`, `featured`, `bestSeller`), `tags`, SEO fields. `ratingAvg`/`ratingCount`/`totalStock`/`soldCount` are **function-only**. |
@@ -60,7 +62,8 @@ The status machine lives in `shared/orderStatus.ts` (`ORDER_TRANSITIONS`). Every
 - The provider sits behind an interface (`functions/src/lib/shipping.ts`), so another aggregator can be added later.
 
 ## Security model
-- **Admin = Firebase custom claim** `admin: true` (and `owner: true` for the store owner). Every admin callable calls `requireAdmin` on the server. Firestore and Storage rules check `request.auth.token.admin`. The UI check is only a convenience. Only the owner can grant or revoke admin (`setAdminRole`).
+- **Admin = Firebase custom claim** `admin: true` **plus** a record in `adminUsers/{uid}` (`owner: true` marks the store owner). Every admin callable (`requireAdmin`), the Firestore rules and the Storage rules check both, so removing an admin takes effect immediately rather than when their token expires (up to an hour); removal also revokes their sessions. The admin UI makes the same check, but it is only a convenience. Only the owner can grant or revoke admin (`setAdminRole`).
+- **Rate limits** on every customer callable (see [SCHEMA.md](SCHEMA.md#rate-limits-per-signed-in-user-unless-noted)). Storage accepts only JPEG/PNG/WebP/AVIF images and MP4/WebM video (no SVG).
 - Customers cannot write orders, payments, refunds, shipments, stock, coupons or system counters (rules tests cover this).
 - Secrets (`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, Shiprocket credentials, `EMAIL_API_KEY`) are **Cloud Functions secrets** (Secret Manager). Nothing secret is in `VITE_*` variables or in the repository.
 - No card data ever touches DATES servers (Razorpay Checkout is hosted).
