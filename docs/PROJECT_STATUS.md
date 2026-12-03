@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 2 — Images: ✅ complete** and **Phase 3 — Homepage: ✅ complete (local)** (see sections 7 and 8). Waiting for owner review before Phase 4.
+Current phase: **Phase 4 — Shopping: ✅ complete (local)** (see section 9). Phases 2 and 3 are complete (sections 7 and 8). Waiting for owner review before Phase 5.
 
 ---
 
@@ -82,7 +82,7 @@ No build or runtime errors were found. The problems are the ones below.
 | G6 | No hero video and no `public/videos/` folder. The 3D hero shows mannequins. | 3 |
 | G7 | Hero copy is not the required "DATES / DEFINE YOUR STYLE. / Discover the latest collection." (it comes from editable settings). | 3 |
 | G8 | Homepage order and sections differ from the required 12. There are extra "Trending", "Seasonal" and "Instagram" sections. The Instagram section links to a placeholder profile, which breaks the rule on non-functional links. | 3 |
-| G9 | Product type **Capri** is missing; the other nine types exist. | 4 |
+| G9 | ~~Product type **Capri** is missing~~ Fixed in Phase 4: Capri exists (hidden until it has a product) and the admin can now add products to hidden types. | 4 |
 | G10 | Collection names differ from the plan's list. `inventory` = `productVariants` + `inventoryMovements`, `shipping` = `shipments`, `websiteSettings` = `settings`. | 5 (see D4) |
 | G11 | Razorpay, Shiprocket, email, Google sign-in and phone OTP have never been tested with real credentials | 6, 7 (⛔) |
 | G12 | No Shiprocket reverse-pickup (return) automation; returns are tracked by admin status | 7 |
@@ -203,6 +203,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. Photos were first blocked (stock sites refuse automated searching), then **unblocked by the owner's Google Drive folder of DATES photos**. |
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
+| 2026-12-03 | 4 — Shopping | Audit against the plan; 6 bugs fixed (see section 9); 5 new server tests (31 total) and a 13-check browser test of the customer flow (`npm run e2e`). All pass. |
 
 ---
 
@@ -243,6 +244,42 @@ Browser check (Playwright, emulators): home, shop, product page and admin pages 
 | Safari / iOS autoplay | 🧪 Not tested | Only Chromium is available here; the video is muted + playsInline, which iOS requires |
 
 Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwright desktop + mobile + reduced-motion screenshots ✅.
+
+## 9. Phase 4 — Shopping: status
+
+### Checked against the master plan
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Categories Men / Women / Kids | ✅ | |
+| Product types: jackets, hoodies, shirts, t-shirts, caps, windcheaters, cord sets, jeans, pants, capri | ✅ | All exist as subcategories. Types with no DATES photo yet are hidden until their first published product (see fix 1). |
+| Product fields: name, description, SKU, price, sale price, category, sizes, colours, images, stock, variants, status, SEO title and description | ✅ | Stock is per size/colour variant |
+| Product page: main image, gallery, zoom, size, colour, quantity, live stock, add to bag, buy now, wishlist, description, reviews, related | ✅ | Plus PIN-code delivery check and recently viewed |
+| Sold-out or unavailable sizes cannot be added | ✅ Tested | Server refuses too (fix 2 closes the last browser gap) |
+| Bag: add, remove, quantity, change size and colour, coupon, subtotal, delivery, discount, payable total | ✅ Tested | |
+| Bag saved for signed-in customers | ✅ Tested | Stored in Firestore `carts/{uid}`; a guest bag is merged in at sign-in |
+| Prices and discounts validated on the server | ✅ Tested | The server prices every line from the database. Client-sent prices, totals, statuses and user ids are dropped (new test). The current price applies even if it changed after the item went in the bag (new test). |
+| Checkout: contact, mobile and email, address, PIN-code check, delivery option, coupon, summary, payment choice, place order | ✅ Tested | |
+| Prepaid and Cash on Delivery | ✅ Tested (test double) | Online payment goes through the local Razorpay test double. The order is marked paid only after the server verifies it; a failed payment never is. Real Razorpay test keys are Phase 6 (⛔ keys needed). |
+
+### Bugs found and fixed
+
+1. **Capri and the other hidden types could not be used.** The admin product editor only listed visible categories, so no product could be added to a hidden type. It now lists them all, marked as hidden. Saving a published product into a hidden type makes it visible in the shop.
+2. **The bag could exceed stock.** The product page and wishlist did not count what was already in the bag (3 in the bag + 3 more with 4 in stock = 6). Adding is now capped at stock minus what is in the bag, and the page says when you already have all of it.
+3. **Profiles were not created for Google, phone or returning sign-ins.** The app sent `name: null` and the server rejected it, so those customers had no profile and their addresses were silently not saved. Both sides are fixed, with a regression test.
+4. **Everything looked sold out while stock loaded.** The product page and the bag's size list showed every size struck through as "sold out" until stock data arrived. They now show "Checking availability…" instead.
+5. **An invalid coupon could not be removed at checkout**, which blocked the order. A "Remove code" link now appears next to the error.
+6. **The product page promised same/next-day delivery**, which breaks the Phase 7 rule. It now points to the courier's estimate for the customer's PIN code. The bag drawer's Checkout button is now also disabled while an item is sold out, matching the bag page.
+
+### Tests
+
+- `npm run test:int` / `npm test`: **31 integration tests pass** (5 new: client-sent prices ignored, current DB price charged, unpublished/disabled/mismatched items and bad quantities refused, duplicate lines merged before the stock check, profile created with null fields).
+- `npm run e2e`: **13 browser checks pass** (Playwright, against the emulators) covering sold-out and disabled sizes, quantity caps, a stock drop while in the bag, sign-in keeping the bag, invalid coupon, COD order (DB price, stock reserved), saved address, failed payment (not paid), successful payment (paid only after server check).
+
+### Not tested here
+
+- Real Razorpay test mode (Phase 6, needs keys), real Shiprocket rates and serviceability (Phase 7, needs an account), Google and phone sign-in against a real Firebase project (Phase 5).
+- Safari and Firefox; only Chromium is available in this environment.
 
 ### (Resolved) How photography was unblocked
 

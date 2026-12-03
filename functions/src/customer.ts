@@ -9,8 +9,9 @@ import { EMAIL_RE, ORDER_STATUS_LABEL, formatINR, effectivePrice, type Order, ty
 export const ensureProfile = onCall({ region: REGION, secrets: EMAIL_SECRETS }, async (req) => {
   const auth = requireAuth(req);
   const d = parse(z.object({
-    name: z.string().trim().max(80).optional(),
-    marketingConsent: z.boolean().optional(),
+    // nullish: the callable SDK sends undefined fields as null (e.g. Google or phone sign-in with no pending signup name)
+    name: z.string().trim().max(80).nullish(),
+    marketingConsent: z.boolean().nullish(),
   }), req.data ?? {});
   const ref = db.collection('users').doc(auth.uid);
   const email = (auth.token.email as string | undefined) ?? null;

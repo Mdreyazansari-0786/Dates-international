@@ -28,10 +28,11 @@ import { BrandMark } from '@/components/media/BrandMark';
 export default function ProductPage() {
   const { slug = '' } = useParams();
   const [product, setProduct] = useState<P | null | undefined>(undefined);
-  const [variants, setVariants] = useState<ProductVariant[]>([]);
+  const [variants, setVariants] = useState<ProductVariant[] | null>(null); // null = stock still loading
   useEffect(() => {
     let live = true;
     setProduct(undefined);
+    setVariants(null);
     getProductBySlug(slug).then(async (p) => {
       if (!live) return;
       setProduct(p);
@@ -44,7 +45,9 @@ export default function ProductPage() {
   return <ProductView key={product.id} p={product} variants={variants} />;
 }
 
-function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
+function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[] | null }) {
+  const stockLoading = loaded === null;
+  const variants = loaded ?? [];
   const cart = useCart();
   const wl = useWishlist();
   const toast = useToast();
@@ -61,12 +64,21 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
   const variant = size ? variantFor(size) : undefined;
   const stock = variant?.stock ?? 0;
   const colourStock = variants.filter((v) => v.colour === colour).reduce((s, v) => s + v.stock, 0);
-  useEffect(() => { setQty((q) => Math.max(1, Math.min(q, stock || 1))); }, [stock]);
+  // Units of this exact size/colour already in the bag: never let the bag exceed live stock (or the 10-per-line cap).
+  const inBag = variant ? cart.items.find((i) => i.variantId === variant.id)?.qty ?? 0 : 0;
+  const addable = Math.max(0, Math.min(10, stock) - inBag);
+  const maxedOut = Boolean(size && stock > 0 && addable <= 0);
+  useEffect(() => { setQty((q) => Math.max(1, Math.min(q, addable || 1))); }, [addable]);
 
   const add = (buyNow: boolean) => {
     if (!size || !variant) { setSizeError(true); return; }
     if (stock <= 0) return;
-    cart.add({ productId: p.id, variantId: variant.id, qty });
+    if (addable <= 0) {
+      if (buyNow) nav('/checkout');
+      else toast(`Your bag already has the most we can sell you in ${size}.`, 'error');
+      return;
+    }
+    cart.add({ productId: p.id, variantId: variant.id, qty: Math.min(qty, addable) });
     if (buyNow) nav('/checkout');
     else { cart.setDrawerOpen(true); toast(`${p.name} added to your bag`, 'ok'); }
   };
@@ -104,7 +116,7 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
             <div className="mt-2 flex flex-wrap gap-2.5">
               {p.colours.map((c) => (
                 <button key={c.key} type="button" onClick={() => { setColour(c.name); setSize(p.sizes.length === 1 ? p.sizes[0] : null); }} aria-pressed={colour === c.name} aria-label={c.name} title={c.name}
-                  className={cx('h-9 w-9 rounded-full border transition', colour === c.name ? 'ring-1 ring-ink ring-offset-2' : 'border-black/15 hover:scale-110')} style={{ background: c.hex }} />
+                  className={cx('h-9 w-9 rounded-full border transition-transform duration-150 ease-luxe', colour === c.name ? 'ring-1 ring-ink ring-offset-2' : 'border-black/15 hover:scale-110')} style={{ background: c.hex }} />
               ))}
             </div>
           </fieldset>
@@ -117,7 +129,7 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
             <div className="mt-2 flex flex-wrap gap-2">
               {p.sizes.map((s) => {
                 const v = variantFor(s);
-                const out = !v || v.stock <= 0;
+                const out = !stockLoading && (!v || v.stock <= 0);
                 return (
                   <button key={s} type="button" onClick={() => { setSize(s); setSizeError(false); }} aria-pressed={size === s}
                     aria-label={`${s}${out ? ' — sold out' : v && v.stock <= 3 ? ` — only ${v.stock} left` : ''}`}
@@ -131,29 +143,30 @@ function ProductView({ p, variants }: { p: P; variants: ProductVariant[] }) {
           </fieldset>
 
           <div className="mt-5 min-h-[22px] text-[13px]" aria-live="polite">
-            {variants.length === 0 ? <span className="text-smoke">Checking availability…</span>
+            {stockLoading ? <span className="text-smoke">Checking availability…</span>
               : colourStock <= 0 ? <span className="text-sale">Sold out in {colour}</span>
               : !size ? <span className="text-smoke">Select a size to see availability</span>
               : stock <= 0 ? <span className="text-sale">Sold out in {size}. Try another size or colour.</span>
-              : stock <= 5 ? <span className="font-medium text-sale">Only {stock} left — order soon</span>
+              : maxedOut ? <span className="text-smoke">All {inBag} available in {size} {inBag === 1 ? 'is' : 'are'} in your bag</span>
+              : stock <= 5 ? <span className="font-medium text-sale">Only {stock} left{inBag ? ` (${inBag} in your bag)` : ''} — order soon</span>
               : <span className="text-ok">In stock · ships from Ludhiana</span>}
           </div>
 
           <div className="mt-5 flex items-center gap-3">
-            <QtyStepper value={qty} onChange={setQty} max={Math.max(1, Math.min(10, stock))} />
-            <button type="button" className="btn-dark flex-1" onClick={() => add(false)} disabled={Boolean(size && stock <= 0) || colourStock <= 0}>
-              {size && stock <= 0 ? 'Sold out' : 'Add to bag'}
+            <QtyStepper value={qty} onChange={setQty} max={Math.max(1, addable)} />
+            <button type="button" className="btn-dark flex-1" onClick={() => add(false)} disabled={stockLoading || Boolean(size && stock <= 0) || colourStock <= 0 || maxedOut}>
+              {!stockLoading && size && stock <= 0 ? 'Sold out' : maxedOut ? 'In your bag' : 'Add to bag'}
             </button>
             <button type="button" onClick={() => { const on = wl.toggle(p.id); toast(on ? 'Saved to wishlist' : 'Removed from wishlist'); }} aria-pressed={wl.has(p.id)} aria-label={wl.has(p.id) ? 'Remove from wishlist' : 'Save to wishlist'} className="grid h-12 w-12 place-items-center border border-line hover:border-ink">
               <IconHeart filled={wl.has(p.id)} />
             </button>
           </div>
-          <button type="button" className="btn-outline mt-3 w-full" onClick={() => add(true)} disabled={Boolean(size && stock <= 0) || colourStock <= 0}>Buy now</button>
+          <button type="button" className="btn-outline mt-3 w-full" onClick={() => add(true)} disabled={stockLoading || Boolean(size && stock <= 0) || colourStock <= 0}>Buy now</button>
 
           <PincodeCheck />
 
           <ul className="mt-6 space-y-3 border-y border-line py-5 text-[13px]">
-            <li className="flex gap-3"><IconTruck size={18} /> Free shipping over ₹1,999 · same/next-day in select Ludhiana PIN codes</li>
+            <li className="flex gap-3"><IconTruck size={18} /> Free shipping over ₹1,999 · check your PIN code for the courier's delivery estimate</li>
             <li className="flex gap-3"><IconReturn size={18} /> Easy 15-day returns on unworn items</li>
             <li className="flex gap-3"><IconShield size={18} /> Secure payments: UPI, cards, net banking or Cash on Delivery</li>
           </ul>

@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import type { ColourOption, Gender, Product, ProductImage, ProductVariant } from '@shared';
+import type { Category, ColourOption, Gender, Product, ProductImage, ProductVariant } from '@shared';
 import { slugify } from '@shared';
 import { db, errorMessage, storage } from '@/lib/firebase';
 import { clearCatalogCache } from '@/lib/catalog';
-import { useSite } from '@/context/Settings';
 import { useToast } from '@/context/Toast';
 import { adminApi } from './adminApi';
 import { AdminPage, Field, Panel, btn, btnDanger, btnGhost, inputCls, toPaise, toRupees } from './ui';
@@ -24,7 +23,11 @@ export default function ProductEditor() {
   const isNew = id === 'new';
   const nav = useNavigate();
   const toast = useToast();
-  const { categories } = useSite();
+  // All subcategories, hidden ones included: a hidden type (e.g. Capri before its first product) must be choosable here.
+  const [categories, setCategories] = useState<Category[]>([]);
+  useEffect(() => {
+    getDocs(collection(db, 'categories')).then((s) => setCategories(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Category, 'id'>) }) as Category).sort((a, b) => a.order - b.order)));
+  }, []);
   const [f, setF] = useState<Form>(blank);
   const [priceStr, setPriceStr] = useState('');
   const [saleStr, setSaleStr] = useState('');
@@ -72,8 +75,16 @@ export default function ProductEditor() {
       };
       if (isNew) await setDoc(doc(db, 'products', productId), { ...data, ratingAvg: 0, ratingCount: 0, totalStock: 0, soldCount: 0, createdAt: Date.now() });
       else await updateDoc(doc(db, 'products', productId), data);
+      // Publishing into a hidden category makes that category visible in the shop navigation.
+      const cat = categories.find((c) => c.id === f.categoryId);
+      let shown = '';
+      if (f.published && cat && cat.active === false) {
+        await updateDoc(doc(db, 'categories', cat.id), { active: true });
+        setCategories((cs) => cs.map((c) => (c.id === cat.id ? { ...c, active: true } : c)));
+        shown = ` · ${cat.name} is now visible in the shop`;
+      }
       clearCatalogCache();
-      toast('Product saved', 'ok');
+      toast(`Product saved${shown}`, 'ok');
       if (isNew) nav(`/admin/products/${productId}`, { replace: true });
     } catch (e2) { toast(errorMessage(e2), 'error'); } finally { setBusy(false); }
   };
@@ -134,7 +145,7 @@ export default function ProductEditor() {
               <Field label="SKU (style code)"><input className={inputCls} value={f.sku} onChange={(e) => set('sku', e.target.value)} maxLength={40} /></Field>
               <Field label="URL slug" hint={`/product/${slugify(f.slug || `${f.name}-${f.gender}`)}`}><input className={inputCls} value={f.slug} onChange={(e) => set('slug', e.target.value)} placeholder="auto from name" /></Field>
               <Field label="Gender"><select className={inputCls} value={f.gender} onChange={(e) => { set('gender', e.target.value as Gender); set('categoryId', ''); }}><option value="women">Women</option><option value="men">Men</option><option value="kids">Kids</option></select></Field>
-              <Field label="Category"><select className={inputCls} value={f.categoryId} onChange={(e) => set('categoryId', e.target.value)}><option value="">Choose…</option>{subcats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+              <Field label="Category"><select className={inputCls} value={f.categoryId} onChange={(e) => set('categoryId', e.target.value)}><option value="">Choose…</option>{subcats.map((c) => <option key={c.id} value={c.id}>{c.name}{c.active === false ? ' (hidden until it has a published product)' : ''}</option>)}</select></Field>
               <Field label="Material"><input className={inputCls} value={f.material} onChange={(e) => set('material', e.target.value)} /></Field>
               <Field label="Regular price (₹)"><input className={inputCls} inputMode="decimal" value={priceStr} onChange={(e) => setPriceStr(e.target.value)} /></Field>
               <Field label="Sale price (₹, optional)"><input className={inputCls} inputMode="decimal" value={saleStr} onChange={(e) => setSaleStr(e.target.value)} /></Field>

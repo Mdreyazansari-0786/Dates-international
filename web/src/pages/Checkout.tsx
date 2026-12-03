@@ -230,7 +230,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
             <button className="btn-dark btn-sm h-11">Apply</button>
           </form>
           {cart.couponCode && quote && !quote.couponError && <p className="flex justify-between text-[13px] text-ok"><span>✓ {cart.couponCode} applied</span><button type="button" className="link text-smoke" onClick={() => { cart.setCouponCode(null); setCouponInput(''); }}>Remove</button></p>}
-          {quote?.couponError && <p role="alert" className="text-[13px] text-sale">{quote.couponError}</p>}
+          {quote?.couponError && <p role="alert" className="flex justify-between gap-3 text-[13px] text-sale"><span>{quote.couponError}</span><button type="button" className="link shrink-0 text-smoke" onClick={() => { cart.setCouponCode(null); setCouponInput(''); }}>Remove code</button></p>}
           <dl className="space-y-2.5 border-t border-line pt-5 text-[14px]">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(pricing?.subtotal ?? subtotal)}</dd></div>
             {pricing && pricing.discount > 0 && <div className="flex justify-between text-ok"><dt>Discount</dt><dd>−{formatINR(pricing.discount)}</dd></div>}

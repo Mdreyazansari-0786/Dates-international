@@ -63,6 +63,59 @@ describe('checkout — COD', () => {
     await expect(c.call('createOrder', codOrder([{ productId: p.id, variantId: p.variants[0], qty: 1 }], { address: { ...address, pincode: '12' } }))).rejects.toThrow(/PIN/);
   });
 
+  it('ignores prices, totals and statuses sent by the client', async () => {
+    const c = await newClient();
+    const p = await makeProduct({ price: 150000, stock: [3] });
+    const tampered = codOrder([{ productId: p.id, variantId: p.variants[0], qty: 1, unitPrice: 100, lineTotal: 100 } as never], {
+      pricing: { subtotal: 100, discount: 0, shipping: 0, codFee: 0, total: 100 }, total: 100,
+      paymentStatus: 'paid', status: 'delivered', userId: 'someone-else',
+    });
+    const quote = await c.call<any>('quoteOrder', { items: [{ productId: p.id, variantId: p.variants[0], qty: 1 }], shippingMethod: 'standard', paymentMethod: 'cod' });
+    const r = await c.call<any>('createOrder', tampered);
+    const o = await orderDoc(r.orderId);
+    expect(o.items[0].unitPrice).toBe(150000);
+    expect(o.pricing.subtotal).toBe(150000);
+    expect(o.pricing.total).toBe(o.pricing.subtotal - o.pricing.discount + o.pricing.shipping + o.pricing.codFee);
+    expect(o.pricing).toEqual(quote.pricing); // checkout summary and the order agree
+    expect(o.paymentStatus).toBe('cod_pending');
+    expect(o.status).toBe('cod_confirmed');
+    expect(o.userId).toBe(c.uid);
+  });
+
+  it('charges the current database price, not the price when the item was added', async () => {
+    const c = await newClient();
+    const p = await makeProduct({ price: 150000, stock: [3] });
+    const items = [{ productId: p.id, variantId: p.variants[0], qty: 1 }];
+    const before = await c.call<any>('quoteOrder', { items, shippingMethod: 'standard', paymentMethod: 'cod' });
+    expect(before.pricing.subtotal).toBe(150000);
+    await adb.collection('products').doc(p.id).update({ price: 180000 });
+    const r = await c.call<any>('createOrder', codOrder(items));
+    expect((await orderDoc(r.orderId)).pricing.subtotal).toBe(180000);
+  });
+
+  it('refuses unpublished products, disabled sizes, mismatched variants and bad quantities', async () => {
+    const c = await newClient();
+    const a = await makeProduct({ stock: [5, 5] });
+    const b = await makeProduct({ stock: [5] });
+    await adb.collection('productVariants').doc(a.variants[1]).update({ active: false });
+    await expect(c.call('createOrder', codOrder([{ productId: a.id, variantId: a.variants[1], qty: 1 }]))).rejects.toThrow(/no longer available/);
+    await expect(c.call('createOrder', codOrder([{ productId: a.id, variantId: b.variants[0], qty: 1 }]))).rejects.toThrow(/no longer available/);
+    for (const qty of [0, -1, 11, 1.5]) await expect(c.call('createOrder', codOrder([{ productId: a.id, variantId: a.variants[0], qty }]))).rejects.toThrow();
+    await adb.collection('products').doc(b.id).update({ published: false });
+    await expect(c.call('createOrder', codOrder([{ productId: b.id, variantId: b.variants[0], qty: 1 }]))).rejects.toThrow(/no longer available/);
+    await expect(c.call('quoteOrder', { items: [{ productId: b.id, variantId: b.variants[0], qty: 1 }], shippingMethod: 'standard', paymentMethod: 'cod' })).rejects.toThrow(/no longer available/);
+    expect(await stockOf(a.variants[0])).toBe(5);
+    expect(await stockOf(b.variants[0])).toBe(5);
+  });
+
+  it('merges duplicate lines of the same size before checking stock', async () => {
+    const c = await newClient();
+    const p = await makeProduct({ stock: [3] });
+    const line = { productId: p.id, variantId: p.variants[0], qty: 2 };
+    await expect(c.call('createOrder', codOrder([line, line]))).rejects.toThrow(/Only 3 left/);
+    expect(await stockOf(p.variants[0])).toBe(3);
+  });
+
   it('customer can cancel before dispatch and stock is restored', async () => {
     const c = await newClient();
     const p = await makeProduct({ stock: [4] });
@@ -304,5 +357,15 @@ describe('profile', () => {
     await updateDoc(doc(c.db, 'users', c.uid), { name: 'Riya K', updatedAt: Date.now() });
     await expect(updateDoc(doc(c.db, 'users', c.uid), { email: 'x@y.z' })).rejects.toThrow();
     expect((await getDoc(doc(c.db, 'users', c.uid))).data()!.name).toBe('Riya K');
+  });
+
+  it('ensureProfile accepts null fields (Google / phone sign-in with no signup name) and the address can then be saved', async () => {
+    const c = await newClient();
+    await adb.collection('users').doc(c.uid).delete();
+    expect((await c.call<any>('ensureProfile', { name: null, marketingConsent: null })).created).toBe(true);
+    const p = (await adb.collection('users').doc(c.uid).get()).data()!;
+    expect(p.marketingConsent).toBe(false);
+    await updateDoc(doc(c.db, 'users', c.uid), { addresses: [{ ...address, isDefault: true }], updatedAt: Date.now() });
+    expect((await adb.collection('users').doc(c.uid).get()).data()!.addresses).toHaveLength(1);
   });
 });

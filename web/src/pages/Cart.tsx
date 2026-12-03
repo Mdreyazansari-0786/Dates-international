@@ -94,11 +94,13 @@ function Line({ l }: { l: CartLine }) {
   const cart = useCart();
   const wl = useWishlist();
   const toast = useToast();
-  const [variants, setVariants] = useState<ProductVariant[]>([]);
-  useEffect(() => { if (l.product) getVariants(l.product.id).then(setVariants); }, [l.product]);
+  const [loaded, setVariants] = useState<ProductVariant[] | null>(null); // null = sizes still loading
+  useEffect(() => { if (l.product) getVariants(l.product.id, true).then(setVariants).catch(() => setVariants([])); }, [l.product]);
+  const variants = loaded ?? [];
   const p = l.product;
   const v = l.variant;
   const pick = (colour: string, size: string) => {
+    if (!loaded) return;
     const target = variants.find((x) => x.colour === colour && x.size === size);
     if (!target) return toast('That combination is not available.', 'error');
     if (target.stock <= 0) return toast(`${colour} / ${size} is sold out.`, 'error');
@@ -126,7 +128,7 @@ function Line({ l }: { l: CartLine }) {
             </label>
             <label className="text-[12px]"><span className="sr-only">Size</span>
               <select value={v.size} onChange={(e) => pick(v.colour, e.target.value)} className="h-9 border border-line bg-paper px-2">
-                {p.sizes.map((s) => { const sv = variants.find((x) => x.colour === v.colour && x.size === s); return <option key={s} value={s} disabled={!sv || sv.stock <= 0}>{s}{!sv || sv.stock <= 0 ? ' — sold out' : ''}</option>; })}
+                {p.sizes.map((s) => { const sv = variants.find((x) => x.colour === v.colour && x.size === s); const out = loaded !== null && s !== v.size && (!sv || sv.stock <= 0); return <option key={s} value={s} disabled={out}>{s}{out ? ' — sold out' : ''}</option>; })}
               </select>
             </label>
           </div>

@@ -50,7 +50,11 @@ function WishItem({ p }: { p: Product }) {
         </select>
       </label>
       <div className="mt-2 flex gap-2">
-        <button type="button" className="btn-dark btn-sm flex-1" disabled={!v || v.stock <= 0} onClick={() => { cart.add({ productId: p.id, variantId: vid, qty: 1 }); toast('Added to bag', 'ok'); cart.setDrawerOpen(true); }}>Add to bag</button>
+        <button type="button" className="btn-dark btn-sm flex-1" disabled={!v || v.stock <= 0} onClick={() => {
+          const inBag = cart.items.find((i) => i.variantId === vid)?.qty ?? 0;
+          if (!v || inBag >= Math.min(10, v.stock)) { toast('Your bag already has all we can sell you in this size.', 'error'); return; }
+          cart.add({ productId: p.id, variantId: vid, qty: 1 }); toast('Added to bag', 'ok'); cart.setDrawerOpen(true);
+        }}>Add to bag</button>
         <button type="button" className="btn-outline btn-sm" onClick={() => wl.remove(p.id)} aria-label={`Remove ${p.name}`}>✕</button>
       </div>
     </li>

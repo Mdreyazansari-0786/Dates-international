@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // First sign-in: create the profile server-side (also sends the welcome email once).
         const pendingConsent = sessionStorage.getItem('dates.signupConsent') === 'true';
         const pendingName = sessionStorage.getItem('dates.signupName') || undefined;
-        api.ensureProfile({ name: pendingName, marketingConsent: pendingConsent }).catch(() => {});
+        api.ensureProfile({ ...(pendingName ? { name: pendingName } : {}), marketingConsent: pendingConsent }).catch(() => {});
         sessionStorage.removeItem('dates.signupConsent');
         sessionStorage.removeItem('dates.signupName');
       }

@@ -10,7 +10,7 @@ import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 export function CartDrawer() {
   const cart = useCart();
   const { settings } = useSite();
-  const { lines, subtotal, loading } = useCartLines(cart.items);
+  const { lines, subtotal, loading, hasProblems } = useCartLines(cart.items);
   const nav = useNavigate();
   const remaining = Math.max(0, settings.freeShippingThreshold - subtotal);
   const close = () => cart.setDrawerOpen(false);
@@ -52,7 +52,8 @@ export function CartDrawer() {
           <div className="sticky bottom-0 space-y-3 border-t border-line bg-paper px-6 py-5">
             <div className="flex justify-between text-sm"><span>Subtotal</span><span className="font-medium">{formatINR(subtotal)}</span></div>
             <p className="text-[12px] text-smoke">Shipping, discounts and COD fee are calculated at checkout.</p>
-            <button type="button" className="btn-dark w-full" onClick={() => { close(); nav('/checkout'); }}>Checkout</button>
+            {hasProblems && <p role="alert" className="text-[13px] text-sale">Some items need attention before checkout.</p>}
+            <button type="button" className="btn-dark w-full" disabled={loading || hasProblems} onClick={() => { close(); nav('/checkout'); }}>Checkout</button>
             <button type="button" className="btn-outline w-full" onClick={() => { close(); nav('/cart'); }}>View bag</button>
           </div>
         </div>
