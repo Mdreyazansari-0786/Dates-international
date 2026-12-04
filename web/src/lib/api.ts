@@ -1,5 +1,12 @@
 // Typed client for the callable Cloud Functions. All money values are paise.
-import { callable } from './firebase';
+
+/** Callable function, loading the Firebase SDK the first time any function is called. */
+function callable<Req = unknown, Res = unknown>(name: string) {
+  return async (data?: Req): Promise<Res> => {
+    const fb = await import('./firebase');
+    return fb.callable<Req, Res>(name)(data);
+  };
+}
 import type { Address, CartItem, OrderPricing, PaymentMethod, ShippingMethod } from '@shared';
 
 export interface Serviceability {

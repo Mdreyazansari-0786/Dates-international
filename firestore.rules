@@ -82,12 +82,18 @@ service cloud.firestore {
       allow create, delete: if false; // created by ensureProfile
     }
 
+    function validCart(d) {
+      return d.items is list && d.items.size() <= 30 && nowish(d.updatedAt)
+        && (!('mergedGuests' in d) || (d.mergedGuests is list && d.mergedGuests.size() <= 20));
+    }
+
     match /carts/{uid} {
       allow read: if isUser(uid) || isAdmin();
-      allow create: if isUser(uid) && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
-        && request.resource.data.items is list && request.resource.data.items.size() <= 30 && nowish(request.resource.data.updatedAt);
-      allow update: if isUser(uid) && changed().hasOnly(['items', 'updatedAt'])
-        && request.resource.data.items is list && request.resource.data.items.size() <= 30 && nowish(request.resource.data.updatedAt);
+      // mergedGuests: ids of guest bags already merged into this account, so a guest bag is never added twice.
+      allow create: if isUser(uid) && request.resource.data.keys().hasOnly(['items', 'updatedAt', 'mergedGuests'])
+        && validCart(request.resource.data);
+      allow update: if isUser(uid) && changed().hasOnly(['items', 'updatedAt', 'mergedGuests'])
+        && validCart(request.resource.data);
       allow delete: if isUser(uid);
     }
 

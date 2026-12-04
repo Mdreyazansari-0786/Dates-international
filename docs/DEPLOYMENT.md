@@ -26,7 +26,7 @@ npm run install:all
 npm run typecheck
 npm test                            # 80 server, rules and integration tests on the emulators
 # with `npm run emulators:fresh`, `npm run seed`, `npm run mocks` and `npm run dev` running:
-npm run e2e && npm run e2e:auth && npm run e2e:shipping && npm run e2e:admin && npm run e2e:extras && npm run e2e:journey
+npm run e2e && npm run e2e:auth && npm run e2e:shipping && npm run e2e:admin && npm run e2e:extras && npm run e2e:journey && npm run e2e:defects
 npm run audit:site                  # broken links/images, sideways scrolling, errors, SEO tags, accessibility
 ```
 Then build and deploy:

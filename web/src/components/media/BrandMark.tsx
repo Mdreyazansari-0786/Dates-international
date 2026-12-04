@@ -8,7 +8,7 @@ export function BrandMark({ className }: { src?: string | null; className?: stri
   return (
     <img
       src="/brand/dates-badge-64.png"
-      srcSet="/brand/dates-badge-128.png 2x"
+      srcSet="/brand/dates-badge-128.webp 2x"
       alt=""
       aria-hidden
       width={32}

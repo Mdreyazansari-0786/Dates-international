@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/lib/firebase';
+import { SITE_URL } from '@/lib/env';
 import { useSite } from '@/context/Settings';
 
 /**

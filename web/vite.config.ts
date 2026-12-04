@@ -15,15 +15,8 @@ export default defineConfig({
   preview: { port: 4173, host: true },
   build: {
     target: 'es2022',
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          // Storage is admin-only (uploads), so it stays out of the storefront's firebase chunk.
-          if (id.includes('node_modules/@firebase/storage') || id.includes('node_modules/firebase/storage')) return 'firebase-storage';
-          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) return 'firebase';
-          if (id.includes('node_modules/gsap')) return 'gsap';
-        },
-      },
-    },
+    // No manual chunks: Rollup keeps the small Firestore "lite" reader (public catalogue) apart from the full
+    // SDK (sign-in, live bag, functions), which pages load on demand (see src/lib/session.ts). Storage is
+    // imported only by the admin panel, so it stays in the admin's own chunk.
   },
 });

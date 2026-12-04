@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { formatINR } from '@shared';
 import { api, type CreateOrderResult } from './api';
-import { errorMessage } from './firebase';
+import { errorMessage } from './errors';
 import { isEmulatorGateway, payWithRazorpay, simulateEmulatorPayment, type PayResult } from './razorpay';
 import { Modal } from '@/components/Modal';
 

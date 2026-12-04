@@ -26,6 +26,7 @@
     "e2e:admin": "node scripts/e2e-admin.mjs",
     "e2e:extras": "node scripts/e2e-extras.mjs",
     "e2e:journey": "node scripts/e2e-journey.mjs",
+    "e2e:defects": "node scripts/e2e-defects.mjs",
     "audit:site": "node scripts/audit-site.mjs"
   },
   "devDependencies": {

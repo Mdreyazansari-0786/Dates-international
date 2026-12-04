@@ -6,15 +6,21 @@ export const effectivePrice = (p: { price: number; salePrice: number | null }) =
 export const discountPercent = (p: { price: number; salePrice: number | null }) =>
   p.salePrice != null && p.salePrice < p.price ? Math.round(((p.price - p.salePrice) / p.price) * 100) : 0;
 
+// Creating a number formatter is slow (it showed up in mobile profiles of product grids), so make each one once.
+const inr = (decimals: boolean) => new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: decimals ? 2 : 0,
+  maximumFractionDigits: decimals ? 2 : 0,
+});
+let INR0: Intl.NumberFormat | null = null;
+let INR2: Intl.NumberFormat | null = null;
+
 export function formatINR(paise: number, opts: { decimals?: boolean } = {}): string {
   const rupees = paise / 100;
   const decimals = opts.decimals ?? !Number.isInteger(rupees);
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: decimals ? 2 : 0,
-    maximumFractionDigits: decimals ? 2 : 0,
-  }).format(rupees);
+  const f = decimals ? (INR2 ??= inr(true)) : (INR0 ??= inr(false));
+  return f.format(rupees);
 }
 
 export interface PricedLine {

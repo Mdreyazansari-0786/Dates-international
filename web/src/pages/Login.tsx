@@ -4,7 +4,9 @@ import {
   createUserWithEmailAndPassword, GoogleAuthProvider, RecaptchaVerifier, sendEmailVerification, sendPasswordResetEmail,
   signInWithEmailAndPassword, signInWithPhoneNumber, signInWithPopup, updateProfile, type ConfirmationResult,
 } from 'firebase/auth';
-import { auth, errorMessage, USE_EMULATORS } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
+import { USE_EMULATORS } from '@/lib/env';
+import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/context/Auth';
 import { Seo } from '@/components/Seo';
 import { cx } from '@/lib/util';

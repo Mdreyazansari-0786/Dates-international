@@ -48,6 +48,16 @@ describe('Firestore security rules', () => {
     await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now() })).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('the bag may record which guest bags were merged into it (a short list only)', async () => {
+    const a = await newClient();
+    await setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), mergedGuests: ['g1'] }, { merge: true });
+    await setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), mergedGuests: ['g1', 'g2'] }, { merge: true });
+    expect((await getDoc(doc(a.db, 'carts', a.uid))).data()!.mergedGuests).toEqual(['g1', 'g2']);
+    const tooMany = Array.from({ length: 21 }, (_, i) => `g${i}`);
+    await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), mergedGuests: tooMany }, { merge: true })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(setDoc(doc(a.db, 'carts', a.uid), { items: [], updatedAt: Date.now(), mergedGuests: 'g1' }, { merge: true })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
   it('admins manage catalogue but stock still goes through the audited function', async () => {
     const admin = await newClient({ admin: true });
     const p = await makeProduct({ stock: [3] });

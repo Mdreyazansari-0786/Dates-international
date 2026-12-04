@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { User } from 'firebase/auth';
 import { api } from '@/lib/api';
+import { loadFirebase, rememberSession } from '@/lib/session';
 import type { Address } from '@shared';
 
 export interface Profile {
@@ -39,36 +38,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setClaims({ admin: r.claims.admin === true, owner: r.claims.owner === true });
   };
 
-  useEffect(() => onAuthStateChanged(auth, async (u) => {
-    setUser(u);
-    await readClaims(u).catch(() => setClaims({}));
-    if (!u) { setProfile(null); setLoading(false); }
-  }), []);
+  // The Firebase SDK is loaded lazily (lib/session.ts): `loading` stays true until it has said who is signed in.
+  useEffect(() => {
+    let alive = true;
+    let unsub = () => {};
+    void loadFirebase().then((fb) => Promise.all([fb, import('firebase/auth')])).then(([{ auth }, { onAuthStateChanged }]) => {
+      if (!alive) return;
+      unsub = onAuthStateChanged(auth, async (u) => {
+        rememberSession(Boolean(u));
+        setUser(u);
+        await readClaims(u).catch(() => setClaims({}));
+        if (!u) { setProfile(null); setLoading(false); }
+      });
+    });
+    return () => { alive = false; unsub(); };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
     let ensured = false;
-    return onSnapshot(doc(db, 'users', user.uid), (s) => {
-      if (s.exists()) setProfile(s.data() as Profile);
-      else if (!ensured) {
-        ensured = true;
-        // First sign-in: create the profile server-side (also sends the welcome email once).
-        const pendingConsent = sessionStorage.getItem('dates.signupConsent') === 'true';
-        const pendingName = sessionStorage.getItem('dates.signupName') || undefined;
-        api.ensureProfile({ ...(pendingName ? { name: pendingName } : {}), marketingConsent: pendingConsent }).catch(() => {});
-        sessionStorage.removeItem('dates.signupConsent');
-        sessionStorage.removeItem('dates.signupName');
-      }
-      setLoading(false);
-    }, () => setLoading(false));
+    let alive = true;
+    let unsub = () => {};
+    void Promise.all([loadFirebase(), import('firebase/firestore')]).then(([{ db }, { doc, onSnapshot }]) => {
+      if (!alive) return;
+      unsub = onSnapshot(doc(db, 'users', user.uid), (s) => {
+        if (s.exists()) setProfile(s.data() as Profile);
+        else if (!ensured) {
+          ensured = true;
+          // First sign-in: create the profile server-side (also sends the welcome email once).
+          const pendingConsent = sessionStorage.getItem('dates.signupConsent') === 'true';
+          const pendingName = sessionStorage.getItem('dates.signupName') || undefined;
+          api.ensureProfile({ ...(pendingName ? { name: pendingName } : {}), marketingConsent: pendingConsent }).catch(() => {});
+          sessionStorage.removeItem('dates.signupConsent');
+          sessionStorage.removeItem('dates.signupName');
+        }
+        setLoading(false);
+      }, () => setLoading(false));
+    });
+    return () => { alive = false; unsub(); };
   }, [user]);
 
-  const value: AuthState = {
-    user, profile, loading,
-    isAdmin: claims.admin === true, isOwner: claims.owner === true,
-    signOut: () => fbSignOut(auth),
-    refreshClaims: () => readClaims(auth.currentUser, true),
-  };
+  const isAdmin = claims.admin === true;
+  const isOwner = claims.owner === true;
+  // Memoised so components that use the account only re-render when it actually changes.
+  const value = useMemo<AuthState>(() => ({
+    user, profile, loading, isAdmin, isOwner,
+    signOut: async () => {
+      const [{ auth }, { signOut }] = await Promise.all([loadFirebase(), import('firebase/auth')]);
+      await signOut(auth);
+    },
+    refreshClaims: async () => { const { auth } = await loadFirebase(); await readClaims(auth.currentUser, true); },
+  }), [user, profile, loading, isAdmin, isOwner]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

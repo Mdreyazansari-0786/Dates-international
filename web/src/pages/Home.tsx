@@ -10,7 +10,7 @@ import { Seo } from '@/components/Seo';
 import { IconArrow } from '@/components/Icons';
 import { listProducts, type ProductFilter } from '@/lib/catalog';
 import { useSite, subcategoriesOf } from '@/context/Settings';
-import { SITE_URL } from '@/lib/firebase';
+import { SITE_URL } from '@/lib/env';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { Tilt } from '@/components/motion/Tilt';
 import { Parallax } from '@/components/motion/Parallax';

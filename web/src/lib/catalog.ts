@@ -1,7 +1,7 @@
 import {
   collection, doc, getDoc, getDocs, limit as qLimit, orderBy, query, where, type QueryConstraint,
-} from 'firebase/firestore';
-import { db } from './firebase';
+} from 'firebase/firestore/lite';
+import { dbLite as db } from './db-lite';
 import { DEFAULT_SETTINGS, type Category, type Product, type ProductVariant, type Review, type SiteSettings } from '@shared';
 
 // Small in-memory cache so navigating back and forth does not refetch the same data.

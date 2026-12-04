@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useSite } from '@/context/Settings';
 import { HERO_VIDEO } from '@/config/imageAssets';
-import { gsap, EASE_OUT, reducedMotion } from '@/lib/motion';
+import { reducedMotion } from '@/lib/prefs';
 import { IconArrow, IconPlay } from '@/components/Icons';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+
+import { afterLoad } from '@/lib/idle';
 
 const SHOP = [
   { to: '/shop/men', label: 'Shop Men' },
@@ -21,12 +24,13 @@ const IconPause = ({ size = 16 }: { size?: number }) => (
  * - pause/play control (WCAG 2.2.2), and it pauses itself when scrolled out of view or the tab is hidden
  * - reduced motion: no autoplay, the poster still is shown with a play button
  * - smaller 540p encode on narrow screens or Save-Data
+ * - performance: the poster is a responsive AVIF/WebP image loaded first (it is the largest element on screen);
+ *   the film itself is only requested after the page has loaded (lib/idle.ts), so it never delays first paint
+ * - entrance and scroll drift are CSS animations (index.css: .hero-word, .hero-fade, .hero-media)
  */
 export function Hero() {
   const { settings } = useSite();
-  const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const media = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const userPaused = useRef(false);
@@ -41,58 +45,44 @@ export function Hero() {
     return Boolean(saveData || window.matchMedia('(max-width: 767px)').matches);
   });
   const src = small ? mobile : desktop;
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  // The film starts downloading on the first interaction or 2.5 s after load; the poster covers until then.
+  useEffect(() => afterLoad(() => setVideoSrc(src), 2500), [src]);
 
   // autoplay (unless reduced motion), pause when off-screen or tab hidden
   useEffect(() => {
     const v = video.current;
-    if (!v) return;
+    if (!v || !videoSrc) return;
     const tryPlay = () => { if (!userPaused.current && !reducedMotion()) v.play().catch(() => setPlaying(false)); };
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) tryPlay(); else v.pause(); }, { threshold: 0.2 });
     io.observe(v);
     const onVis = () => { if (document.hidden) v.pause(); else if (v.getBoundingClientRect().bottom > 0) tryPlay(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
-  }, []);
-
-  // entrance choreography + gentle scroll parallax on the film (background layer only)
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const ctx = gsap.context(() => {
-      if (reducedMotion()) {
-        gsap.from('[data-hero-fade]', { opacity: 0, duration: 0.4, ease: 'none', stagger: 0.05 });
-        return;
-      }
-      const tl = gsap.timeline({ defaults: { ease: EASE_OUT } });
-      tl.from('[data-hero-word]', { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.15)
-        .from('[data-hero-fade]', { opacity: 0, y: 16, duration: 0.8, stagger: 0.07 }, 0.45);
-      gsap.to(media.current, { yPercent: 12, scale: 1.06, ease: 'none', scrollTrigger: { trigger: el, start: 'top top', end: 'bottom top', scrub: 0.5 } });
-    }, el);
-    return () => ctx.revert();
-  }, []);
+  }, [videoSrc]);
 
   const toggle = () => {
     const v = video.current;
     if (!v) return;
+    if (!videoSrc) { userPaused.current = false; setVideoSrc(src); return; } // pressed play before the film was fetched
     if (v.paused) { userPaused.current = false; void v.play(); } else { userPaused.current = true; v.pause(); }
   };
 
   const words = settings.hero.title.split(/\s+/).filter(Boolean);
 
   return (
-    <section ref={root} className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
-      <div ref={media} className="absolute inset-0 will-change-transform">
-        <img src={poster} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+    <section className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
+      <div className="hero-media absolute inset-0">
+        <ResponsiveImage src={poster} alt="" sizes="100vw" priority className="absolute inset-0 h-full w-full object-cover" />
         <video
           ref={video}
           className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
           style={{ opacity: ready ? 1 : 0 }}
-          src={src}
-          poster={poster}
+          src={videoSrc ?? undefined}
           muted
           loop
           playsInline
-          preload="metadata"
+          preload={videoSrc ? 'auto' : 'none'}
           aria-hidden
           tabIndex={-1}
           onCanPlay={() => setReady(true)}
@@ -106,17 +96,17 @@ export function Hero() {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-black/10 to-transparent" />
 
       <div className="container-x relative flex h-full flex-col justify-end pb-6 md:pb-20">
-        <p data-hero-fade className="eyebrow mb-3 !text-champagne md:mb-5">{settings.hero.eyebrow}</p>
+        <p className="hero-fade eyebrow mb-3 !text-champagne md:mb-5">{settings.hero.eyebrow}</p>
         <h1 className="display max-w-4xl text-[48px] leading-[0.95] sm:text-[84px] lg:text-[120px]">
           {words.map((w, i) => (
             <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
-              <span data-hero-word className="inline-block">{w}{i < words.length - 1 ? ' ' : ''}</span>
+              <span className="hero-word inline-block" style={{ '--i': i } as CSSProperties}>{w}{i < words.length - 1 ? ' ' : ''}</span>
             </span>
           ))}
         </h1>
-        <p data-hero-fade className="mt-3 max-w-md text-[16px] md:mt-5 leading-relaxed text-white/85 md:text-[18px]">{settings.hero.subtitle}</p>
+        <p className="hero-fade mt-3 max-w-md text-[16px] md:mt-5 leading-relaxed text-white/85 md:text-[18px]" style={{ '--i': 1 } as CSSProperties}>{settings.hero.subtitle}</p>
 
-        <div data-hero-fade className="mt-6 grid max-w-xl grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 md:mt-9">
+        <div className="hero-fade mt-6 grid max-w-xl grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 md:mt-9" style={{ '--i': 2 } as CSSProperties}>
           <Link to={hero.ctaHref || '/collections/new'} className="btn-light group col-span-3 sm:col-auto">
             {hero.ctaLabel || 'Shop now'}
             <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />

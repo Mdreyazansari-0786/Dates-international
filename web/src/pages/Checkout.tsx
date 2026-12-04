@@ -8,7 +8,8 @@ import { useAuth } from '@/context/Auth';
 import { useSite } from '@/context/Settings';
 import { useCartLines } from '@/lib/useCartLines';
 import { api, type Quote, type Serviceability } from '@/lib/api';
-import { db, errorMessage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { usePayment } from '@/lib/usePayment';
 import { uid, cx } from '@/lib/util';
 import { track } from '@/lib/analytics';
@@ -17,6 +18,7 @@ import { Seo } from '@/components/Seo';
 import { Logo } from '@/components/Header';
 import { IconShield } from '@/components/Icons';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { CartSyncNotice } from '@/components/CartSyncNotice';
 
 export default function Checkout() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -26,7 +28,11 @@ export default function Checkout() {
   // mounted until the payment step has finished and we navigate away.
   const [inFlight, setInFlight] = useState(false);
   useEffect(() => { track('begin_checkout', { currency: 'INR', items: cart.items.map((i) => ({ item_id: i.variantId, quantity: i.qty })) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (authLoading || !cart.ready) return <div className="min-h-[60vh]" />;
+  if (authLoading) return <div className="min-h-[60vh]" />;
+  if (!cart.ready && !inFlight) {
+    // The saved bag must be confirmed by the server before anything is priced or paid for.
+    return <div className="container-x min-h-[60vh] py-24 text-center"><Seo title="Checkout" noindex /><h1 className="display text-3xl">Checkout</h1><CartSyncNotice page className="mt-8" /></div>;
+  }
   if (!cart.items.length && !inFlight) {
     return <div className="container-x py-24 text-center"><Seo title="Checkout" noindex /><h1 className="display text-3xl">Your bag is empty</h1><Link to="/" className="btn-dark mt-8">Continue shopping</Link></div>;
   }
@@ -114,6 +120,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
 
   const place = async () => {
     setFormErr('');
+    if (!cart.ready) return setFormErr('Your saved bag is still loading. Please wait a moment and try again.');
     if (!EMAIL_RE.test(email.trim())) return setFormErr('Please enter a valid email address.');
     if (!PHONE_RE.test(phone.trim())) return setFormErr('Please enter a valid 10-digit mobile number.');
     if (!address) return setFormErr('Please add a delivery address.');
@@ -243,7 +250,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
           <p className="text-[12px] text-smoke">Prices include GST. Totals are calculated by our server from current prices.</p>
           {quoteErr && <p role="alert" className="text-[13px] text-sale">{quoteErr}</p>}
           {formErr && <p role="alert" className="text-[13px] text-sale">{formErr}</p>}
-          <button type="button" className="btn-dark w-full" onClick={() => void place()} disabled={placing || loading || !pricing || Boolean(notServiceable)}>
+          <button type="button" className="btn-dark w-full" onClick={() => void place()} disabled={placing || loading || !pricing || Boolean(notServiceable) || (!cart.ready && !placing)}>
             {placing ? 'Placing order…' : paymentMethod === 'cod' ? `Place order · ${pricing ? formatINR(pricing.total) : ''}` : `Pay ${pricing ? formatINR(pricing.total) : ''}`}
           </button>
           <p className="text-center text-[12px] text-smoke">By placing your order you agree to our <Link to="/help/terms" className="link">terms</Link> and <Link to="/help/returns" className="link">returns policy</Link>.</p>

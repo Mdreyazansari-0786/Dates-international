@@ -68,3 +68,41 @@
 @media print {
   .no-print { display: none !important; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Motion without a JavaScript animation library (was GSAP). CSS animations run off the main thread,
+ * so the homepage stays responsive while it loads. Same curve as before (--ease-luxe = 0.23,1,0.32,1).
+ * Reduced motion: fades only, no movement.
+ * ------------------------------------------------------------------------------------------- */
+@keyframes hero-word { from { transform: translateY(110%); } }
+@keyframes hero-fade { from { opacity: 0; transform: translateY(16px); } }
+@keyframes fade-in { from { opacity: 0; } }
+.hero-word { animation: hero-word 1.1s var(--ease-luxe) both; animation-delay: calc(0.15s + var(--i, 0) * 0.08s); }
+.hero-fade { animation: hero-fade 0.8s var(--ease-luxe) both; animation-delay: calc(0.45s + var(--i, 0) * 0.07s); }
+
+/* Scroll-linked drift for the hero film and decorative image layers: browsers with scroll-driven
+   animations only (Chrome, Edge, Safari 26+); elsewhere they simply stay still. */
+@keyframes hero-drift { to { transform: translateY(12%) scale(1.06); } }
+@keyframes parallax-drift {
+  from { transform: translateY(calc(var(--parallax, 10) * -0.5%)); }
+  to { transform: translateY(calc(var(--parallax, 10) * 0.5%)); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-media { animation: hero-drift linear both; animation-timeline: scroll(root); animation-range: 0 100svh; }
+    .parallax-layer { animation: parallax-drift linear both; animation-timeline: view(); animation-range: cover; }
+  }
+}
+
+/* Editorial image reveal: the frame opens from the bottom edge while the image settles from a slight zoom. */
+.clip-reveal { clip-path: inset(18% 0 0 0); opacity: 0.001; transition: clip-path 1.1s var(--ease-luxe), opacity 1.1s var(--ease-luxe); }
+.clip-reveal > :first-child { transform: scale(1.08); transition: transform 1.4s var(--ease-luxe); }
+.clip-reveal[data-shown] { clip-path: inset(0 0 0 0); opacity: 1; }
+.clip-reveal[data-shown] > :first-child { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-word { animation: none; }
+  .hero-fade { animation: fade-in 0.4s linear both; animation-delay: calc(var(--i, 0) * 0.05s); }
+  .clip-reveal { clip-path: none; transition: opacity 0.4s linear; }
+  .clip-reveal > :first-child { transform: none; transition: none; }
+}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
-import { auth, db, errorMessage } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 

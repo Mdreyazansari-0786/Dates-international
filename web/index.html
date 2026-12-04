@@ -10,6 +10,17 @@
     <title>DATES — Premium Fashion for Men, Women &amp; Kids</title>
     <meta name="description" content="Shop DATES: premium, modern fashion for men, women and kids. Editorial essentials, denim, tailoring and more." />
     <!--/seo-->
+    <script>
+      // Homepage only: start fetching the hero poster (the largest thing on screen) before the app's JavaScript
+      // has loaded. Same AVIF files and sizes the page itself uses (Hero → ResponsiveImage), so nothing is fetched twice.
+      if (location.pathname === '/') {
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'image'; l.type = 'image/avif'; l.setAttribute('fetchpriority', 'high');
+        l.setAttribute('imagesrcset', [480, 800, 1200, 1600].map(function (w) { return '/images/banners/hero-poster-' + w + '.avif ' + w + 'w'; }).join(', '));
+        l.setAttribute('imagesizes', '100vw');
+        document.head.appendChild(l);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

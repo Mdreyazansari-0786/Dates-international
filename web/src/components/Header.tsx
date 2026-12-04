@@ -19,7 +19,7 @@ const GENDERS = [
 export function Logo({ light }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.png 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />
+      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />
       <span className={cx('text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>DATES</span>
     </span>
   );

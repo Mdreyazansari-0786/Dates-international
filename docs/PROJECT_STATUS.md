@@ -27,7 +27,7 @@ Audit date: 2026-12-03, at commit `eeffa94` on `main`.
 | Layer | What is there | Verdict |
 | --- | --- | --- |
 | Monorepo | Root `package.json` with scripts; `web/`, `functions/`, `shared/`, `scripts/` | Keep |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, GSAP 3, Firebase JS SDK 12 (Three.js and React Three Fiber were removed in Phase 3) | Keep. Matches the required stack. |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, Firebase JS SDK 12 (GSAP removed after the final audit; motion is CSS) (Three.js and React Three Fiber were removed in Phase 3) | Keep. Matches the required stack. |
 | Backend | Firebase Cloud Functions v2 (Node 22, region asia-south1), firebase-admin 14, zod 4 for input validation | Keep |
 | Data | Cloud Firestore + Firebase Storage, with rules and composite indexes | Keep. Firebase, not MongoDB, as required. |
 | Payments | Razorpay: server order creation, HMAC signature check, payment fetch, webhook with event de-duplication, refunds, 30-min expiry + reconciliation | Keep. Never verified with real keys. |
@@ -551,7 +551,7 @@ Full results: [TESTING_REPORT.md](TESTING_REPORT.md).
 4. **Product page layout shift** of 0.30 (the footer showed first, then jumped down). Now 0.
 5. **Fonts from Google Fonts blocked the first paint.** Now served from the site (same fonts, open licence).
 6. **Product photo appeared late.** The server-rendered product page now preloads the right-sized photo and shows a responsive picture before the app starts.
-7. **Code size.** Scroll reveals use the browser's own animation (no GSAP), the homepage is its own bundle, Firebase Storage loads only in the admin panel. GSAP now loads only on the homepage and About page.
+7. **Code size.** Scroll reveals use the browser's own animation (no GSAP), the homepage is its own bundle, Firebase Storage loads only in the admin panel. (Later, after the final audit, GSAP was removed altogether: motion is now CSS.)
 
 ### Tests
 

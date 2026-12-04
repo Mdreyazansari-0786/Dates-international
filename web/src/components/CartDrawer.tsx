@@ -6,6 +6,7 @@ import { useCartLines } from '@/lib/useCartLines';
 import { Modal } from './Modal';
 import { QtyStepper } from './QtyStepper';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { CartSyncNotice } from './CartSyncNotice';
 
 export function CartDrawer() {
   const cart = useCart();
@@ -17,7 +18,9 @@ export function CartDrawer() {
 
   return (
     <Modal open={cart.drawerOpen} onClose={close} title={`Your bag (${cart.count})`} side="right">
-      {cart.items.length === 0 ? (
+      {cart.items.length === 0 && !cart.ready ? (
+        <div className="flex h-full flex-col items-center justify-center p-10"><CartSyncNotice page /></div>
+      ) : cart.items.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
           <p className="display text-2xl">Your bag is empty.</p>
           <button type="button" className="btn-dark" onClick={() => { close(); nav('/shop/women'); }}>Start shopping</button>
@@ -53,7 +56,8 @@ export function CartDrawer() {
             <div className="flex justify-between text-sm"><span>Subtotal</span><span className="font-medium">{formatINR(subtotal)}</span></div>
             <p className="text-[12px] text-smoke">Shipping, discounts and COD fee are calculated at checkout.</p>
             {hasProblems && <p role="alert" className="text-[13px] text-sale">Some items need attention before checkout.</p>}
-            <button type="button" className="btn-dark w-full" disabled={loading || hasProblems} onClick={() => { close(); nav('/checkout'); }}>Checkout</button>
+            <CartSyncNotice />
+            <button type="button" className="btn-dark w-full" disabled={loading || hasProblems || !cart.ready} onClick={() => { close(); nav('/checkout'); }}>Checkout</button>
             <button type="button" className="btn-outline w-full" onClick={() => { close(); nav('/cart'); }}>View bag</button>
           </div>
         </div>

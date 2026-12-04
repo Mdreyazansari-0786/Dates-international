@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { EMAIL_RE } from '@shared';
 
 export function Newsletter({ dark }: { dark?: boolean }) {

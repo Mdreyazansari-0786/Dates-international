@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import type { Address } from '@shared';
-import { db, errorMessage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 import { AddressForm, emptyAddress, formatAddress, validateAddress } from '@/components/AddressForm';

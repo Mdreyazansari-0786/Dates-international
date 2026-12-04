@@ -4,7 +4,7 @@ import { EMAIL_RE } from '@shared';
 import { Seo } from '@/components/Seo';
 import { SizeGuide } from '@/components/SizeGuide';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/context/Auth';
 import { useSite } from '@/context/Settings';
 import { cx } from '@/lib/util';

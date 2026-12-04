@@ -129,6 +129,8 @@ export function Listing({ products, loading, initialSort = 'new' }: { products: 
       <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
         <aside className="hidden lg:block" aria-label="Filters">{filters}</aside>
         <div>
+          {/* Keeps the heading outline in order (page h1 → products → each product's h3) for screen readers. */}
+          <h2 className="sr-only">Products</h2>
           {!loading && shown.length === 0 ? (
             <div className="py-24 text-center">
               <p className="display text-2xl">No products match these filters.</p>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { Product } from '@shared';
+import { possessive, type Product } from '@shared';
 import { listProducts } from '@/lib/catalog';
 import { useSite, subcategoriesOf } from '@/context/Settings';
 import { Listing, PageHead } from '@/components/Listing';
@@ -27,7 +27,7 @@ export default function Shop() {
 
   if (!valid || (loaded && sub && !category)) return <NotFound />;
   const g = genderLabel(gender);
-  const title = sub ? `${g}'s ${category?.name ?? ''}` : `${g}'s Clothing`;
+  const title = sub ? `${possessive(g)} ${category?.name ?? ''}` : `${possessive(g)} Clothing`;
   const crumbs = [{ name: 'Home', path: '/' }, { name: g, path: `/shop/${gender}` }, ...(sub && category ? [{ name: category.name, path: `/shop/${gender}/${sub}` }] : [])];
 
   return (

@@ -3,7 +3,8 @@
  * and is not part of the storefront bundle.
  */
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
-import { app, USE_EMULATORS } from './firebase';
+import { app } from './firebase';
+import { USE_EMULATORS } from './env';
 
 export const storage = getStorage(app);
 if (USE_EMULATORS) {

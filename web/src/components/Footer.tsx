@@ -3,6 +3,7 @@ import { Logo } from './Header';
 import { useSite } from '@/context/Settings';
 import { IconInstagram, IconFacebook, IconYoutube } from './Icons';
 import { CookieSettingsLink } from './ConsentBanner';
+import { openChat } from './ChatWidget';
 
 export function Footer() {
   const { settings } = useSite();
@@ -38,6 +39,7 @@ export function Footer() {
               <p className="mb-5 text-[11px] font-semibold uppercase tracking-[0.24em] text-champagne">{c.title}</p>
               <ul className="space-y-3 text-[14px] text-white/75">
                 {c.links.map(([label, href]) => <li key={href}><Link to={href} className="hover:text-white">{label}</Link></li>)}
+                {c.title === 'Help' && <li><button type="button" onClick={openChat} className="text-left hover:text-white">Chat with us</button></li>}
               </ul>
             </div>
           ))}

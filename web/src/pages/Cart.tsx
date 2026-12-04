@@ -9,11 +9,12 @@ import { useToast } from '@/context/Toast';
 import { useCartLines, type CartLine } from '@/lib/useCartLines';
 import { getVariants } from '@/lib/catalog';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/firebase';
+import { errorMessage } from '@/lib/errors';
 import { QtyStepper } from '@/components/QtyStepper';
 import { Seo } from '@/components/Seo';
 import { PageHead } from '@/components/Listing';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
+import { CartSyncNotice } from '@/components/CartSyncNotice';
 
 export default function Cart() {
   const cart = useCart();
@@ -45,6 +46,17 @@ export default function Cart() {
 
   const discount = coupon?.discount ?? 0;
   const ship = shippingFee(settings, subtotal - discount, 'standard');
+
+  if (!cart.items.length && !cart.ready) {
+    // Never show "empty" while the saved bag is still loading or failed to load.
+    return (
+      <div className="container-x py-24 text-center">
+        <Seo title="Your bag" noindex />
+        <h1 className="display text-4xl">Your bag</h1>
+        <CartSyncNotice page className="mt-8" />
+      </div>
+    );
+  }
 
   if (!cart.items.length) {
     return (
@@ -82,7 +94,8 @@ export default function Cart() {
           </dl>
           <p className="text-[12px] text-smoke">Final amount, including express delivery or COD fee if chosen, is confirmed at checkout.</p>
           {hasProblems && <p role="alert" className="text-[13px] text-sale">Some items need attention before checkout.</p>}
-          <button type="button" className="btn-dark w-full" disabled={loading || hasProblems} onClick={() => nav('/checkout')}>Proceed to checkout</button>
+          <CartSyncNotice />
+          <button type="button" className="btn-dark w-full" disabled={loading || hasProblems || !cart.ready} onClick={() => nav('/checkout')}>Proceed to checkout</button>
           <Link to="/" className="block text-center text-[13px] link">Continue shopping</Link>
         </aside>
       </div>

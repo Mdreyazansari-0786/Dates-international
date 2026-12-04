@@ -62,6 +62,7 @@ firestore.rules, storage.rules, firestore.indexes.json, firebase.json
 | `npm run build` | Build functions, build web, and copy the HTML shell used by the SEO function |
 | `npm test` | Build functions and run the integration suite inside a fresh emulator (`firebase emulators:exec`). Run `npm run mocks` first. |
 | `npm run test:int` | Run the integration suite against emulators that are already running |
+| `npm run e2e:defects` | Browser tests for the four defects fixed after the final audit: help-chat button never covers controls (3 widths), Kids' wording, the signed-in saved bag on slow and failed connections, and the docs (same prerequisites as `npm run e2e`) |
 | `npm run e2e:journey` | Browser test of a new customer's whole journey on a phone: register, sign in, browse, filter, sort, search, colour and size, coupon, COD order, confirmation, order progress (same prerequisites as `npm run e2e`) |
 | `npm run audit:site` | Crawls the site at phone, tablet and desktop width and reports broken links and images, sideways scrolling, errors, SEO gaps and accessibility problems (axe-core); writes `audit-report.json` (same prerequisites as `npm run e2e`) |
 | `npm run e2e:admin` | Browser test of the admin panel: products, photos, variants, stock, orders, shipping, payments, refunds, returns, categories, coupons, reviews, customers, reports, homepage banner and the media library (same prerequisites as `npm run e2e:shipping`) |

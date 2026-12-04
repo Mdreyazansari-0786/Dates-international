@@ -9,6 +9,8 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { readFileSync } from 'node:fs';
 import { GENDERS, SUBCATEGORIES, PRODUCTS, COUPONS } from './catalog.mjs';
+// Same rule as possessive() in shared/text.ts (this script runs in plain Node, so it cannot import the TypeScript).
+const possessive = (label) => (/s$/i.test(label) ? `${label}'` : `${label}'s`);
 
 // alt text for each photo comes from the licence list, so it describes what the photo actually shows
 const ALT = Object.fromEntries(JSON.parse(readFileSync(new URL('../assets-src/sources.json', import.meta.url), 'utf8')).map((e) => [e.id, e.alt]));
@@ -57,15 +59,15 @@ async function seed() {
     ops.push((b) => b.set(db.collection('categories').doc(g.id), {
       name: g.name, slug: g.id, gender: g.id, parentId: null, order: g.order, description: g.description,
       image: PRODUCTS.find((p) => p.gender === g.id)?.images[0].url ?? null, active: true, isDemo: true,
-      seoTitle: `${g.name}'s Clothing · DATES`, seoDescription: g.description,
+      seoTitle: `${possessive(g.name)} Clothing · DATES`, seoDescription: g.description,
     }));
     SUBCATEGORIES[g.id].forEach(([slug, name, active], i) => {
       const first = PRODUCTS.find((p) => p.gender === g.id && p.subcategory === slug);
       ops.push((b) => b.set(db.collection('categories').doc(`${g.id}-${slug}`), {
         name, slug, gender: g.id, parentId: g.id, order: i, active: Boolean(active && first), isDemo: true,
         image: first ? first.images[0].url : null,
-        description: `${g.name}'s ${name.toLowerCase()} by DATES.`,
-        seoTitle: `${g.name}'s ${name} · DATES`, seoDescription: `Shop ${g.name.toLowerCase()}'s ${name.toLowerCase()} at DATES — premium fabrics, modern fits, free shipping over ₹1,999.`,
+        description: `${possessive(g.name)} ${name.toLowerCase()} by DATES.`,
+        seoTitle: `${possessive(g.name)} ${name} · DATES`, seoDescription: `Shop ${possessive(g.name.toLowerCase())} ${name.toLowerCase()} at DATES — premium fabrics, modern fits, free shipping over ₹1,999.`,
       }));
     });
   }

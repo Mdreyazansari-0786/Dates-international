@@ -73,7 +73,7 @@ Coupon: `code`, `type` (`percent`/`fixed`), `value`, `description`, `minCartValu
 `name`, `email`, `phone`, `addresses[]` (`name`, `phone`, `line1`, `line2`, `landmark`, `city`, `state`, `pincode`, `country: 'IN'`, `isDefault`), `marketingConsent`, `createdAt`, `updatedAt`. Created by `ensureProfile` on first sign-in with any method.
 
 ### `carts/{uid}` and `wishlists/{uid}`
-Cart: `items[]` (`productId`, `variantId`, `qty` 1–10), `updatedAt`; server markers `convertedAt`, `recoverySentAt`. Wishlist: `productIds[]`, `updatedAt`. Guest bags live in the browser and are merged in at sign-in.
+Cart: `items[]` (`productId`, `variantId`, `qty` 1–10), `updatedAt`, `mergedGuests[]` (ids of guest bags already merged in, at most 20, so a guest bag is never added twice); server markers `convertedAt`, `recoverySentAt`. Wishlist: `productIds[]`, `updatedAt`. Guest bags live in the browser (with an id) and are merged in at sign-in, in one transaction.
 
 ### `orders/{orderId}`
 `orderNumber` (`DTyymmdd-XXXXX`), `userId`, `email`, `phone`, `items[]` (snapshot at purchase: `productId`, `variantId`, `sku`, `name`, `size`, `colour`, `image`, `categoryId`, `unitPrice`, `qty`, `lineTotal`), `pricing` (`subtotal`, `discount`, `shipping`, `codFee`, `total`), `coupon`, `shippingAddress`, `shippingMethod`, `paymentMethod` (`razorpay`/`cod`), `paymentStatus`, `status`, `statusHistory[]` (`status`, `at`, `note`, `by`), `razorpayOrderId`, `razorpayPaymentId`, `shipment` (summary), `stockReleased`, `needsAttention` (text for the admin), `attentionLog[]` (`flag`, `resolution`, `by`, `at`: written by `adminResolveAttention`), `idempotencyKey`, `createdAt`, `updatedAt`. Every price is computed on the server from `products`.

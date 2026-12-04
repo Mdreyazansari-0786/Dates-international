@@ -2,7 +2,7 @@
 // The browser never decides whether an order is paid: the response is sent to verifyPayment,
 // which checks the HMAC signature and re-fetches the payment from Razorpay server-side.
 import type { RazorpayHandoff } from './api';
-import { USE_EMULATORS } from './firebase';
+import { USE_EMULATORS } from './env';
 
 export type PayResult =
   | { status: 'success'; response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string } }
