@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-04 · **Code audited:** commit `caad2ca` (main), no changes made to the application during the audit.
 
+> **Update, 2026-12-04 (after the audit):** defects O1–O4 are fixed and phone speed was improved. See [Post-audit fixes](#post-audit-fixes-2026-12-04) at the end. The sections below are the audit as it was carried out on `caad2ca`; statuses changed by the fixes are marked *(fixed)*.
+
 ## How this audit was done
 
 Every result below comes from running the application during this audit, not from earlier reports or from reading code alone.
@@ -20,7 +22,7 @@ Every result below comes from running the application during this audit, not fro
 | 2 | Homepage hero video / 3D animation | **WORKING AND TESTED** (video; there is no 3D model animation, see notes) |
 | 3 | Men, Women and Kids categories | **WORKING AND TESTED** (17 planned subcategories have no products yet and are hidden) |
 | 4 | Product detail pages, size and colour selection | **WORKING AND TESTED** |
-| 5 | Add to bag, remove, quantity, wishlist | **WORKING AND TESTED** (one unexplained failure, see open issue O3) |
+| 5 | Add to bag, remove, quantity, wishlist | **WORKING AND TESTED** (one unexplained failure, see open issue O3 — *(fixed)*: slow and failed connections now tested) |
 | 6 | Checkout and address forms | **WORKING AND TESTED** (locally; real payment and courier steps under 8 and 9) |
 | 7 | Firebase Authentication and Firestore connected | **BLOCKED BY MISSING CREDENTIALS OR ASSETS** — works on the emulators; no real Firebase project is connected |
 | 8 | Razorpay payment integration implemented and tested | **BLOCKED BY MISSING CREDENTIALS OR ASSETS** — implemented and tested against a local stand-in only |
@@ -28,7 +30,7 @@ Every result below comes from running the application during this audit, not fro
 | 10 | Admin uploads product images and manages products | **WORKING AND TESTED** (Storage emulator) |
 | 11 | Admin views and processes orders | **WORKING AND TESTED** (shipping and refund steps against the stand-ins) |
 | 12 | Inventory updates correctly | **WORKING AND TESTED** |
-| 13 | Mobile and desktop layouts | **PARTIALLY WORKING** — layouts are correct at all three widths, but the floating chat button covers three controls, and phone speed is below target |
+| 13 | Mobile and desktop layouts | **PARTIALLY WORKING** — layouts are correct at all three widths, but the floating chat button covers three controls, and phone speed is below target. *(fixed: chat button tested at 390/768/1280 px; Lighthouse mobile now 81 / 81 / 89, see below. Still untested on real phones and Safari.)* |
 
 **Overall:** the store works end to end on the local test setup. It is **not live and not production-ready**: no real Firebase project, payment, courier or email account is connected, prices, sizes and stock are placeholders, and three small defects need fixing first.
 
@@ -116,10 +118,10 @@ Every result below comes from running the application during this audit, not fro
 
 | Ref | Defect | Severity |
 | --- | --- | --- |
-| O1 | Floating chat button covers the hero Kids button (phone), the hero pause button and the PIN "Check" button (desktop) | Medium |
-| O2 | "Kids's Clothing" / "Kids's Jackets" page titles and SEO titles | Low |
-| O3 | Signed-in bag showed empty at checkout once in ~19 runs; a failed bag connection is silently ignored | Medium (not reproduced) |
-| O4 | Out-of-date docs: TESTING.md still mentions a "3D hero"; `web/public/images/README.md` says "Waiting for photos" | Low |
+| O1 | Floating chat button covers the hero Kids button (phone), the hero pause button and the PIN "Check" button (desktop) | Medium — **fixed** |
+| O2 | "Kids's Clothing" / "Kids's Jackets" page titles and SEO titles | Low — **fixed** |
+| O3 | Signed-in bag showed empty at checkout once in ~19 runs; a failed bag connection is silently ignored | Medium (not reproduced) — **fixed** |
+| O4 | Out-of-date docs: TESTING.md still mentions a "3D hero"; `web/public/images/README.md` says "Waiting for photos" | Low — **fixed** |
 
 ## Missing features and missing inputs
 
@@ -136,13 +138,14 @@ Every result below comes from running the application during this audit, not fro
 10. Optional: a Google Analytics 4 measurement ID.
 
 **Development work still open:**
-- Fix O1–O4.
-- Phone speed (target Lighthouse 80): lighter catalogue loading and pre-rendered category pages.
+- ~~Fix O1–O4.~~ Done (see Post-audit fixes).
+- ~~Phone speed (target Lighthouse 80).~~ Reached on the local test setup (81 / 81 / 89); re-measure on the deployed site. Pre-rendered category pages would make the category page more robust (it ranged 77–81).
+- App Check (protection against scripted abuse of the database and functions) is not wired yet.
 - Testing on Safari/iPhone, Firefox and real Android phones, and a manual screen-reader pass.
 
 ## Recommended next steps (in order)
 
-1. **Fix the audit defects (no credentials needed, about half a day):**
+1. ~~**Fix the audit defects (no credentials needed, about half a day):**~~ **Done** (see Post-audit fixes):
    - move the chat button so it never covers page controls (O1);
    - fix the "Kids's" wording (O2);
    - make the signed-in bag wait for the saved bag and show a retry message if loading fails, instead of looking empty (O3);
@@ -154,6 +157,68 @@ Every result below comes from running the application during this audit, not fro
 4. **Shiprocket:** connect the account and run the 11-step checklist, including a real return pickup.
 5. **Email:** connect Resend with the domain and check every email in Gmail and Outlook.
 6. **Real catalogue:** enter real prices, sizes and stock in Admin, upload the remaining photos, add products for the hidden subcategories, then remove the demo catalogue (`npm run seed -- --purge-demo`).
-7. **Phone speed work**, then re-measure on staging.
+7. **Re-measure phone speed on staging** (Lighthouse mobile) and compare with the local figures below.
 8. **Device testing** (iPhone Safari, Android Chrome, Firefox) and a screen-reader pass; legal and GST review.
 9. **Go live:** switch Razorpay to live keys, final smoke test, set up monitoring and backups ([DEPLOYMENT.md §10](DEPLOYMENT.md)).
+
+## Post-audit fixes (2026-12-04)
+
+Commits `c61ca0a` and `f4c4391` on main. Same test setup as the audit (emulators, seeded demo catalogue, local Razorpay/Shiprocket stand-ins, Chromium). The design was not changed beyond what each fix needed.
+
+### Defects fixed
+
+| Ref | What was wrong | What changed | How it is tested |
+| --- | --- | --- | --- |
+| O1 | The floating help-chat button covered the hero Kids button, the hero pause button and the PIN "Check" button | The button checks its corner against every button, link and form field on the page. While it would cover one, it slides out of the way; it comes back when the spot has been clear for 250 ms. It never hides while the chat is open or while it has keyboard focus. Distance from the edges respects the iPhone safe area. A **Chat with us** link in the footer opens the chat from any page, so it is always reachable. The first check runs once the page has loaded. | `e2e:defects`: 8 pages × 5 scroll positions at 390, 768 and 1280 px, no control covered, ≥12 px from the edges; chat opens from the button and from the footer |
+| O2 | "Kids's Clothing", "Kids's Jackets" | One English possessive rule (`shared/text.ts`, also used by the seed): "Kids' …", "Men's …", "Women's …" in headings, page titles and stored SEO text | `e2e:defects`: headings, `<title>`, meta tags, and every stored category's SEO fields |
+| O3 | The signed-in bag could look empty if the saved bag was slow or failed to load | The bag now has three states: loading, ready, error. Only a snapshot confirmed by the server counts as loaded (an offline cache answer is ignored). After 12 s without one it shows **"We couldn't load your saved bag"** with **Try again**, which restarts the connection. Bag page, drawer and checkout show the state and keep checkout disabled until the bag is confirmed; placing an order also checks it. Changes made while loading are kept and applied on top of the saved bag. The guest bag is merged in one database transaction and its id is recorded (`carts.mergedGuests`, allowed by the rules), so it can never be added twice. A failed save no longer copies the bag into the guest bag (which could later merge back as duplicates). | `e2e:defects`: guest merge without duplicates; no second merge; reload and navigation; slow connection (6 s delay) shows "loading", never "empty", checkout blocked; a change made while loading is saved; failed connection shows the error with retry on the bag and on checkout (no pay button), and retry recovers. Rules test for `mergedGuests`. |
+| O4 | TESTING.md described a 3D hero; images README said "Waiting for photos" | Both rewritten: campaign film (desktop and phone encodes, poster), real photo counts per folder, the AVIF/WebP sizes and where admin uploads go | `e2e:defects`: no 3D claims; README counts match the folders; both video files exist |
+
+### Phone speed
+
+What was slowing phones down (from the Lighthouse traces and a CPU profile) and what changed:
+
+- **Animation library (GSAP)** used about 13 s of CPU time on the homepage in the throttled test. Removed: the same effects are now CSS (hero entrance, clip-path reveal, scroll drift). Scroll-linked drift uses CSS scroll-driven animations; browsers without them (Firefox, older Safari) show the image still.
+- **The full Firebase SDK (575 KB) loaded before anything appeared.** The public catalogue is now read with Firestore *lite*. The full SDK loads on demand: at once for anyone who has signed in on that browser before and on the bag, checkout, account, login and admin pages; otherwise on the visitor's first tap or scroll, or 8 s after load.
+- **Hero:** the poster is now a responsive AVIF/WebP image, preloaded on the homepage and loaded eagerly (it is the largest element). The 0.8 MB film is requested only on the first interaction or 2.5 s after load; the poster covers until then.
+- **Fonts:** only the Latin subset of Inter is loaded. The rupee sign alone had triggered an extra 83 KB font file; it now uses the device's own font.
+- Smaller fixes: WebP logo (33 KB → 8 KB), one shared price formatter instead of one per price, fewer re-renders of every product card when sign-in finishes, a hidden "Products" heading for screen readers on listing pages.
+
+**Lighthouse mobile scores.** Lighthouse 12 (its default mobile emulation and simulated slow 4G), headless Chromium, against the Firebase Hosting emulator serving the production build (`npm run build`) with the seeded catalogue, on this development container. Before = one run on commit `56361f4` (the audited code); after = three runs on the fixed code. These are local figures; the deployed site will differ (real network, CDN, real function cold starts).
+
+| Page | Before | After: performance (3 runs) | After: FCP / LCP / TBT (median run) | Accessibility, best practices, SEO |
+| --- | --- | --- | --- | --- |
+| Home `/` | 53 | **81** (80, 82, 81) | 2.2 s / 4.0 s / 220 ms | 100 / 100 / 100 |
+| Category `/shop/men` | 79 | **81** (81, 81, 77) | 2.2 s / 4.4 s / 130 ms | 100 / 100 / 100 |
+| Product `/product/heritage-varsity-jacket-men` | 62 | **89** (90, 89, 88) | 1.7 s / 3.5 s / 120 ms | 100 / 100 / 100 |
+
+The target of 80 is met on the median for all three pages; the category page dipped to 77 in one of three runs, so it sits close to the line. Its largest image can only be requested after the product list has loaded, which pre-rendering category pages would solve.
+
+### Tests run after the fixes
+
+| Suite | Result |
+| --- | --- |
+| `npm run typecheck` (web and functions) | Pass |
+| `npm run build` | Pass |
+| Server, rules and integration tests (`test:int`) | **81 / 81** (one new rules test for `mergedGuests`) |
+| `e2e` | 13 / 13 |
+| `e2e:auth` | 10 / 10 |
+| `e2e:shipping` | 6 / 6 |
+| `e2e:admin` | 24 / 24 |
+| `e2e:extras` | 12 / 12 after updating one step: the help-chat check failed on the first run because the floating button now correctly stays out of the way of the hero buttons, so the test opens the chat from the footer link instead |
+| `e2e:journey` | 13 / 13 |
+| `e2e:defects` (new) | **20 / 20** |
+| `audit:site` | **Pending:** the first run after the fixes hung on the homepage because the audit script waited for the new scroll-linked animations to "finish", which they never do (they follow the scroll position). The script was fixed; the rerun was still in progress when this report was committed and its result will be added here. |
+
+### Still open
+- Everything under *Missing features and missing inputs* that needs the owner: real Firebase project, Razorpay and Shiprocket accounts, email provider, domain, real catalogue, GST details.
+- Not tested: Safari on iPhone, Firefox, real Android phones, a screen-reader pass.
+- A customer who signed in **before** this release and returns without signing in again could, on their first visit only, briefly see the browser's guest bag before their saved bag loads (on their first tap or scroll). After that the browser remembers they have signed in and the saved bag always loads first.
+- Header search suggestions include words with no matching products yet (e.g. "Jeans", "Dresses").
+- App Check is not wired.
+
+### Files changed
+- **Defect fixes:** `web/src/components/ChatWidget.tsx`, `Footer.tsx`, `CartSyncNotice.tsx` (new), `CartDrawer.tsx`; `web/src/context/Cart.tsx`; `web/src/pages/Cart.tsx`, `Checkout.tsx`, `Shop.tsx`; `shared/text.ts` (new), `shared/index.ts`; `scripts/seed.mjs`; `firestore.rules`; `functions/test/integration/rules.test.ts`; `docs/TESTING.md`; `web/public/images/README.md`.
+- **Speed:** `web/src/hero/Hero.tsx`, `web/src/index.css`, `web/src/fonts.css` (new), `web/src/main.tsx`, `web/index.html`, `web/vite.config.ts`, `web/package.json` (GSAP removed); `web/src/lib/motion.ts`, `components/motion/Parallax.tsx`, `ClipReveal.tsx`; `web/src/lib/app.ts`, `db-lite.ts`, `env.ts`, `errors.ts`, `idle.ts`, `session.ts` (all new), `firebase.ts`, `catalog.ts`, `api.ts`; `web/src/context/Auth.tsx`, `Wishlist.tsx`; `shared/pricing.ts`; `components/Header.tsx`, `media/BrandMark.tsx`, `Listing.tsx`; imports moved to `env`/`errors` in `Layout`, `Newsletter`, `Seo`, `Home`, `Product`, `Login`, `Help`, account pages, `razorpay.ts`, `storage.ts`, `usePayment.tsx`.
+- **Tests:** `scripts/e2e-defects.mjs` (new, `npm run e2e:defects`), `scripts/e2e-extras.mjs`, `scripts/audit-site.mjs` (waits only for time-based animations, since scroll-driven ones never finish).
+- **Docs:** `README.md`, `docs/ARCHITECTURE.md`, `SCHEMA.md`, `INSTALL.md`, `DEPLOYMENT.md`, `PROJECT_STATUS.md`, this report.

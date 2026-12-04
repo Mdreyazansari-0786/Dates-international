@@ -37,8 +37,10 @@ async function settle(page) {
   await page.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += Math.max(400, innerHeight * 0.8)) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); }
     scrollTo(0, document.body.scrollHeight); await new Promise((r) => setTimeout(r, 400)); scrollTo(0, 0);
-    // let fade-in reveals finish, or contrast is measured on half-transparent text (endless loops like the marquee are skipped)
-    await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
+    // let fade-in reveals finish, or contrast is measured on half-transparent text. Skipped: endless loops (the marquee)
+    // and scroll-driven animations (parallax, hero drift), which follow the scroll position and never "finish".
+    const timed = document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.race([Promise.all(timed.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]);
   });
   await page.waitForTimeout(500);
 }
