@@ -210,7 +210,10 @@ async function main() {
     console.log('Support');
     await step('help chat: answers the return policy, then hands over to the team with a reference', async () => {
       await page.goto(`${BASE}/`);
-      await page.getByRole('button', { name: 'Open help chat' }).click();
+      // The floating chat button tucks itself away while it would cover the hero buttons, so open the chat
+      // from the footer link, which is always there (the floating button itself is tested in e2e:defects).
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.getByRole('button', { name: 'Chat with us' }).click();
       const chat = page.getByRole('region', { name: 'DATES assistant' });
       await chat.getByRole('button', { name: 'Return policy' }).click();
       await chat.getByText(/\d+ days/).first().waitFor();
