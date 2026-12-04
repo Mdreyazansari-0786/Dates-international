@@ -6,8 +6,12 @@ import { WishlistProvider } from './context/Wishlist';
 import { SiteProvider } from './context/Settings';
 import { ToastProvider } from './context/Toast';
 import { Layout, PageLoader } from './components/Layout';
-import Home from './pages/Home';
+// The homepage is lazy like every other page, so its film and animation code (GSAP) only load on `/`.
+// When the visitor lands on `/`, start fetching it straight away instead of after React's first render.
+const loadHome = () => import('./pages/Home');
+if (typeof location !== 'undefined' && location.pathname === '/') void loadHome();
 
+const Home = lazy(loadHome);
 const Shop = lazy(() => import('./pages/Shop'));
 const Collection = lazy(() => import('./pages/Collection'));
 const Search = lazy(() => import('./pages/Search'));

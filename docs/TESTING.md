@@ -39,10 +39,18 @@ Browser tests (need `npm run dev`, emulators, `npm run seed` and `npm run mocks`
 | `npm run e2e:shipping` | 6: Shiprocket setup check, courier rates, AWB, label, tracking for admin and customer |
 | `npm run e2e:admin` | 24: every "admin must be able to" item in the plan (see below) |
 | `npm run e2e:extras` | 12: the Phase 9 features (see below) |
+| `npm run e2e:journey` | 13: a new customer's whole journey on a phone (see below) |
+| `npm run audit:site` | Site audit: every page at phone, tablet and desktop width (see below) |
 
 `e2e:admin` (Phase 8) drives the admin panel as the owner: add a product with colours and sizes, create its variants, set stock, upload a real photo and tag its colour, edit the sale price and see it on the storefront, adjust stock in Inventory with a reason; see new orders, the Shipping page's ready-to-ship list, change an order's status, create a shipment and AWB, see tracking move it to *In transit*; see the payment and the failed attempt on the Payments page, refund part of a prepaid order through Razorpay, resolve a flagged order; approve a return, receive it (restock) and record the COD refund; edit a category's SEO title; create a coupon and see the server apply it; approve a verified buyer's review and see the rating update; find the buyer under Customers; load the dashboard and sales report; refuse a `javascript:` hero link, change the hero button and poster and see them on the homepage; find the photo on the Media page with its photo problems, and delete an unused upload.
 
 `e2e:extras` (Phase 9): a guest saves a piece to the wishlist and finds it in the account after signing in; a customer who received the item writes a review (pending, verified purchase); requests a return from the order page; the owner approves it and books the courier pickup; the customer sees the pickup AWB and the courier scan marks it picked up; Account → Notifications lists the emails; the help chat answers the return policy and hands over to the team with a reference; the contact form shows a reference and emails a confirmation; the footer shows no social icons until Instagram is set in admin (an `http://` link is refused); with an analytics ID set, "No thanks" records nothing, and "Allow" records page views, product view, add to bag and exactly one purchase (not again on reload); the unsubscribe link asks first, then turns marketing emails off.
+
+`e2e:journey` (Phase 10), on a 390 px phone: register; sign out and sign in again; Men → Hoodies; filter by colour and "On sale", clear filters; sort by price; find the product with the header search; each colour shows only its own sizes in stock; add to bag (colour and size kept); apply WELCOME10 (−10%); place a COD order and check in the database that the server stored the discount, the coupon, the total and the stock reservation; the confirmation page shows the discount; Account → Orders shows the progress; the same first-order coupon is refused on the next order. It also fails on any JavaScript error.
+
+`audit:site` (Phase 10) crawls every page linked from the homepage, plus cart, sign-in, search, an unknown address and the 8 signed-in account pages, at 390 px, 768 px and 1280 px. It fails on: pages that show "not found", broken images or images without alt text, pages wider than the screen, JavaScript errors, console errors or failed requests, missing title/description/canonical or not exactly one `<h1>` on indexable pages, and axe-core WCAG 2.1 A/AA violations (every page on desktop; homepage and a product page on a phone). Details go to `audit-report.json`.
+
+Results of the latest full run: [TESTING_REPORT.md](TESTING_REPORT.md).
 
 Also run `npm run typecheck` and `npm run build` before every deploy.
 

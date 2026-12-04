@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type PointerEvent } from 'react';
-import { finePointer, reducedMotion } from '@/lib/motion';
+import { finePointer, reducedMotion } from '@/lib/prefs';
 import { cx } from '@/lib/util';
 
 /**

@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
-import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const env = import.meta.env;
 export const USE_EMULATORS = env.VITE_USE_EMULATORS === 'true';
@@ -22,7 +21,6 @@ export const app = initializeApp({
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const functions = getFunctions(app, env.VITE_FUNCTIONS_REGION || 'asia-south1');
-export const storage = getStorage(app);
 
 if (USE_EMULATORS) {
   // Same host the page was served from, so the app also works when opened from another device on the LAN.
@@ -30,7 +28,6 @@ if (USE_EMULATORS) {
   connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, host, 8080);
   connectFunctionsEmulator(functions, host, 5001);
-  connectStorageEmulator(storage, host, 9199);
 }
 
 export const SITE_URL = (env.VITE_SITE_URL || (typeof location !== 'undefined' ? location.origin : '')).replace(/\/$/, '');

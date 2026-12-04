@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { getDownloadURL, ref } from 'firebase/storage';
-import { errorMessage, storage } from '@/lib/firebase';
+import { errorMessage } from '@/lib/firebase';
+import { storage } from '@/lib/storage';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
 import { adminApi, type MediaAudit, type MediaUse } from './adminApi';

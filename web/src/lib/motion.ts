@@ -15,8 +15,4 @@ export const EASE_IN_OUT = CustomEase.create('dates-in-out', '0.77,0,0.175,1');
 
 export { gsap, ScrollTrigger };
 
-/** prefers-reduced-motion: fewer and gentler animations (keep fades, drop movement). */
-export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** Pointer-following effects only on devices with a real hover-capable pointer (touch fires false hovers). */
-export const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+export { reducedMotion, finePointer } from './prefs';

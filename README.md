@@ -2,7 +2,7 @@
 
 Production-oriented storefront and back office for **DATES** (Men · Women · Kids), built on React + Firebase with Razorpay payments and Shiprocket shipping. Pickup warehouse: Ludhiana, Punjab 141008.
 
-> **Status:** the full application runs locally against the Firebase emulators and passes the automated suite. The emulators use local test doubles for Razorpay and Shiprocket. **No real third-party integration has been verified yet.** That needs the credentials listed in [docs/PENDING_CREDENTIALS.md](docs/PENDING_CREDENTIALS.md).
+> **Status:** the full application runs locally against the Firebase emulators and passes the automated suite and site audit ([docs/TESTING_REPORT.md](docs/TESTING_REPORT.md)). It is **not deployed yet** and phone speed is below target. The emulators use local test doubles for Razorpay and Shiprocket. **No real third-party integration has been verified yet.** That needs the credentials listed in [docs/PENDING_CREDENTIALS.md](docs/PENDING_CREDENTIALS.md).
 
 ## What's inside
 
@@ -34,6 +34,7 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): API and environment configuration (Firebase, Razorpay, Shiprocket, email)
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): going live on Firebase
 - [docs/TESTING.md](docs/TESTING.md): automated suite and manual pre-launch checklist
+- [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md): latest test results, speed scores and what is not tested yet
 - [docs/PENDING_CREDENTIALS.md](docs/PENDING_CREDENTIALS.md): what the store owner still has to provide
 - [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md): honest list of gaps and trade-offs
 - [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md): current phase, audit, plan and module status

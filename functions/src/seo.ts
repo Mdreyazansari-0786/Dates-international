@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { REGION, SITE_URL, cfg, db } from './lib/core';
-import { effectivePrice, type Category, type Product } from '../../shared';
+import { effectivePrice, responsiveSources, type Category, type Product } from '../../shared';
 
 // The built SPA shell (web/dist/index.html) is copied next to the bundle at build time.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,29 @@ const SHELL = existsSync(shellPath)
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const abs = (u: string) => (u.startsWith('http') ? u : `${cfg(SITE_URL)}${u}`);
+
+// Same sizes as the product gallery's main photo (web/src/pages/Product.tsx), so the preload and the fallback
+// picture fetch exactly the file the app then shows (no second download).
+const HERO_SIZES = '(min-width: 1024px) 55vw, 100vw';
+
+/** Starts downloading the main product photo with the HTML, instead of after the app and Firestore load. */
+function heroPreload(url?: string) {
+  if (!url) return '';
+  const src = responsiveSources(url);
+  return src
+    ? `<link rel="preload" as="image" type="image/avif" imagesrcset="${esc(src.avif)}" imagesizes="${HERO_SIZES}" fetchpriority="high">`
+    : `<link rel="preload" as="image" href="${esc(abs(url))}" fetchpriority="high">`;
+}
+
+/** Crawlable photo in the fallback content, using the optimised AVIF/WebP files where they exist. */
+function heroPicture(url: string | undefined, alt: string) {
+  if (!url) return '';
+  const src = responsiveSources(url);
+  const img = `<img src="${esc(abs(url))}" alt="${esc(alt)}" width="1200" height="1500" style="max-width:600px;height:auto" fetchpriority="high">`;
+  return src
+    ? `<picture><source type="image/avif" srcset="${esc(src.avif)}" sizes="${HERO_SIZES}"><source type="image/webp" srcset="${esc(src.webp)}" sizes="${HERO_SIZES}">${img}</picture>`
+    : img;
+}
 
 function inject(head: string, body = '') {
   // replace the default <title> and description in the shell, then add our tags
@@ -64,10 +87,11 @@ export const seoProduct = onRequest({ region: REGION, memory: '256MiB' }, async 
 <meta property="og:url" content="${url}"><meta property="og:image" content="${abs(p.images[0]?.url ?? '')}">
 <meta property="product:price:amount" content="${price}"><meta property="product:price:currency" content="INR">
 <meta name="twitter:card" content="summary_large_image">
+${heroPreload(p.images[0]?.url)}
 <script type="application/ld+json">${JSON.stringify(productLd).replace(/</g, '\\u003c')}</script>
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>`;
   // crawlable fallback content; React replaces it on hydration
-  const body = `<main style="font-family:Helvetica,Arial,sans-serif;padding:40px"><h1>${esc(p.name)}</h1><p>₹${price}</p><p>${esc(p.description)}</p><img src="${abs(p.images[0]?.url ?? '')}" alt="${esc(p.name)}" width="600"></main>`;
+  const body = `<main style="font-family:Helvetica,Arial,sans-serif;padding:40px"><h1>${esc(p.name)}</h1><p>₹${price}</p><p>${esc(p.description)}</p>${heroPicture(p.images[0]?.url, p.name)}</main>`;
   res.status(200).send(inject(head, body));
 });
 

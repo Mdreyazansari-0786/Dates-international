@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { storage, errorMessage } from '@/lib/firebase';
+import { errorMessage } from '@/lib/firebase';
+import { storage } from '@/lib/storage';
 import { useToast } from '@/context/Toast';
 import { slugify } from '@shared';
 import { Field, btnGhost, inputCls } from './ui';

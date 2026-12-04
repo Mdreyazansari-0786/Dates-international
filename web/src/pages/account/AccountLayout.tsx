@@ -16,9 +16,9 @@ export default function AccountLayout() {
   // The wishlist works for guests too (stored on this device).
   if (!user && pathname !== '/account/wishlist') return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   return (
-    <div className="container-x grid gap-10 py-10 md:py-14 lg:grid-cols-[220px_1fr]">
+    <div className="container-x grid grid-cols-1 gap-10 py-10 md:py-14 lg:grid-cols-[220px_1fr]">
       <Seo title="My account" noindex />
-      <aside>
+      <aside className="min-w-0">
         <p className="eyebrow mb-5">My account</p>
         <nav aria-label="Account" className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {LINKS.filter(([to]) => user || to === '/account/wishlist').map(([to, label]) => (

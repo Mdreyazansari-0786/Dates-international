@@ -137,7 +137,7 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
                 return (
                   <button key={s} type="button" onClick={() => { setSize(s); setSizeError(false); }} aria-pressed={size === s}
                     aria-label={`${s}${out ? ' — sold out' : v && v.stock <= 3 ? ` — only ${v.stock} left` : ''}`}
-                    className={cx('chip relative min-w-14', size === s ? 'border-ink bg-ink text-white' : 'border-line hover:border-ink', out && 'text-neutral-400 line-through decoration-1')}>
+                    className={cx('chip relative min-w-14', size === s ? 'border-ink bg-ink text-white' : 'border-line hover:border-ink', out && 'text-neutral-500 line-through decoration-1')}>
                     {s}
                   </button>
                 );

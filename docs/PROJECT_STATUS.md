@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 9 — Additional e-commerce features: ✅ complete locally** (see section 14). Phases 2–9 are complete locally (sections 7–14); Phase 6 still needs the real Razorpay test-mode run and Phases 7 and 9 the real Shiprocket account. Waiting for owner review before Phase 10 (testing and deployment).
+Current phase: **Phase 10 — Testing and deployment: ✅ testing complete locally, ⛔ deployment blocked** (see section 15 and [TESTING_REPORT.md](TESTING_REPORT.md)). Phases 2–10 are complete locally. Deploying needs the real Firebase project and the owner's credentials (section 4); then Phase 6 needs the real Razorpay test-mode run, Phases 7 and 9 the real Shiprocket account, and the manual checks in [TESTING.md](TESTING.md). Phone speed is below target (section 15).
 
 ---
 
@@ -204,6 +204,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
 | 2026-12-03 | 3 — Homepage | Campaign video hero, 12 sections, motion system and 3D tilt, animation audit fixes. Typecheck, build and 26 integration tests pass. |
 | 2026-12-03 | 5 — Firebase | Schema document; admin access now needs the claim and the `adminUsers` record; rate limits on all customer functions; Storage limited to raster images and MP4/WebM; profile-creation and admin-panel fixes; 5 new rules tests (36 total) and a 10-check sign-in browser test. Real project still missing. |
+| 2026-12-04 | 10 — Testing | Plan test lists mapped to the suites; new phone journey test (`npm run e2e:journey`, 13 checks) and site audit (`npm run audit:site`: links, images, layout at 3 widths, SEO, errors, axe accessibility). 7 problems fixed (section 15). Lighthouse mobile: home 47, category 62, product 72 (below the 80 target). Deployment guide, smoke test, monitoring and rollback written. All suites pass. Deployment blocked on the real project and credentials. |
 | 2026-12-03 | 9 — Extra features | Audit of the 15 features: 11 gaps closed (courier pickup for returns, new-order and refund emails, support emails, unsubscribe link, sitemap, social links, GA4 with consent) and 2 bugs found by the new browser test fixed (section 14). 9 new server tests (80 total) and a 12-check browser test (`npm run e2e:extras`). All suites pass. |
 | 2026-12-03 | 8 — Admin panel | Audit of the 16 admin modules: 6 gaps closed (Payments, Shipping & tracking and Media pages; hero video, poster and button editing; safe homepage links; resolving flagged orders) and 4 bugs fixed (section 13). 4 new server tests (71 total) and a 24-check admin browser test (`npm run e2e:admin`). All suites pass. |
 | 2026-12-03 | 7 — Shiprocket | Audit found 11 gaps (section 12), all fixed; admin courier picker with rates and a setup check added. 14 new shipping tests (67 total) and a 6-check browser test (`npm run e2e:shipping`). Real account needs the owner's credentials. |
@@ -519,3 +520,45 @@ Each of the 15 features in the plan was checked against the code, then in a real
 - **Shiprocket's return-order API against the real account.** The request follows Shiprocket's public API (`/orders/create/return`, then AWB with `is_return`), but the exact fields could not be confirmed from their documentation in this environment. Checked only against the test double; see [TESTING.md](TESTING.md) § Shiprocket for the real check.
 - **Real email delivery** (Resend) and how the emails look in Gmail and Outlook.
 - **Real Google Analytics.** Locally, events are checked in the page's `dataLayer`; nothing is sent to Google. The store needs its own GA4 measurement ID.
+
+---
+
+## 15. Phase 10 — Testing and deployment: status
+
+Full results: [TESTING_REPORT.md](TESTING_REPORT.md).
+
+| Plan item | Status | Notes |
+| --- | --- | --- |
+| Customer tests (13 items) | ✅ Tested (payment, tracking and returns against test doubles) | Mapped item by item in TESTING_REPORT §2. New `e2e:journey` covers register, sign-in, browse, filter, sort, search, colour/size, valid coupon, COD, confirmation and order progress on a phone |
+| Admin tests | ✅ Tested | `e2e:admin` (24 checks) |
+| Mobile and desktop responsiveness | ✅ Tested | `audit:site` at 390, 768 and 1280 px; one sideways-scroll bug fixed |
+| Speed | 🟡 Partial | Lighthouse mobile: home 47, category 62, product 72. Improved (product was 48), but below the 80 target. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) |
+| Broken images and links | ✅ Tested | `audit:site`: 79 public pages and 8 account pages, none |
+| Forms | ✅ Tested | All browser suites |
+| Firebase rules | ✅ Tested | Integration tests |
+| Payment and shipping flows | 🧪 Not tested for real | Test doubles only; real checklists in TESTING.md |
+| Error handling | ✅ Tested | No JavaScript errors, console errors or failed requests on any page; failure paths in the suites |
+| SEO | ✅ Tested | Title, description, canonical and one `<h1>` on every indexable page; Lighthouse SEO 100 |
+| Accessibility | ✅ Automated only | axe-core WCAG 2.1 A/AA: no violations after 2 fixes; Lighthouse 98–100. No screen-reader test yet |
+| Deployment instructions | ✅ Written | [DEPLOYMENT.md](DEPLOYMENT.md): pre-deploy checks, deploy, smoke test after every deploy, monitoring and backups, rollback |
+| Deployment | ⛔ Blocked | Needs the real Firebase project (Blaze plan), Razorpay keys, Shiprocket account, Resend key and domain (section 4) |
+
+### Fixes
+
+1. **Account pages scrolled sideways on phones** (about 760 px wide on a 390 px screen). Fixed.
+2. **Product cards:** the photo link and the title link were both read to screen readers, and the photo link's name did not match its content. The photo link is now skipped by screen readers and the keyboard; "sold out" and "new" are read with the name.
+3. **"Sold out" label contrast** too low. Fixed.
+4. **Product page layout shift** of 0.30 (the footer showed first, then jumped down). Now 0.
+5. **Fonts from Google Fonts blocked the first paint.** Now served from the site (same fonts, open licence).
+6. **Product photo appeared late.** The server-rendered product page now preloads the right-sized photo and shows a responsive picture before the app starts.
+7. **Code size.** Scroll reveals use the browser's own animation (no GSAP), the homepage is its own bundle, Firebase Storage loads only in the admin panel. GSAP now loads only on the homepage and About page.
+
+### Tests
+
+- New `npm run e2e:journey`: 13 checks on a 390 px phone, including that the coupon discount and stock reservation are stored by the server and that a first-order coupon is refused the second time.
+- New `npm run audit:site`: crawls the site at three widths and fails on broken links or images, missing alt text, sideways scrolling, JavaScript or network errors, SEO gaps, and axe accessibility violations.
+- `npm test` (80), `e2e` (13), `e2e:auth` (10), `e2e:shipping` (6), `e2e:admin` (24), `e2e:extras` (12) all pass after the fixes.
+
+### Not tested here
+
+Real Razorpay, Shiprocket, Resend and Google Analytics; Safari and Firefox; a manual screen-reader pass; speed on the deployed site; load testing. See TESTING_REPORT §5.

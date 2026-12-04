@@ -24,9 +24,12 @@
     "e2e:auth": "node scripts/e2e-auth.mjs",
     "e2e:shipping": "node scripts/e2e-shipping.mjs",
     "e2e:admin": "node scripts/e2e-admin.mjs",
-    "e2e:extras": "node scripts/e2e-extras.mjs"
+    "e2e:extras": "node scripts/e2e-extras.mjs",
+    "e2e:journey": "node scripts/e2e-journey.mjs",
+    "audit:site": "node scripts/audit-site.mjs"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "firebase-admin": "^14.5.1",
     "firebase-tools": "^15.38.0",
     "sharp": "^0.35.6"

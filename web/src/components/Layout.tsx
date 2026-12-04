@@ -24,7 +24,7 @@ export function Layout() {
       )}
       {!firebaseConfigured && <div className="bg-sale px-4 py-2 text-center text-[12px] text-white">Firebase is not configured. Copy web/.env.example to web/.env.local.</div>}
       <Header />
-      <main id="main" className="flex-1">
+      <main id="main" className="min-h-[100svh] flex-1">
         <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
       </main>
       <Footer />

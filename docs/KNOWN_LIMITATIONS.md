@@ -26,3 +26,15 @@ An honest list of gaps and trade-offs.
 - The "3D" effects are CSS perspective tilt and parallax, not real 3D garment models. Demo product prices, sizes and stock are placeholders until the store confirms them.
 - Push/SMS/WhatsApp notifications are not implemented (email only). The `notifications` collection and `sendMessage` abstraction are where to add them.
 - The first owner account must be bootstrapped with `scripts/make-admin.mjs` (needs a service-account key on a trusted machine).
+
+## Performance (measured in Phase 10, see PROJECT_STATUS.md §15)
+- **Phone speed is not yet "good" by Lighthouse's standard.** On a simulated mid-range phone over slow 4G, scores were homepage 47, category page 62, product page 72; the largest element appears after about 5.5 s. These were measured on the local emulators (slower function start-up, no CDN), so real numbers will differ and must be re-measured on the deployed site.
+- The main cost is the **Firebase SDK** (about 170 kB compressed, mostly Firestore). Pages other than product pages show nothing until it has loaded, because they are rendered in the browser. Bigger improvements would need server-rendered category pages, or moving catalogue reads to the lighter `firestore/lite` SDK. Both are larger changes, left for after launch.
+- The homepage film is about 830 kB on phones (it streams after the poster image shows).
+
+## Testing coverage
+- **Accessibility** was checked with automated rules (axe-core, WCAG 2.1 A/AA): every page at desktop width, plus the homepage and a product page on a phone. Automated rules catch only part of real problems; no manual screen-reader pass (VoiceOver, TalkBack) has been done yet.
+- **Screen widths:** the site audit checks 390 px (phone), 768 px (tablet) and 1280 px (desktop). Very small phones (320 px) and very wide screens were not checked.
+- **Browsers:** the automated tests run in Chromium. Safari (iPhone) and Firefox were not tested here; check checkout and the Razorpay pop-up on a real iPhone before launch.
+- A product added to the bag by a signed-in customer is saved to their account a moment later. If the tab is closed within that moment, the item may not be in the bag next time.
+

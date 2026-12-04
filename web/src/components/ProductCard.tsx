@@ -24,7 +24,8 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
 
   return (
     <article className={cx('group relative', className)}>
-      <Link to={`/product/${p.slug}`} className="block" aria-label={p.name}>
+      {/* The photo repeats the name link below; it is hidden from screen readers and the tab order so each product is one link. */}
+      <Link to={`/product/${p.slug}`} className="block" aria-hidden="true" tabIndex={-1}>
         <Tilt max={4}>
         <div className="relative aspect-[4/5] overflow-hidden bg-bone">
           <ResponsiveImage
@@ -55,7 +56,7 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
       </button>
       <div className="mt-3 space-y-1.5">
         <h3 className="text-[13px] leading-snug tracking-wide">
-          <Link to={`/product/${p.slug}`} className="hover:underline underline-offset-4">{p.name}</Link>
+          <Link to={`/product/${p.slug}`} className="hover:underline underline-offset-4">{p.name}{soldOut ? <span className="sr-only"> (sold out)</span> : p.newArrival ? <span className="sr-only"> (new)</span> : null}</Link>
         </h3>
         <Price p={p} />
         {p.colours.length > 1 && (

@@ -4,7 +4,8 @@ import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writ
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import type { Category, ColourOption, Gender, Product, ProductImage, ProductVariant } from '@shared';
 import { slugify } from '@shared';
-import { db, errorMessage, storage } from '@/lib/firebase';
+import { db, errorMessage } from '@/lib/firebase';
+import { storage } from '@/lib/storage';
 import { clearCatalogCache } from '@/lib/catalog';
 import { useToast } from '@/context/Toast';
 import { adminApi } from './adminApi';

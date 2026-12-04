@@ -19,10 +19,18 @@ firebase use --add        # pick the project, alias "prod"
 - Create `functions/.env.<project-id>` with the non-secret params ([CONFIGURATION.md §2](CONFIGURATION.md#2-cloud-functions-parameters-non-secret)).
 - Set every secret with `firebase functions:secrets:set …` ([§3](CONFIGURATION.md#3-cloud-functions-secrets-secret-manager)).
 
-## 3. Build and deploy
+## 3. Check, build and deploy
+Before every deploy, run the local checks (they need no credentials; see [TESTING.md](TESTING.md)):
 ```bash
 npm run install:all
 npm run typecheck
+npm test                            # 80 server, rules and integration tests on the emulators
+# with `npm run emulators:fresh`, `npm run seed`, `npm run mocks` and `npm run dev` running:
+npm run e2e && npm run e2e:auth && npm run e2e:shipping && npm run e2e:admin && npm run e2e:extras && npm run e2e:journey
+npm run audit:site                  # broken links/images, sideways scrolling, errors, SEO tags, accessibility
+```
+Then build and deploy:
+```bash
 npm run build                       # functions bundle + web/dist + HTML shell for SEO
 firebase deploy --only firestore:rules,firestore:indexes,storage
 # The Storage rules check the adminUsers register in Firestore. On the first deploy the CLI asks to let
@@ -62,5 +70,23 @@ Firebase console → Hosting → Add custom domain → follow the DNS steps. The
 3. Place a real low-value order with live keys, then refund it from the admin panel.
 4. Purge demo data and publish the real catalogue.
 
+## 9. After every deploy (smoke test, 10 minutes)
+1. Open the homepage on a phone: the film plays, the menu opens, no "Development mode" bar is shown.
+2. Open a product, choose colour and size, add to bag, go to checkout (do not pay unless testing).
+3. `https://<domain>/product/<slug>` → View source shows the product title, description and JSON-LD (server-rendered by `seoProduct`).
+4. `https://<domain>/sitemap.xml` and `/robots.txt` load.
+5. Sign in to `/admin`: dashboard numbers load; **Check Shiprocket setup** passes.
+6. Firebase console → Functions → Logs: no new errors.
+7. Optional: run Lighthouse (Chrome DevTools → Lighthouse → Mobile) on the homepage, a category page and a product page and compare with the figures in [PROJECT_STATUS.md §15](PROJECT_STATUS.md).
+
+## 10. Monitoring and backups (set once)
+- **Budget alert:** Google Cloud console → Billing → Budgets & alerts (e.g. ₹2,000/month) so a bug or abuse cannot run up costs unnoticed.
+- **Error alerts:** Cloud console → Logging → Log-based alerts on `severity>=ERROR` for Cloud Functions, emailed to the team.
+- **Firestore backups:** Firestore → Disaster recovery: turn on **point-in-time recovery** (7 days) and a **daily scheduled backup** kept for at least 14 days.
+- **Uptime check:** Cloud Monitoring → Uptime checks on `https://<domain>/` and `/sitemap.xml`.
+- **App Check** (recommended before heavy marketing): Firebase console → App Check with reCAPTCHA Enterprise, then enforce it for Firestore, Storage and Functions. Not wired in the code yet (see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
+
 ## Rollback
-`firebase hosting:clone <project>:live <project>:live --version <previous>`, or redeploy an earlier git commit. Functions can be redeployed from any commit. Firestore data is not touched by deploys.
+- **Website:** Firebase console → Hosting → Release history → choose the previous release → **Rollback**. This is instant and does not touch data.
+- **Functions and rules:** check out the previous git commit and run `firebase deploy --only functions` (or `firestore:rules`, `storage`).
+- Deploys never change Firestore data. To undo a bad data change, restore from point-in-time recovery or a backup (section 10).

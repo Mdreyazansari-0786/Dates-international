@@ -31,3 +31,4 @@ playwright-report/
 # licensed photo originals (re-downloaded from sources.json downloadUrl)
 assets-src/**/*.png
 e2e-failure.png
+audit-report.json
