@@ -208,7 +208,7 @@ The target of 80 is met on the median for all three pages; the category page dip
 | `e2e:extras` | 12 / 12 after updating one step: the help-chat check failed on the first run because the floating button now correctly stays out of the way of the hero buttons, so the test opens the chat from the footer link instead |
 | `e2e:journey` | 13 / 13 |
 | `e2e:defects` (new) | **20 / 20** |
-| `audit:site` | **Pending:** the first run after the fixes hung on the homepage because the audit script waited for the new scroll-linked animations to "finish", which they never do (they follow the scroll position). The script was fixed; the rerun was still in progress when this report was committed and its result will be added here. |
+| `audit:site` | **Pass.** 79 public pages at phone, tablet and desktop width and 8 account pages at phone and desktop width: no issues found. The first run after the fixes hung on the homepage because the audit script waited for the new scroll-linked animations to "finish", which they never do (they follow the scroll position). The script now waits only for time-based animations, for at most 3 seconds, and the rerun completed. |
 
 ### Still open
 - Everything under *Missing features and missing inputs* that needs the owner: real Firebase project, Razorpay and Shiprocket accounts, email provider, domain, real catalogue, GST details.
