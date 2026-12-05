@@ -27,7 +27,7 @@ Audit date: 2026-12-03, at commit `eeffa94` on `main`.
 | Layer | What is there | Verdict |
 | --- | --- | --- |
 | Monorepo | Root `package.json` with scripts; `web/`, `functions/`, `shared/`, `scripts/` | Keep |
-| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, Firebase JS SDK 12 (GSAP removed after the final audit; motion is CSS) (Three.js and React Three Fiber were removed in Phase 3) | Keep. Matches the required stack. |
+| Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, Firebase JS SDK 12 (GSAP removed after the final audit; motion is CSS). three.js is back only as a lazy-loaded chunk for the desktop 3D campaign stage (no React Three Fiber; see DATES_AWARDS_LEVEL_FRONTEND_REPORT.md) | Keep. Matches the required stack. |
 | Backend | Firebase Cloud Functions v2 (Node 22, region asia-south1), firebase-admin 14, zod 4 for input validation | Keep |
 | Data | Cloud Firestore + Firebase Storage, with rules and composite indexes | Keep. Firebase, not MongoDB, as required. |
 | Payments | Razorpay: server order creation, HMAC signature check, payment fetch, webhook with event de-duplication, refunds, 30-min expiry + reconciliation | Keep. Never verified with real keys. |
@@ -240,7 +240,7 @@ Browser check (Playwright, emulators): home, shop, product page and admin pages 
 | --- | --- | --- |
 | Hero video | ✅ Tested | Owner film `Dates_HeroBanner.mp4` re-encoded to 720p (1.8 MB) and 540p mobile (0.85 MB), no audio track, fast start. Poster crossfades to video. Autoplays muted on desktop and mobile (checked in Chromium). |
 | Hero copy and buttons | ✅ | "Define your style." / "Discover the latest collection." (editable in Admin → Settings). Shop now → New arrivals, plus Men, Women and Kids. All visible above the fold at 390 × 664 and 1440 × 900. |
-| Video accessibility and performance | ✅ Tested | Plays continuously, no pause button (owner's decision, see FRONTEND_ENHANCEMENT_REPORT.md); pauses only off-screen and when the tab is hidden; reduced motion = poster only, film never loaded (checked); 540p on phones and Save-Data; gradients keep the text legible |
+| Video accessibility and performance | ✅ Tested | Plays continuously, no pause button (owner's decision, see FRONTEND_ENHANCEMENT_REPORT.md); never paused by the page, restarted if the browser pauses or stalls it; reduced motion = poster only, film never loaded (checked); 540p on phones and Save-Data; gradients keep the text legible |
 | Homepage sections (12) | ✅ | Hero, marquee band, New arrivals, Shop by category, Men/Women/Kids collection bands, Featured, Promo (OUTER15), Best sellers, Brand story, Newsletter, Footer. The placeholder Instagram section was removed. |
 | Brand palette | ✅ | Emerald `#0f4a3b` / `#0a3329` and champagne, taken from the film and the crest |
 | Motion and 3D effects | ✅ | 3D tilt with glare on product cards and category tiles (mouse only), background parallax, clip-path reveal, staggered scroll reveal, word-by-word headline reveal, press feedback, marquee. See ARCHITECTURE → Motion system. |

@@ -213,3 +213,39 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
 @keyframes portal-img { from { opacity: 0; transform: scale(1.06); } }
 .portal-img { animation: portal-img 1.4s var(--ease-luxe) both; }
 @media (prefers-reduced-motion: reduce) { .portal-img { animation: fade-in .3s linear both; } }
+
+/* ---------------------------------------------------------------------------------------------
+ * Hero depth and the campaign stage (stage/CampaignStage.tsx). Mouse-only effects are gated to fine pointers;
+ * reduced motion keeps everything still.
+ * ------------------------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  /* two planes drifting in opposite directions with the pointer (Hero.tsx sets --hx/--hy, -1..1) */
+  .hero-depth-far { scale: 1.03; translate: calc(var(--hx, 0) * -16px) calc(var(--hy, 0) * -10px); transition: translate 1.1s var(--ease-luxe); }
+  .hero-depth-near { translate: calc(var(--hx, 0) * 8px) calc(var(--hy, 0) * 5px); transition: translate 1.1s var(--ease-luxe); }
+}
+@keyframes scroll-cue { from { transform: translateY(-100%); } to { transform: translateY(200%); } }
+.scroll-cue > span { animation: scroll-cue 2.2s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
+
+/* The DATES wordmark in champagne, with a slow light sweep across it */
+@keyframes stage-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.stage-word {
+  font-family: var(--font-display); font-weight: 700; line-height: 0.8; letter-spacing: 0.06em;
+  font-size: clamp(96px, 23vw, 340px);
+  background: linear-gradient(110deg, #8f7a50 15%, #f4e6c4 38%, #c9b48a 50%, #8f7a50 75%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: stage-sheen 9s linear infinite;
+  transition: opacity 0.9s var(--ease-luxe);
+}
+.stage-cursor { transform: scale(0.5); opacity: 0; transition: transform 0.25s var(--ease-luxe), opacity 0.2s var(--ease-luxe); }
+.stage-cursor.is-on { transform: scale(1); opacity: 1; }
+.stage-row { scrollbar-width: none; }
+.stage-row::-webkit-scrollbar { display: none; }
+@media (min-width: 768px) {
+  .stage-row { perspective: 1600px; }
+  /* side frames turn toward the centre, like the 3D arc */
+  .stage-card { rotate: y calc(var(--tilt, 0) * -9deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue > span, .stage-word { animation: none; }
+  .stage-cursor { transition: none; }
+}

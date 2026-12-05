@@ -16,7 +16,7 @@ Date: 2026-12-05. Scope: visual styling, animation, transitions and interaction 
 | --- | --- |
 | Autoplay, muted, loop, playsInline | `autoPlay muted loop playsInline`, plus `disablePictureInPicture` and `disableRemotePlayback` |
 | No pause button, no play/pause overlay, no controls | Removed; no `controls` attribute. Checked: 0 buttons inside the hero |
-| Plays continuously | It pauses only while it cannot be seen (scrolled off-screen or tab hidden) and resumes by itself. This saves battery and data and is invisible to the visitor. Checked: after 11 s (the film is 10 s) it had looped and was still playing, on desktop and on a phone |
+| Plays continuously | *(Updated later, see DATES_AWARDS_LEVEL_FRONTEND_REPORT.md: the page no longer pauses it at all, even off-screen, and restarts it if the browser pauses it.)* Originally it paused while it could not be seen. Checked: after 11 s (the film is 10 s) it had looped and was still playing, on desktop and on a phone |
 | Autoplay blocked (e.g. iOS Low Power Mode) | The poster stays as a graceful fallback; the film starts on the first tap, scroll or key press. No button is shown |
 | Reduced motion | The film is never requested; the static poster is shown. Checked: no `<video>` element is rendered |
 | Smooth loading | The poster (responsive AVIF/WebP, preloaded) is painted first; the film is requested on the first interaction or 2.5 s after load, and crossfades in (700 ms) only once it is actually playing |

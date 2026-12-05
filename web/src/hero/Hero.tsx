@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import { useSite } from '@/context/Settings';
 import { HERO_VIDEO } from '@/config/imageAssets';
-import { reducedMotion } from '@/lib/prefs';
+import { finePointer, reducedMotion } from '@/lib/prefs';
 import { IconArrow } from '@/components/Icons';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
@@ -18,7 +18,7 @@ const SHOP = [
  * Cinematic hero: the DATES campaign film (owner-supplied) as a full-bleed banner that plays continuously.
  * - muted, looping, playsInline, no controls; the poster is shown until the first frame is ready, then crossfades in
  * - if the browser blocks autoplay (e.g. iOS Low Power Mode) the poster stays and the film starts on the first tap or scroll
- * - it pauses only while it cannot be seen (scrolled away or tab hidden) and resumes by itself; nothing to press
+ * - it plays continuously: this page never pauses it, and if the browser pauses or stalls it, it is restarted
  * - reduced motion: the film is never loaded, the poster still is shown instead
  * - smaller 540p encode on narrow screens or Save-Data
  * - framing (measured on the film's frames): the models stand at 42–56 % of the frame width with heads near the top,
@@ -45,34 +45,61 @@ export function Hero() {
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion());
   const src = small ? mobile : desktop;
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
-  // The film starts downloading on the first interaction or 2.5 s after load; the poster covers until then.
-  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 2500)), [src, still]);
+  // The film starts downloading on the first interaction or shortly after load; the poster covers until then.
+  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 600)), [src, still]);
 
-  // Play whenever the hero is visible; pause only while it is off-screen or the tab is hidden.
+  // Keep the film running at all times: it is never paused by this page. Browsers may pause a muted video on their own
+  // (background tab, power saving, a decoding stall), so it is restarted whenever that happens and the page is visible.
   useEffect(() => {
     const v = video.current;
     if (!v || !videoSrc) return;
-    let visible = true;
-    const tryPlay = () => { if (visible && !document.hidden && v.paused) v.play().catch(() => {}); };
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) tryPlay(); else v.pause(); }, { threshold: 0.05 });
-    io.observe(v);
-    const onVis = () => { if (document.hidden) v.pause(); else tryPlay(); };
-    // Autoplay blocked: start on the first gesture instead (no button needed).
+    const tryPlay = () => { if (!document.hidden && v.paused) v.play().catch(() => {}); };
+    const onVis = () => tryPlay();
+    // Some browsers stop at the end instead of looping a stream that is still buffering: jump back to the start.
+    const onEnded = () => { v.currentTime = 0; tryPlay(); };
+    // Autoplay blocked (e.g. iOS Low Power Mode): start on the first gesture instead (no button needed).
     const gestures = ['pointerdown', 'touchstart', 'keydown', 'scroll'] as const;
-    const onGesture = () => { tryPlay(); gestures.forEach((g) => window.removeEventListener(g, onGesture)); };
+    const onGesture = () => { tryPlay(); if (!v.paused) gestures.forEach((g) => window.removeEventListener(g, onGesture)); };
     gestures.forEach((g) => window.addEventListener(g, onGesture, { passive: true }));
+    v.addEventListener('pause', tryPlay);
+    v.addEventListener('ended', onEnded);
+    v.addEventListener('stalled', tryPlay);
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pageshow', onVis);
+    const watchdog = window.setInterval(tryPlay, 2000);
+    tryPlay();
     return () => {
-      io.disconnect();
+      v.removeEventListener('pause', tryPlay);
+      v.removeEventListener('ended', onEnded);
+      v.removeEventListener('stalled', tryPlay);
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pageshow', onVis);
+      window.clearInterval(watchdog);
       gestures.forEach((g) => window.removeEventListener(g, onGesture));
     };
   }, [videoSrc]);
 
+  // Depth: on a mouse, the film and the copy drift a few pixels in opposite directions (two planes, like a camera move).
+  // CSS variables + a CSS transition on `translate` do the smoothing, so there is no animation loop.
+  const section = useRef<HTMLElement>(null);
+  const frame = useRef(0);
+  const onMove = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse' || still || !finePointer()) return;
+    const el = section.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => { el.style.setProperty('--hx', x.toFixed(3)); el.style.setProperty('--hy', y.toFixed(3)); });
+  };
+  const onLeave = () => { cancelAnimationFrame(frame.current); section.current?.style.setProperty('--hx', '0'); section.current?.style.setProperty('--hy', '0'); };
+
   const words = settings.hero.title.split(/\s+/).filter(Boolean);
 
   return (
-    <section className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
+    <section ref={section} onPointerMove={onMove} onPointerLeave={onLeave} className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
+      <div className="hero-depth-far absolute inset-0">
       <div className="hero-media absolute inset-0 lg:-right-[14%]">
         <ResponsiveImage src={poster} alt="" sizes="100vw" priority className="hero-frame absolute inset-0 h-full w-full object-cover" />
         {!still && (
@@ -94,12 +121,13 @@ export function Hero() {
           />
         )}
       </div>
+      </div>
 
       {/* legibility: darken the bottom-left where the copy sits (keeps text ≥ 4.5:1 over any frame) */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/25" />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-black/10 to-transparent" />
 
-      <div className="container-x relative flex h-full flex-col justify-end pb-6 md:pb-20">
+      <div className="hero-depth-near container-x relative flex h-full flex-col justify-end pb-6 md:pb-20">
         <p className="hero-fade eyebrow mb-3 !text-champagne md:mb-5">{settings.hero.eyebrow}</p>
         <h1 className="display max-w-4xl text-[48px] leading-[0.95] sm:text-[84px] lg:text-[120px]">
           {words.map((w, i) => (
@@ -123,6 +151,11 @@ export function Hero() {
         </div>
       </div>
 
+      {/* Scroll cue to the campaign stage below (desktop) */}
+      <a href="#campaign" className="hero-fade group absolute bottom-10 right-10 hidden items-center gap-4 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/75 transition-colors hover:text-white lg:flex" style={{ '--i': 3 } as CSSProperties}>
+        The campaign
+        <span aria-hidden className="scroll-cue relative block h-12 w-px overflow-hidden bg-white/25"><span className="absolute inset-x-0 top-0 h-1/2 bg-champagne" /></span>
+      </a>
     </section>
   );
 }

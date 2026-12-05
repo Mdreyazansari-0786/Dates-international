@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Product } from '@shared';
 import { Hero } from '@/hero/Hero';
+import { CampaignStage } from '@/stage/CampaignStage';
 import { ProductRail } from '@/components/ProductRail';
 import { ProductCard } from '@/components/ProductCard';
 import { Reveal } from '@/components/Reveal';
@@ -48,6 +49,9 @@ export default function Home() {
       {/* 1. Cinematic hero (campaign film) */}
       <Hero />
       <Ticker items={[`Free shipping over ${formatINR(settings.freeShippingThreshold)}`, `${settings.returnWindowDays}-day easy returns`, 'Designed in Ludhiana', 'Cash on delivery available', 'Feel free']} />
+
+      {/* 1b. The campaign stage: Women, Men and Kids campaign stills in 3D (CSS version on phones / reduced motion) */}
+      <CampaignStage />
 
       {/* 2. New arrivals */}
       <ProductRail eyebrow="Just landed" title="New Arrivals" products={newIn.products} loading={newIn.loading} href="/collections/new" />
