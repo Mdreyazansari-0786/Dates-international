@@ -58,7 +58,7 @@ The owner asked that the homepage film "run continuously without stop". Changes 
 - The page **never pauses the film**. Before, it paused while scrolled off-screen or in a hidden tab.
 - If the browser pauses or stalls it (background tab, power saving, a buffering stall), it is restarted as soon as the page is visible. Triggers: the `pause`, `stalled`, `visibilitychange` and `pageshow` events, plus a light 2-second check.
 - If a browser stops at the end instead of looping, it jumps back to the start.
-- The film is requested 0.6 s after load instead of 2.5 s, so the poster gives way to the film sooner (the poster is still the first paint).
+- The film is requested 1.5 s after load instead of 2.5 s, so the poster gives way to the film sooner (the poster is still the first paint). A first try at 0.6 s made the film download overlap the poster on desktop (Lighthouse LCP 0.8 s → 1.2 s), so it was set to 1.5 s.
 - Still no pause or play button and no video controls; still muted, `playsInline`, looping; still the 540p encode on phones and Save-Data.
 - **Reduced motion (unchanged):** with the system's "reduce motion" setting on (on Windows: Settings → Accessibility → Visual effects → Animation effects **off**), the film is not loaded and the still poster is shown. This keeps the site usable for people who need still screens; it is also the most likely reason a computer shows a still image instead of the film. To see the film, turn animation effects back on. Making the film ignore that setting is possible but not recommended (WCAG 2.2.2).
 - **New depth effect:** with a mouse, the film and the headline drift a few pixels in opposite directions with the pointer, like a camera move. This is a CSS `translate` transition on two layers, with no animation loop. Off for touch and for reduced motion.
@@ -106,7 +106,20 @@ All results below are from runs in this development container (headless Chromium
 
 **Regression suites** (each in its own emulator run):
 
-_Regression results are being collected; this section is filled in by the next commit._
+| Suite | Result |
+| --- | --- |
+| `npm test` (server and rules, emulators) | 81 / 81 passed |
+| `e2e` (checkout and payment flow) | 13 / 13 passed |
+| `e2e:auth` | 10 / 10 passed |
+| `e2e:shipping` | 6 / 6 passed |
+| `e2e:admin` | 24 / 24 passed |
+| `e2e:extras` | 12 / 12 passed |
+| `e2e:journey` | 13 / 13 passed |
+| `e2e:defects` (bag, wishlist, saved-bag states) | 20 / 20 passed |
+| `audit:site` (79 public pages at three widths + 8 account pages: links, images, alt text, sideways scroll, console and network errors, SEO, axe accessibility) | no issues found |
+| Typecheck and production build | pass |
+
+Note: the first `npm test` and `e2e` runs failed because the local Razorpay/Shiprocket mock gateways (ports 7071/7072) had been stopped in the test environment (connection refused). With the mocks running, both passed in full. No code was changed between the runs.
 
 ## 7. Performance
 

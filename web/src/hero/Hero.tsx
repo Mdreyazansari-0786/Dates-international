@@ -46,7 +46,7 @@ export function Hero() {
   const src = small ? mobile : desktop;
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   // The film starts downloading on the first interaction or shortly after load; the poster covers until then.
-  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 600)), [src, still]);
+  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 1500)), [src, still]);
 
   // Keep the film running at all times: it is never paused by this page. Browsers may pause a muted video on their own
   // (background tab, power saving, a decoding stall), so it is restarted whenever that happens and the page is visible.
