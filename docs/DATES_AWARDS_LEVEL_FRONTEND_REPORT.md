@@ -125,7 +125,24 @@ Note: the first `npm test` and `e2e` runs failed because the local Razorpay/Ship
 
 Lighthouse 12, homepage `/`, production build served by the Firebase Hosting emulator with the seeded catalogue, three runs each, median shown. Mobile = Lighthouse's default mobile profile (simulated slow 4G, 4× CPU slowdown); desktop = `--preset=desktop`. Lab numbers on this container, not field data.
 
-_Before: mobile 82, desktop 99 (median of three). After: being measured; filled in by the next commit._
+| Homepage `/` | Before (commit `7a0c626`, 3 runs) | After (final build, mobile 5 runs, desktop 3 runs) |
+| --- | --- | --- |
+| Mobile performance (median, range) | **82** (81–84) | **82** (78–84) |
+| Mobile LCP (median) | 4.1 s | 4.2 s |
+| Mobile TBT (median) | 110 ms | 100 ms |
+| Desktop performance (median, range) | **99** (99–99) | **98** (98–99) |
+| Desktop LCP (median) | 0.8 s | 1.1 s |
+| CLS, mobile and desktop | 0 | 0 |
+| Accessibility / Best practices / SEO | 100 / 100 / 100 | 100 / 100 / 100 |
+
+The largest element is the hero poster in every run, before and after. Mobile is unchanged on the median: phones never download the 3D chunk. The CSS stage adds three lazily loaded campaign images (about 50 kB on phones). Desktop LCP is about 0.3 s later (still well inside "good", under 2.5 s): the stage's images and the earlier film request now share the network with the poster.
+
+Two regressions found while measuring were fixed before the final runs:
+
+- A 0.6 s film delay overlapped the poster (desktop LCP 1.2 s, one mobile set at median 80). The film now loads 1.5 s after the page.
+- The CSS wordmark used a Playfair weight that no other element loads (an extra 23 kB font file). It now uses the weight already loaded for headings.
+
+Mobile runs vary a lot in this container (one intermediate set gave 72–81 for a build that differs only in the film delay), which is why the final mobile figure uses five runs.
 
 Bundle: the homepage code grew by about 3 kB compressed (stage component, styles). The 3D chunk (~150 kB compressed) is separate and is never downloaded on phones, tablets, with reduced motion or Save-Data. On desktop it is requested after the page has loaded.
 
