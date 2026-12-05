@@ -76,14 +76,14 @@ Run each command on its own line, in the project folder.
 Firebase console → your project → ⚙ **Project settings** → **General** → **Your apps** → **Add app** → **Web** (`</>`). Name it "DATES web" and leave Hosting unticked. Click **Register app**. Keep this page open: you will need the `firebaseConfig` values in step 1.5.
 
 ### 1.2 Turn on sign-in methods
-Console → **Build → Authentication → Get started → Sign-in method**:
+Console, left menu → **Authentication** (under **Project shortcuts**, or **Security → Authentication**; older consoles: **Build → Authentication**) → **Get started** → **Sign-in method**:
 - **Email/Password**: enable it.
 - **Google**: enable it and choose a support email.
 
 `localhost` is already an authorised domain, so sign-in works on your computer. Under Authentication → **Settings**, set the password policy to at least 8 characters, matching the sign-up form.
 
 ### 1.3 Create the database
-Console → **Build → Firestore Database → Create database**:
+Console, left menu → **Firestore** (under **Project shortcuts**, or **Databases and storage → Firestore**; older consoles: **Build → Firestore Database**) → **Create database**:
 - Edition: **Standard**, if you are asked.
 - Location: **asia-south1 (Mumbai)**. It cannot be changed later.
 - Rules: **Start in production mode**. The real rules are deployed in step 1.4.
