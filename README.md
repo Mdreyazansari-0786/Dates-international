@@ -8,17 +8,31 @@ Production-oriented storefront and back office for **DATES** (Men · Women · Ki
 
 | Area | Highlights |
 | --- | --- |
-| Storefront (`web/`) | React 19 + TypeScript + Tailwind 4 + React Router 7. A full-bleed hero built on the DATES campaign film (desktop and mobile encodes, poster, plays continuously), a 3D campaign stage under it (three.js on capable desktops, loaded on demand; CSS version on phones and with reduced motion), CSS motion and light 3D tilt and parallax effects. Twelve homepage sections plus the campaign stage. Catalogue with filters and sort, search, a product page with zoom, video, live variant stock, PIN-code check and reviews. Bag, wishlist and checkout. Account area with orders, tracking, returns, invoices, addresses and reviews. Help pages and a support chatbot. |
+| Storefront (`frontend/`) | React 19 + TypeScript + Tailwind 4 + React Router 7. A full-bleed hero built on the DATES campaign film (desktop and mobile encodes, poster, plays continuously), a 3D campaign stage under it (three.js on capable desktops, loaded on demand; CSS version on phones and with reduced motion), CSS motion and light 3D tilt and parallax effects. Twelve homepage sections plus the campaign stage. Catalogue with filters and sort, search, a product page with zoom, video, live variant stock, PIN-code check and reviews. Bag, wishlist and checkout. Account area with orders, tracking, returns, invoices, addresses and reviews. Help pages and a support chatbot. |
 | Auth | Firebase Auth: email/password with verification, Google, phone OTP. |
-| Back end (`functions/`) | Cloud Functions (asia-south1). Server-side pricing and coupons, transactional stock reservation, Razorpay order/verify/webhook/refunds, a Shiprocket shipment lifecycle with a tracking webhook, returns and refunds, email notifications, abandoned-cart recovery, a low-stock digest, and SEO (product pages, sitemap, robots). |
+| Back end (`backend/functions/`) | Cloud Functions (asia-south1). Server-side pricing and coupons, transactional stock reservation, Razorpay order/verify/webhook/refunds, a Shiprocket shipment lifecycle with a tracking webhook, returns and refunds, email notifications, abandoned-cart recovery, a low-stock digest, and SEO (product pages, sitemap, robots). |
 | Admin (`/admin`) | Dashboard, orders, shipping actions, refunds, returns, products with an image/video editor, categories, inventory with an audit trail, coupons, review moderation, customers, sales reports with CSV, support inbox, store settings and team roles. |
 | Security | Firestore and Storage rules. Admin is a server-side custom claim. Orders, payments and stock are written only by Cloud Functions. No secrets live in the client. |
+
+## Folders
+
+| Folder | What's in it |
+| --- | --- |
+| [`frontend/`](frontend/) | The website and admin panel (React + Vite) |
+| [`backend/`](backend/) | Cloud Functions, Firestore/Storage rules and indexes, seed and admin scripts, the Shiprocket dummy API |
+| `shared/` | Types and pricing/order-status logic used by both |
+| `tests/e2e/` | Browser end-to-end tests and the site audit |
+| `docs/` | Documentation |
+
+## Your real Firebase project on the free Spark plan
+
+Follow **[backend/README.md](backend/README.md)**, step by step: Firebase Authentication + Firestore first, then Razorpay in Test Mode, then the Shiprocket dummy API. On Spark, the backend runs on your computer (`npm run backend:local`), because Spark cannot deploy Cloud Functions.
 
 ## Quick start (local, no credentials needed)
 
 ```bash
 npm run install:all
-npm run setup            # creates functions/.secret.local and web/.env.local from the examples
+npm run setup            # creates backend/functions/.secret.local and frontend/.env.local from the examples
 npm run mocks            # terminal 1 – local Razorpay / Shiprocket test doubles
 npm run emulators:fresh  # terminal 2 – Firebase emulators (auth, firestore, functions, storage)
 npm run seed             # terminal 3 – demo catalogue + demo users
@@ -29,6 +43,7 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 
 ## Documentation
 
+- [backend/README.md](backend/README.md): step-by-step setup on the Firebase Spark plan (Firebase → Razorpay Test Mode → Shiprocket dummy)
 - [docs/INSTALL.md](docs/INSTALL.md): local setup and project layout
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data model, order/payment/shipping flows, security model
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): API and environment configuration (Firebase, Razorpay, Shiprocket, email)

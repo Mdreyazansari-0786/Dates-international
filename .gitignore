@@ -1,6 +1,6 @@
 node_modules/
 dist/
-functions/lib/
+backend/functions/lib/
 *.log
 .DS_Store
 
@@ -8,10 +8,15 @@ functions/lib/
 .env
 .env.local
 .env.*.local
-web/.env.local
-functions/.secret.local
-functions/.env.local
+frontend/.env.local
+backend/functions/.secret.local
+backend/functions/.env.local
+# Spark local backend: per-project parameters (copied from backend/functions/env.spark.example)
+backend/functions/.env.*
+!backend/functions/.env.demo-dates
 service-account*.json
+# holds your Firebase project id (each computer runs `npx firebase use --add` once)
+.firebaserc
 *-firebase-adminsdk-*.json
 
 # emulator state
@@ -29,6 +34,7 @@ playwright-report/
 *.tsbuildinfo
 
 # licensed photo originals (re-downloaded from sources.json downloadUrl)
-assets-src/**/*.png
+frontend/assets-src/**/*.png
+!frontend/assets-src/brand/*.png
 e2e-failure.png
 audit-report.json

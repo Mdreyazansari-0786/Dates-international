@@ -4,10 +4,10 @@ There are two places configuration lives. **Never mix them up.**
 
 | Where | Visible to | Use for |
 | --- | --- | --- |
-| `web/.env.local` (`VITE_*`) | **Every visitor's browser** | Public identifiers only: Firebase web config, region, site URL |
+| `frontend/.env.local` (`VITE_*`) | **Every visitor's browser** | Public identifiers only: Firebase web config, region, site URL |
 | Cloud Functions params and secrets | Server only | Razorpay secret, webhook secrets, Shiprocket login, email API key |
 
-## 1. Web app (`web/.env.local`, copy from `web/.env.example`)
+## 1. Web app (`frontend/.env.local`, copy from `frontend/.env.example`)
 
 | Variable | Production value |
 | --- | --- |
@@ -16,11 +16,12 @@ There are two places configuration lives. **Never mix them up.**
 | `VITE_FUNCTIONS_REGION` | `asia-south1` |
 | `VITE_SITE_URL` | e.g. `https://www.dates.in` |
 | `VITE_MOCK_RAZORPAY_BASE` | remove (emulator only) |
+| `VITE_LOCAL_BACKEND` | remove. **Spark plan only:** `true` sends the callable functions to the backend running on your computer (`npm run backend:local`) while sign-in and the database use the real project. Template: `frontend/.env.spark.example`; guide: [backend/README.md](../backend/README.md). |
 
 The Razorpay **key id** (public) is not configured in the web app. The server returns it with each order, so it always matches the server's key secret.
 
 ## 2. Cloud Functions parameters (non-secret)
-Put these in `functions/.env.<project-id>` (committed is fine; nothing here is secret) or answer the prompts on first deploy.
+Put these in `backend/functions/.env.<project-id>` (template: `backend/functions/env.spark.example`) or answer the prompts on first deploy. Nothing here is secret, but the file is git-ignored because this repository is public and it names your project.
 
 | Param | Example | Purpose |
 | --- | --- | --- |
@@ -32,7 +33,9 @@ Put these in `functions/.env.<project-id>` (committed is fine; nothing here is s
 | `SHIPROCKET_PICKUP_LOCATION` | `Ludhiana Warehouse` | Must match the pickup location **nickname** in Shiprocket exactly |
 | `SHIPROCKET_PICKUP_PINCODE` | `141008` | Origin for serviceability checks |
 
-`functions/.env.demo-dates` holds the emulator-only values (mock gateway URLs). It only applies to the `demo-dates` project.
+`backend/functions/.env.demo-dates` holds the emulator-only values (mock gateway URLs). It only applies to the `demo-dates` project.
+
+`MOCK_SHIPROCKET_BASE` (and `MOCK_RAZORPAY_BASE`) only take effect inside the Functions emulator. The Spark setup sets `MOCK_SHIPROCKET_BASE=http://127.0.0.1:7072` to use the Shiprocket dummy API. A deployed function always calls the real APIs.
 
 ## 3. Cloud Functions secrets (Secret Manager)
 ```bash
@@ -43,7 +46,7 @@ firebase functions:secrets:set SHIPROCKET_PASSWORD
 firebase functions:secrets:set SHIPROCKET_WEBHOOK_TOKEN
 firebase functions:secrets:set EMAIL_API_KEY
 ```
-For the emulator, `functions/.secret.local` holds **fake** values that only match the mock gateways (created by `npm run setup`, git-ignored).
+For the emulator, `backend/functions/.secret.local` holds **fake** values that only match the mock gateways (created by `npm run setup`, git-ignored).
 
 ## 4. Razorpay
 1. Dashboard → Account & Settings → API Keys → generate a **Test** key pair first. Set `RAZORPAY_KEY_ID` (param) and `RAZORPAY_KEY_SECRET` (secret).

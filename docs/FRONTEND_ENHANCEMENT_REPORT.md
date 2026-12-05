@@ -24,7 +24,7 @@ Date: 2026-12-05. Scope: visual styling, animation, transitions and interaction 
 | Alignment | Measured on the film's frames every 0.5 s: in every shot the models stand between 42 % and 56 % of the frame width, with heads near the top. So: centred horizontally (phones crop the sides), and `object-position: 50% 10%` keeps heads in frame on screens wider than 16:9. On desktop (≥1024 px) the film is drawn 14 % wider than the section and anchored left. That moves the models from the centre to about 60 % across, beside the headline rather than behind it, and trims only plain studio background from the right edge. Aspect ratio is preserved: `object-fit: cover`, never stretched |
 | Hero height and layout | Unchanged |
 
-**Accessibility note (please read).** WCAG 2.2 success criterion 2.2.2 (Pause, Stop, Hide) asks that moving content which starts automatically and lasts more than 5 seconds can be paused. Removing the pause button was the owner's explicit decision. Visitors who turn on "reduce motion" in their device settings get the still poster instead, and the film is muted and decorative (`aria-hidden`). To restore full 2.2.2 conformance later, re-add a small pause control: the previous version is in git history (`web/src/hero/Hero.tsx`, before this change).
+**Accessibility note (please read).** WCAG 2.2 success criterion 2.2.2 (Pause, Stop, Hide) asks that moving content which starts automatically and lasts more than 5 seconds can be paused. Removing the pause button was the owner's explicit decision. Visitors who turn on "reduce motion" in their device settings get the still poster instead, and the film is muted and decorative (`aria-hidden`). To restore full 2.2.2 conformance later, re-add a small pause control: the previous version is in git history (`frontend/src/hero/Hero.tsx`, before this change).
 
 ## 3. Components enhanced
 
@@ -168,33 +168,33 @@ Not tested here: real iPhone/Android devices (autoplay under iOS Low Power Mode,
 ## 6. Files
 
 New:
-- `web/src/admin/AdminSignIn.tsx`
-- `web/src/components/EmptyState.tsx`
-- `web/src/lib/inView.ts`
+- `frontend/src/admin/AdminSignIn.tsx`
+- `frontend/src/components/EmptyState.tsx`
+- `frontend/src/lib/inView.ts`
 - `docs/FRONTEND_ENHANCEMENT_REPORT.md`
 
 Modified:
-- `web/src/index.css`
-- `web/src/hero/Hero.tsx`
-- `web/src/pages/Home.tsx`
-- `web/src/config/imageAssets.ts`
-- `web/src/components/ProductCard.tsx`
-- `web/src/components/Header.tsx`
-- `web/src/components/Footer.tsx`
-- `web/src/components/Layout.tsx`
-- `web/src/components/ChatWidget.tsx`
-- `web/src/components/Newsletter.tsx`
-- `web/src/components/CartDrawer.tsx`
-- `web/src/context/Toast.tsx`
-- `web/src/admin/AdminApp.tsx`
-- `web/src/pages/Login.tsx`
-- `web/src/pages/Product.tsx`
-- `web/src/pages/Cart.tsx`
-- `web/src/pages/Checkout.tsx`: `aria-busy` only
-- `web/src/pages/account/Wishlist.tsx`
-- `web/src/pages/account/OrderDetail.tsx`: `aria-busy` only
-- `web/src/pages/account/Profile.tsx`: `aria-busy` only
-- `web/src/pages/help/Help.tsx`: `aria-busy` only
+- `frontend/src/index.css`
+- `frontend/src/hero/Hero.tsx`
+- `frontend/src/pages/Home.tsx`
+- `frontend/src/config/imageAssets.ts`
+- `frontend/src/components/ProductCard.tsx`
+- `frontend/src/components/Header.tsx`
+- `frontend/src/components/Footer.tsx`
+- `frontend/src/components/Layout.tsx`
+- `frontend/src/components/ChatWidget.tsx`
+- `frontend/src/components/Newsletter.tsx`
+- `frontend/src/components/CartDrawer.tsx`
+- `frontend/src/context/Toast.tsx`
+- `frontend/src/admin/AdminApp.tsx`
+- `frontend/src/pages/Login.tsx`
+- `frontend/src/pages/Product.tsx`
+- `frontend/src/pages/Cart.tsx`
+- `frontend/src/pages/Checkout.tsx`: `aria-busy` only
+- `frontend/src/pages/account/Wishlist.tsx`
+- `frontend/src/pages/account/OrderDetail.tsx`: `aria-busy` only
+- `frontend/src/pages/account/Profile.tsx`: `aria-busy` only
+- `frontend/src/pages/help/Help.tsx`: `aria-busy` only
 - Docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_STATUS.md` and `docs/TESTING.md`, for the hero film's new behaviour
 
 No backend, Firestore rules, Cloud Functions, cart, checkout, payment or shipping logic was modified.

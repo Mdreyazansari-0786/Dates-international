@@ -3,7 +3,7 @@
 An honest list of gaps and trade-offs.
 
 ## Integrations
-- **Not verified with real services.** Razorpay, Shiprocket and Resend are coded against their public APIs and tested only against `scripts/mock-gateways.mjs`. Real payloads may differ in small ways. See [PENDING_CREDENTIALS.md](PENDING_CREDENTIALS.md).
+- **Not verified with real services.** Razorpay, Shiprocket and Resend are coded against their public APIs and tested only against `backend/scripts/mock-gateways.mjs`. Real payloads may differ in small ways. See [PENDING_CREDENTIALS.md](PENDING_CREDENTIALS.md).
 - **COD refunds** are recorded manually (bank transfer or UPI outside the system). Razorpay cannot refund cash.
 - **Return pickups** are booked from Admin → Returns through Shiprocket's return-order API. The request has been checked only against the local test double; the exact fields must be confirmed on the real account (TESTING.md § Shiprocket, step 10). Quality checks on returned items are done by the team, not by the courier.
 - **Exchanges** (size swap) are handled as return + new order.
@@ -20,12 +20,13 @@ An honest list of gaps and trade-offs.
 - Stock is reserved at order creation. Unpaid online orders hold stock for up to 30 minutes before the expiry job releases it.
 
 ## Platform
+- **Spark plan setup (backend on your computer).** With `npm run backend:local` ([backend/README.md](../backend/README.md)), checkout, payments and shipping only work on the computer running it. Firestore triggers and scheduled jobs do not run: no order or refund emails, sold counts, rating totals, product stock totals, abandoned-cart or low-stock emails, and unpaid orders are expired only by hand. Razorpay and Shiprocket webhooks cannot reach it, and admin photo uploads need Cloud Storage (Blaze). All of this works once the backend is deployed on Blaze.
 - The **support chatbot** is rule-based (FAQ, live product availability, own-order tracking, hand-off to a support ticket). It does not use an LLM, so it does not understand free-form questions outside those topics.
 - **Analytics** are computed from real Firestore orders only (dashboard and sales reports). Google Analytics 4 is available (off until the store enters a measurement ID; visitors are asked first). No advertising pixels (Meta, Google Ads) are installed. Report ranges scan orders in the range, which is fine for typical volumes. Very high volume would need pre-aggregated daily stats.
 - Abandoned-cart recovery covers signed-in customers who opted in. Guest bags live only in the browser.
 - The "3D" effects are CSS perspective tilt and parallax, not real 3D garment models. Demo product prices, sizes and stock are placeholders until the store confirms them.
 - Push/SMS/WhatsApp notifications are not implemented (email only). The `notifications` collection and `sendMessage` abstraction are where to add them.
-- The first owner account must be bootstrapped with `scripts/make-admin.mjs` (needs a service-account key on a trusted machine).
+- The first owner account must be bootstrapped with `backend/scripts/make-admin.mjs` (needs a service-account key on a trusted machine).
 
 ## Performance (measured in Phase 10, see PROJECT_STATUS.md §15)
 - **Phone speed is not yet "good" by Lighthouse's standard.** On a simulated mid-range phone over slow 4G, scores were homepage 47, category page 62, product page 72; the largest element appears after about 5.5 s. These were measured on the local emulators (slower function start-up, no CDN), so real numbers will differ and must be re-measured on the deployed site.

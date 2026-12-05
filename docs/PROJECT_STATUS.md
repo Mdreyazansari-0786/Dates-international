@@ -14,7 +14,7 @@ Status legend:
 
 **The project is not production-ready.** Real credentials, a real Firebase project and confirmed prices and stock are still missing (see section 4).
 
-Current phase: **Phase 10 — Testing and deployment: ✅ testing complete locally, ⛔ deployment blocked** (see section 15 and [TESTING_REPORT.md](TESTING_REPORT.md)). Phases 2–10 are complete locally. Deploying needs the real Firebase project and the owner's credentials (section 4); then Phase 6 needs the real Razorpay test-mode run, Phases 7 and 9 the real Shiprocket account, and the manual checks in [TESTING.md](TESTING.md). Phone speed is below target (section 15).
+Current phase: **Phase 10 — Testing and deployment: ✅ testing complete locally, ⛔ deployment blocked** (see section 15 and [TESTING_REPORT.md](TESTING_REPORT.md)). Phases 2–10 are complete locally. Deploying needs the real Firebase project and the owner's credentials (section 4); then Phase 6 needs the real Razorpay test-mode run, Phases 7 and 9 the real Shiprocket account, and the manual checks in [TESTING.md](TESTING.md). Phone speed is below target (section 15). On the free Spark plan, the backend can run on the owner's computer against the real Auth and Firestore: see [backend/README.md](../backend/README.md).
 
 ---
 
@@ -26,7 +26,7 @@ Audit date: 2026-12-03, at commit `eeffa94` on `main`.
 
 | Layer | What is there | Verdict |
 | --- | --- | --- |
-| Monorepo | Root `package.json` with scripts; `web/`, `functions/`, `shared/`, `scripts/` | Keep |
+| Monorepo | Root `package.json` with scripts; `frontend/`, `backend/functions/`, `shared/`, `scripts/` | Keep |
 | Frontend | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, React Router 7, Firebase JS SDK 12 (GSAP removed after the final audit; motion is CSS). three.js is back only as a lazy-loaded chunk for the desktop 3D campaign stage (no React Three Fiber; see DATES_AWARDS_LEVEL_FRONTEND_REPORT.md) | Keep. Matches the required stack. |
 | Backend | Firebase Cloud Functions v2 (Node 22, region asia-south1), firebase-admin 14, zod 4 for input validation | Keep |
 | Data | Cloud Firestore + Firebase Storage, with rules and composite indexes | Keep. Firebase, not MongoDB, as required. |
@@ -41,7 +41,7 @@ Audit date: 2026-12-03, at commit `eeffa94` on `main`.
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` (web + functions) | ✅ Passes, no errors |
-| `npm --prefix web run build` | ✅ Passes |
+| `npm --prefix frontend run build` | ✅ Passes |
 | Integration tests (emulators) | ✅ 26 / 26 pass |
 | Earlier Playwright run: sign in → bag → checkout → simulated payment → confirmation → my orders → admin | ✅ Passed against the emulators and mock gateways |
 | Running on the owner's Windows PC | ⛔ Not yet. Node.js is not installed there (`node` not recognised). See [INSTALL.md](INSTALL.md). |
@@ -50,7 +50,7 @@ No build or runtime errors were found. The problems are the ones below.
 
 ### 1.3 Why the previous output was not acceptable (root causes)
 
-1. **No real photography.** All 151 product images and 10 editorial images in `web/public/images/` are **vector illustrations** of garments, drawn by `scripts/generate-images.mjs`, with the DATES badge stamped on them. They are not real photographs of real models. This breaks the Phase 2 rules ("no random illustrations, no generic placeholders").
+1. **No real photography.** All 151 product images and 10 editorial images in `frontend/public/images/` are **vector illustrations** of garments, drawn by `scripts/generate-images.mjs`, with the DATES badge stamped on them. They are not real photographs of real models. This breaks the Phase 2 rules ("no random illustrations, no generic placeholders").
 2. **The 3D hero uses stylised mannequins**, not models wearing clothes. There is no hero video (`public/videos/dates-hero.mp4` does not exist).
 3. **The owner could not see the shopping and order flow working.** It only runs with Node.js, Java, the Firebase emulators and the mock gateways set up locally, and that set-up failed on Windows. Nothing is deployed to a real Firebase project, so there is no URL to open.
 4. **Status was over-stated.** The old `PROGRESS.md` marked modules "✅ done" when they were only tested against local test doubles. This document replaces it with stricter statuses.
@@ -91,45 +91,13 @@ No build or runtime errors were found. The problems are the ones below.
 
 ---
 
-## 2. Proposed folder structure
+## 2. Folder structure
 
-Changes from today are marked **(new)** or **(moved)**. Everything else already exists.
+The Phase 1 proposal has been carried out. On 2026-12-05, at the owner's request, the repository was reorganised into two top-level folders:
+- `frontend/`, formerly `web/`: the website and admin panel, the photo originals and the image pipeline.
+- `backend/`: Cloud Functions, the Firestore and Storage rules and indexes, and the seed, admin, Spark-runner and mock-gateway scripts.
 
-```
-Dates-international/
-├─ .env.example                  (new) index of every variable and where it lives
-├─ firebase.json  firestore.rules  firestore.indexes.json  storage.rules
-├─ shared/                       types, pricing, validation, order status machine (used by web + functions)
-├─ functions/                    Cloud Functions (server only; secrets live here)
-│  ├─ src/{checkout,shipments,admin,customer,background,seo,dev}.ts
-│  ├─ src/lib/{core,razorpay,shiprocket,email,...}.ts
-│  └─ test/integration/
-├─ scripts/                      seed, make-admin, mock gateways, image pipeline
-│  └─ optimise-images.mjs        (new) AVIF + WebP at several widths from licensed originals
-├─ assets-src/                   (new) original licensed photos/video, before optimisation (kept out of the web bundle)
-├─ docs/
-│  ├─ PROJECT_STATUS.md          (new) this file; replaces PROGRESS.md
-│  ├─ IMAGE_LICENSES.md          (new) source, author, licence and URL for every image and video
-│  └─ ARCHITECTURE.md  CONFIGURATION.md  DEPLOYMENT.md  INSTALL.md  TESTING.md  ...
-└─ web/
-   ├─ public/
-   │  ├─ images/
-   │  │  ├─ models/              (new) campaign and lookbook photos
-   │  │  ├─ men/                 (new) demo catalogue photos (moved from images/products)
-   │  │  ├─ women/               (new)
-   │  │  ├─ kids/                (new)
-   │  │  └─ banners/             (new) hero poster, promo and category banners (moved from images/editorial)
-   │  ├─ videos/dates-hero.mp4   (new) plus dates-hero-mobile.mp4 and a poster image
-   │  └─ brand/
-   └─ src/
-      ├─ config/
-      │  └─ imageAssets.ts       (new) one map of every static image: path, widths, alt, aspect, licence id
-      ├─ components/
-      │  ├─ media/ResponsiveImage.tsx  (new) <picture> AVIF/WebP, srcset, lazy, aspect, fallback
-      │  └─ media/HeroVideo.tsx        (new) autoplay/muted/loop/playsInline, poster, reduced-motion
-      ├─ hero/  pages/  admin/  context/  lib/   (existing)
-      └─ admin/Banners.tsx       (new) upload, order and schedule campaign banners
-```
+The browser tests moved to `tests/e2e/`. `shared/` and `docs/` stay at the root. The current layout is in [INSTALL.md § Project layout](INSTALL.md#project-layout).
 
 ---
 
@@ -161,7 +129,7 @@ Each phase ends with a check and an update to this file. The next phase starts o
 | Real DATES product photographs | ⛔ Missing | Needed before launch. Until then, licensed sample photos are shown and labelled "Sample — not DATES stock". |
 | Licensed model photography for the demo catalogue and campaign | ⛔ Blocked in this cloud session | The session's network blocks unsplash.com and pexels.com. Phase 2 needs those hosts allowed, or the owner uploads photos (see D1). |
 | Hero campaign video (5–12 s) | ⛔ Missing | From the brand, or a licensed stock clip (same network block applies) |
-| DATES logo | ✅ Present | `brand/dates-logo-source.jpg`, badge PNG/WebP. A vector (SVG) logo would give sharper results. |
+| DATES logo | ✅ Present | `frontend/assets-src/brand/dates-logo-source.jpg`, badge PNG/WebP. A vector (SVG) logo would give sharper results. |
 | Business details: legal name, address, GSTIN, HSN codes, support contacts | ⛔ Missing | For invoices and the footer |
 | Reviewed legal text: privacy, terms, returns | ⛔ Missing | Current text is a draft, not legal advice |
 | Instagram handle | ⛔ Missing | Section hidden until supplied |
@@ -186,7 +154,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | --- | --- | --- |
 | D1 | **Where the photography comes from** | (a) Best: real DATES photos uploaded by the owner. (b) Until then: real-model photos from **Unsplash or Pexels**. Both licences allow free commercial use, and their image files are downloaded and self-hosted, not hotlinked. Each one is recorded in `IMAGE_LICENSES.md`, and every product using one is labelled as sample content. **Caveat:** those sites do not guarantee model releases, and the clothes are not DATES garments. They are fine for development and editorial mood, **not** for live product listings. AI-generated "models" will not be used. |
 | D2 | **Hero** | A licensed or brand video at `public/videos/dates-hero.mp4`: desktop and mobile encodes, a poster image, and a still image under reduced-motion. The R3F 3D scene is used only if no video is available, and gets real lighting and camera work rather than mannequins. |
-| D3 | **Image pipeline** | Originals go in `assets-src/` (not served). A script writes AVIF + WebP at 480, 800, 1200 and 1600 px with a JPEG fallback. `ResponsiveImage` uses `<picture>`, `srcset`, `sizes`, `loading="lazy"`, a fixed aspect ratio and a fallback. Admin uploads go to Storage and get resized with the Firebase "Resize Images" extension when deployed. |
+| D3 | **Image pipeline** | Originals go in `frontend/assets-src/` (not served). A script writes AVIF + WebP at 480, 800, 1200 and 1600 px with a JPEG fallback. `ResponsiveImage` uses `<picture>`, `srcset`, `sizes`, `loading="lazy"`, a fixed aspect ratio and a fallback. Admin uploads go to Storage and get resized with the Firebase "Resize Images" extension when deployed. |
 | D4 | **Firestore collection names** | Keep the current names: they are already used by the rules, functions and tests. Document the mapping: `inventory` → `productVariants` (stock per size/colour) + `inventoryMovements` (audit trail); `shipping` → `shipments`; `websiteSettings` → `settings`. The other collections in the plan (users, products, categories, carts, orders, payments, coupons, reviews, returns, notifications) already exist under those names. |
 | D5 | **DATES logo on product images** | Do not burn a watermark into real product photos. Show the DATES mark as a small overlay on product cards and the gallery instead. That covers uploaded photos too, and keeps originals clean for marketplaces. |
 | D6 | **Reuse rather than rewrite** | The commerce engine, security model and admin work and are tested. Phases 2–3 replace the visual layer (images, hero, homepage). Later phases focus on verifying with real credentials. |
@@ -199,6 +167,7 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 
 | Date | Phase | Result |
 | --- | --- | --- |
+| 2026-12-05 | Restructure + Spark | `web/` → `frontend/`. Functions, rules, indexes and backend scripts moved to `backend/`; browser tests to `tests/e2e/`. Added a Spark-plan setup: `npm run backend:local` runs the functions on the owner's computer against the real Auth + Firestore, with Razorpay in Test Mode and the Shiprocket dummy API (`VITE_LOCAL_BACKEND=true` in the frontend). The step-by-step guide is [backend/README.md](../backend/README.md). Typecheck, build and the 81 integration tests pass in the new layout, including with a different Razorpay secret in `.secret.local`. Six browser suites pass (e2e, auth, shipping, admin, extras, journey); the defects suite and the site audit were still running at this commit. The Spark runner was checked against a placeholder project: setup checks, refusals, functions served on port 5001 and the frontend routing calls there. Not yet run against the owner's real project. |
 | 2026-12-03 | 1 — Audit | Audit done. Typecheck, build and 26 integration tests pass. Gaps G1–G14 recorded. Plan and decisions D1–D8 approved by the owner. |
 | 2026-12-03 | 2 — Images | Image pipeline, folders, `imageAssets.ts`, `ResponsiveImage`, brand-mark overlay, sample labels, banner upload, "set as main" and `legacy/` removal done. Photos were first blocked (stock sites refuse automated searching), then **unblocked by the owner's Google Drive folder of DATES photos**. |
 | 2026-12-03 | 2 — Images (photos) | 32 owner photos + 5 campaign stills from the brand film processed into AVIF/WebP/JPEG. Catalogue rebuilt to 23 products matched to what each photo shows. All illustrations deleted. |
@@ -218,8 +187,8 @@ Variable names are listed in [`../.env.example`](../.env.example). No credential
 | Item | Status | Notes |
 | --- | --- | --- |
 | Image folders `public/images/{models,men,women,kids,banners}` | ✅ | Created; filled by the pipeline |
-| `assets-src/` originals + `sources.json` licence list | ✅ | See `assets-src/README.md` |
-| `scripts/optimise-images.mjs` (`npm run images:optimise`) | ✅ Tested | Crops to aspect; AVIF + WebP at 480/800/1200/1600 px; JPEG fallback; writes `docs/IMAGE_LICENSES.md`. Checked with a test image, which was then removed. |
+| `frontend/assets-src/` originals + `sources.json` licence list | ✅ | See `frontend/assets-src/README.md` |
+| `frontend/scripts/optimise-images.mjs` (`npm run images:optimise`) | ✅ Tested | Crops to aspect; AVIF + WebP at 480/800/1200/1600 px; JPEG fallback; writes `docs/IMAGE_LICENSES.md`. Checked with a test image, which was then removed. |
 | `src/config/imageAssets.ts` | ✅ | Central list of every static image slot, plus the responsive-source helper |
 | `ResponsiveImage` component | ✅ | `<picture>` with AVIF/WebP `srcset`, `sizes`, lazy loading, async decoding, width/height (no layout shift) and a fallback image on error. Used for every storefront photo. |
 | DATES mark on product images (D5) | ✅ | Overlay on product cards and the main gallery image |
@@ -324,7 +293,7 @@ Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwrigh
 ### Still to do on the real project (blocked)
 
 - Turn on the sign-in providers and check each one live, including real SMS and the Google pop-up.
-- Deploy the rules and approve the Storage → Firestore permission; create the owner with `scripts/make-admin.mjs`.
+- Deploy the rules and approve the Storage → Firestore permission; create the owner with `backend/scripts/make-admin.mjs`.
 - Recommended before launch: **App Check** (reCAPTCHA Enterprise), so only the real site can call the functions. It needs a site key from the project.
 
 ## 11. Phase 6 — Razorpay: status
@@ -410,7 +379,7 @@ Checks run: typecheck ✅, web build ✅, 26/26 integration tests ✅, Playwrigh
 The owner shared a Google Drive folder. The options below remain the way to add more photos:
 
 1. **Pexels API key (free):** add it in the cloud environment settings under *Network secrets* for host `api.pexels.com`. Photos and the hero video are then picked through the official API.
-2. **Send photos:** put real DATES photos (or stock photos you downloaded from Unsplash or Pexels) in a Google Drive folder, or upload them to `assets-src/<folder>/`, with the photo page link for each stock photo.
+2. **Send photos:** put real DATES photos (or stock photos you downloaded from Unsplash or Pexels) in a Google Drive folder, or upload them to `frontend/assets-src/<folder>/`, with the photo page link for each stock photo.
 3. **Admin upload:** product photos can be uploaded directly in Admin → Products once a Firebase project exists.
 
 ---
@@ -471,7 +440,7 @@ The plan's "Admin must be able to" list is covered by `npm run e2e:admin` in a r
 
 ## 14. Phase 9 — Additional e-commerce features: status
 
-Each of the 15 features in the plan was checked against the code, then in a real browser (`npm run e2e:extras`). "Test double" means the local stand-in for Shiprocket (`scripts/mock-gateways.mjs`); emails are recorded in `notifications` but not sent locally (`EMAIL_PROVIDER=log`).
+Each of the 15 features in the plan was checked against the code, then in a real browser (`npm run e2e:extras`). "Test double" means the local stand-in for Shiprocket (`backend/scripts/mock-gateways.mjs`); emails are recorded in `notifications` but not sent locally (`EMAIL_PROVIDER=log`).
 
 | Feature (plan) | Status | Where / notes |
 | --- | --- | --- |

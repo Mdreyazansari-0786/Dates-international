@@ -1,6 +1,6 @@
 # Firestore schema
 
-The source of truth for types is `shared/types.ts`, and for access it is `firestore.rules`. All money is stored as **integers in paise** (₹1 = 100). Timestamps are **epoch milliseconds** unless noted.
+The source of truth for types is `shared/types.ts`, and for access it is `backend/firestore.rules`. All money is stored as **integers in paise** (₹1 = 100). Timestamps are **epoch milliseconds** unless noted.
 
 ## Plan names → collections (decision D4)
 
@@ -106,7 +106,7 @@ Abandoned cart (one per reminder): `userId`, `items`, `cartUpdatedAt`, `emailSta
 `uid`, `createdAt`. A random token per customer, used in the one-click unsubscribe link of marketing emails. Server only.
 
 ### `rateLimits/{key}`
-`count`, `windowStart`, `expiresAt`. A TTL policy on `expiresAt` (in `firestore.indexes.json`) deletes old windows automatically.
+`count`, `windowStart`, `expiresAt`. A TTL policy on `expiresAt` (in `backend/firestore.indexes.json`) deletes old windows automatically.
 
 ## Rate limits (per signed-in user unless noted)
 

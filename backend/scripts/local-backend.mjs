@@ -1,0 +1,110 @@
+// Spark plan: runs the DATES backend (all Cloud Functions) on this computer against your real Firebase project.
+//
+//   npm run backend:local                      # project from `firebase use` (.firebaserc)
+//   npm run backend:local -- --project <id>    # or name it
+//
+// What runs where:
+//   - Firebase Authentication and Cloud Firestore: your real project (free on the Spark plan).
+//   - Cloud Functions (orders, payments, shipping, reviews, support): the Functions emulator on this computer,
+//     at http://127.0.0.1:5001. Spark cannot deploy functions; the frontend calls them here when
+//     frontend/.env.local has VITE_LOCAL_BACKEND=true.
+//   - Razorpay: the real Razorpay API in Test Mode (rzp_test_ keys only; this script refuses live keys).
+//   - Shiprocket: the dummy API from backend/scripts/mock-gateways.mjs on http://127.0.0.1:7072.
+//
+// Limits of this setup (see backend/README.md): Firestore triggers and scheduled jobs do not run, file uploads
+// need Cloud Storage (Blaze plan), and checkout only works on this computer while this script is running.
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const functionsDir = path.join(root, 'backend/functions');
+const rel = (p) => path.relative(root, p).split(path.sep).join('/');
+
+const fail = (msg) => { console.error(`\n✖ ${msg}\n`); process.exit(1); };
+const warn = (msg) => console.warn(`! ${msg}`);
+const ok = (msg) => console.log(`✓ ${msg}`);
+
+function parseEnv(file) {
+  if (!existsSync(file)) return null;
+  return Object.fromEntries(readFileSync(file, 'utf8').split(/\r?\n/)
+    .filter((l) => /^\s*[A-Z0-9_]+\s*=/.test(l))
+    .map((l) => {
+      const i = l.indexOf('=');
+      return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^(['"])(.*)\1$/, '$2')];
+    }));
+}
+
+// 1. Which project?
+const args = process.argv.slice(2);
+const pi = args.indexOf('--project');
+let projectId = pi >= 0 ? args[pi + 1] : '';
+if (!projectId && existsSync(path.join(root, '.firebaserc'))) {
+  try { projectId = JSON.parse(readFileSync(path.join(root, '.firebaserc'), 'utf8')).projects?.default ?? ''; } catch { /* ignore */ }
+}
+if (!projectId) fail('No Firebase project selected. Run `npx firebase use --add` once (pick your project, alias "default"), or pass --project <your-project-id>.');
+if (!/^[a-z0-9-]{4,40}$/.test(projectId)) fail(`"${projectId}" is not a valid Firebase project id.`);
+if (projectId.startsWith('demo-')) fail(`"${projectId}" is the offline demo project. Use \`npm run emulators\` for that; this script is for your real project.`);
+ok(`Firebase project: ${projectId} (real Auth + Firestore)`);
+
+// 2. Backend parameters (non-secret): backend/functions/.env.<project-id>
+const envFile = path.join(functionsDir, `.env.${projectId}`);
+const params = parseEnv(envFile);
+if (!params) fail(`Missing ${rel(envFile)}.\n  Copy backend/functions/env.spark.example to ${rel(envFile)} and fill in your Razorpay Test Mode key id.`);
+const keyId = params.RAZORPAY_KEY_ID ?? '';
+if (keyId.startsWith('rzp_live_')) fail(`${rel(envFile)} has a LIVE Razorpay key. This local setup is for Test Mode only: use the rzp_test_ key.`);
+if (!keyId.startsWith('rzp_test_') || keyId === 'rzp_test_emulator') warn(`RAZORPAY_KEY_ID in ${rel(envFile)} is not a Razorpay Test Mode key yet. Prepaid checkout will be unavailable until you add it (Cash on Delivery still works if enabled).`);
+else ok(`Razorpay: Test Mode key ${keyId.slice(0, 13)}…`);
+const shiprocketDummy = Boolean(params.MOCK_SHIPROCKET_BASE);
+if (shiprocketDummy) ok(`Shiprocket: dummy API at ${params.MOCK_SHIPROCKET_BASE}`);
+else warn('MOCK_SHIPROCKET_BASE is not set, so shipping calls would go to the real Shiprocket API with the SHIPROCKET_* secrets.');
+
+// 3. Secrets (never committed): backend/functions/.secret.local
+const secretsFile = path.join(functionsDir, '.secret.local');
+const secrets = parseEnv(secretsFile);
+if (!secrets) fail(`Missing ${rel(secretsFile)}. Run \`npm run setup\`, then put your Razorpay Test Mode key secret in it.`);
+if (!secrets.RAZORPAY_KEY_SECRET || secrets.RAZORPAY_KEY_SECRET === 'emulator_key_secret') {
+  if (keyId.startsWith('rzp_test_') && keyId !== 'rzp_test_emulator') warn(`RAZORPAY_KEY_SECRET in ${rel(secretsFile)} is still the placeholder. Razorpay will reject payments until you paste your Test Mode key secret there (in the file, never in chat or in the frontend).`);
+} else ok(`Razorpay key secret: set in ${rel(secretsFile)} (value not shown)`);
+
+// 4. Google credentials for the functions to reach your Firestore and Auth
+const gac = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+if (gac) {
+  if (!existsSync(gac)) fail(`GOOGLE_APPLICATION_CREDENTIALS points to ${gac}, which does not exist.`);
+  if (path.resolve(gac).startsWith(root + path.sep)) warn('Your service-account key is inside the project folder. Move it outside the repository so it can never be committed.');
+  try {
+    const sa = JSON.parse(readFileSync(gac, 'utf8'));
+    if (sa.project_id && sa.project_id !== projectId) fail(`The service-account key is for project "${sa.project_id}", not "${projectId}".`);
+  } catch (e) { if (e instanceof SyntaxError) fail(`${gac} is not a JSON key file.`); }
+  ok('Google credentials: service-account key from GOOGLE_APPLICATION_CREDENTIALS');
+} else {
+  warn('GOOGLE_APPLICATION_CREDENTIALS is not set; the functions will use your `firebase login` account instead. That works for the database; if role changes fail, set GOOGLE_APPLICATION_CREDENTIALS to a service-account key (backend/README.md, step 1.7).');
+}
+
+// 5. Build, start the Shiprocket dummy, start the Functions emulator
+const run = (cmd, argv, opts = {}) => spawn(cmd, argv, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32', ...opts });
+const exitCode = (child) => new Promise((resolve) => child.on('exit', (code) => resolve(code ?? 1)));
+
+console.log('\n→ Building the functions…');
+if (await exitCode(run('npm', ['--prefix', 'backend/functions', 'run', 'build'])) !== 0) fail('The functions did not build. Run `npm run install:all` first if this is a fresh checkout.');
+
+const children = [];
+if (shiprocketDummy) {
+  console.log('→ Starting the dummy Shiprocket API (and Razorpay simulator, unused here) on 127.0.0.1…');
+  children.push(run('node', ['backend/scripts/mock-gateways.mjs'], {
+    env: { ...process.env, FUNCTIONS_BASE: `http://127.0.0.1:5001/${projectId}/asia-south1` },
+  }));
+}
+
+console.log(`→ Starting the backend for ${projectId} (Functions emulator on http://127.0.0.1:5001)…`);
+console.log('  Firebase warns that calls "will affect production": that is expected here — the functions read and write your real Firestore.\n');
+const emulator = run('npx', ['firebase', 'emulators:start', '--only', 'functions', '--project', projectId]);
+children.push(emulator);
+
+const stop = () => { for (const c of children) if (!c.killed) c.kill('SIGINT'); };
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+const code = await exitCode(emulator);
+stop();
+process.exit(code);

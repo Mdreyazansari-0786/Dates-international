@@ -19,11 +19,11 @@ Nothing in this work touches prices, sizes, stock, product or category data, Fir
 | React Three Fiber / Drei | Not added | The scene is small and fixed. R3F would add ~45 kB and a second React renderer for no visible gain; Drei pulls in much more. |
 | GSAP / ScrollTrigger | Not added | GSAP was removed earlier because it cost seconds of CPU on phones. Scroll-linked motion uses CSS scroll-driven animations; the 3D camera reads the section's scroll position each frame and eases toward it (the same effect as ScrollTrigger `scrub: 1`). |
 | Motion (Framer Motion) | Not added | No springs, gestures or exit animations are needed that CSS and the browser's animation API do not already cover. |
-| `opentype.js` | Added as a **dev** dependency | Used once by `web/scripts/build-wordmark.mjs` to turn the Playfair Display letters D-A-T-E-S into outlines (`web/src/stage/wordmark.json`, 8 kB). Not shipped to the browser. |
+| `opentype.js` | Added as a **dev** dependency | Used once by `frontend/scripts/build-wordmark.mjs` to turn the Playfair Display letters D-A-T-E-S into outlines (`frontend/src/stage/wordmark.json`, 8 kB). Not shipped to the browser. |
 
 ## 3. The 3D campaign stage
 
-A new section, "The DATES campaign · One film. Three collections.", directly under the hero film and the ticker (`web/src/stage/`).
+A new section, "The DATES campaign · One film. Three collections.", directly under the hero film and the ticker (`frontend/src/stage/`).
 
 **On a capable desktop** (mouse, at least 1024 px wide, motion allowed, no Save-Data, at least 4 CPU cores), a three.js scene:
 
@@ -53,7 +53,7 @@ A new section, "The DATES campaign · One film. Three collections.", directly un
 
 ## 4. Hero film: continuous
 
-The owner asked that the homepage film "run continuously without stop". Changes in `web/src/hero/Hero.tsx`:
+The owner asked that the homepage film "run continuously without stop". Changes in `frontend/src/hero/Hero.tsx`:
 
 - The page **never pauses the film**. Before, it paused while scrolled off-screen or in a hidden tab.
 - If the browser pauses or stalls it (background tab, power saving, a buffering stall), it is restarted as soon as the page is visible. Triggers: the `pause`, `stalled`, `visibilitychange` and `pageshow` events, plus a light 2-second check.
@@ -149,15 +149,15 @@ Bundle: the homepage code grew by about 3 kB compressed (stage component, styles
 ## 8. Files
 
 - New:
-  - `web/src/stage/CampaignStage.tsx`: section, capability check, CSS version, links, cursor.
-  - `web/src/stage/scene.ts`: three.js scene and disposal.
-  - `web/src/stage/wordmark.json`: generated letter outlines.
-  - `web/scripts/build-wordmark.mjs`: the generator.
+  - `frontend/src/stage/CampaignStage.tsx`: section, capability check, CSS version, links, cursor.
+  - `frontend/src/stage/scene.ts`: three.js scene and disposal.
+  - `frontend/src/stage/wordmark.json`: generated letter outlines.
+  - `frontend/scripts/build-wordmark.mjs`: the generator.
 - Changed:
-  - `web/src/hero/Hero.tsx`: continuous playback, depth effect, scroll cue.
-  - `web/src/index.css`: hero depth, scroll cue, stage wordmark, cursor, card perspective, reduced-motion variants.
-  - `web/src/pages/Home.tsx`: one new section after the ticker.
-  - `web/package.json` and lockfile: `three` added; `@types/three` and `opentype.js` added as dev dependencies.
+  - `frontend/src/hero/Hero.tsx`: continuous playback, depth effect, scroll cue.
+  - `frontend/src/index.css`: hero depth, scroll cue, stage wordmark, cursor, card perspective, reduced-motion variants.
+  - `frontend/src/pages/Home.tsx`: one new section after the ticker.
+  - `frontend/package.json` and lockfile: `three` added; `@types/three` and `opentype.js` added as dev dependencies.
   - Docs: README, ARCHITECTURE, PROJECT_STATUS, TESTING, FRONTEND_ENHANCEMENT_REPORT.
 
 ## 9. Limitations and honest notes
@@ -174,8 +174,8 @@ Bundle: the homepage code grew by about 3 kB compressed (stage component, styles
 
 ## 10. Update (5 Dec 2026): owner's collection posters and the film under reduced motion
 
-- **New Men / Women / Kids images.** The owner supplied three 3:4 posters (864 × 1152): "DATES Men's / Women's / Kids' Collection — One brand. Every generation. — Feel Free". They are registered in `assets-src/sources.json` as `collection-men`, `collection-women` and `collection-kids` (owner-supplied, listed in `docs/IMAGE_LICENSES.md`) and processed by `npm run images:optimise` into AVIF/WebP at 480 and 800 px. The 1200 and 1600 px entries reuse the native 864 px: the pipeline never upscales.
-- **Where they now appear** (`web/src/config/imageAssets.ts`, slots `categoryMen/Women/Kids` and `campaignMen/Women/Kids`):
+- **New Men / Women / Kids images.** The owner supplied three 3:4 posters (864 × 1152): "DATES Men's / Women's / Kids' Collection — One brand. Every generation. — Feel Free". They are registered in `frontend/assets-src/sources.json` as `collection-men`, `collection-women` and `collection-kids` (owner-supplied, listed in `docs/IMAGE_LICENSES.md`) and processed by `npm run images:optimise` into AVIF/WebP at 480 and 800 px. The 1200 and 1600 px entries reuse the native 864 px: the pipeline never upscales.
+- **Where they now appear** (`frontend/src/config/imageAssets.ts`, slots `categoryMen/Women/Kids` and `campaignMen/Women/Kids`):
   - the Shop by Category tiles;
   - the mega-menu picture;
   - the three collection bands;

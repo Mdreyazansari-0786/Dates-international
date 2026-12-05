@@ -1,6 +1,6 @@
 # DATES — Testing report (Phase 10)
 
-Date: 2026-12-04. Everything here was run **locally**: Firebase emulators (project `demo-dates`), the seeded demo catalogue, and local test doubles for Razorpay and Shiprocket (`scripts/mock-gateways.mjs`). Nothing here proves the real Razorpay, Shiprocket, Resend or Google Analytics accounts. Those checks are listed at the end and in [TESTING.md](TESTING.md).
+Date: 2026-12-04. Everything here was run **locally**: Firebase emulators (project `demo-dates`), the seeded demo catalogue, and local test doubles for Razorpay and Shiprocket (`backend/scripts/mock-gateways.mjs`). Nothing here proves the real Razorpay, Shiprocket, Resend or Google Analytics accounts. Those checks are listed at the end and in [TESTING.md](TESTING.md).
 
 How to re-run everything is in [§6](#6-how-to-re-run).
 

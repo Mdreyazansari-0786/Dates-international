@@ -1,5 +1,7 @@
 # Deployment (Firebase)
 
+> **On the free Spark plan** the backend cannot be deployed (Cloud Functions need Blaze). Use [backend/README.md](../backend/README.md) to run it on your computer against your real Auth and Firestore, then come back here when you upgrade.
+
 > Do these steps in order. Do not switch to live payment keys until the **test-mode** checklist in [TESTING.md](TESTING.md) passes on the deployed site.
 
 ## 1. Firebase project
@@ -7,7 +9,7 @@
 2. Create a **Firestore** database in `asia-south1` (Mumbai), production mode.
 3. Enable **Storage**.
 4. Enable **Authentication** providers (see [CONFIGURATION.md §7](CONFIGURATION.md#7-firebase-authentication-providers)).
-5. Register a **Web app** and copy its config into `web/.env.local` (with `VITE_USE_EMULATORS=false`).
+5. Register a **Web app** and copy its config into `frontend/.env.local` (with `VITE_USE_EMULATORS=false`).
 
 ```bash
 npm i -g firebase-tools   # or use npx firebase
@@ -16,7 +18,7 @@ firebase use --add        # pick the project, alias "prod"
 ```
 
 ## 2. Configuration and secrets
-- Create `functions/.env.<project-id>` with the non-secret params ([CONFIGURATION.md §2](CONFIGURATION.md#2-cloud-functions-parameters-non-secret)).
+- Create `backend/functions/.env.<project-id>` with the non-secret params ([CONFIGURATION.md §2](CONFIGURATION.md#2-cloud-functions-parameters-non-secret)).
 - Set every secret with `firebase functions:secrets:set …` ([§3](CONFIGURATION.md#3-cloud-functions-secrets-secret-manager)).
 
 ## 3. Check, build and deploy
@@ -31,7 +33,7 @@ npm run audit:site                  # broken links/images, sideways scrolling, e
 ```
 Then build and deploy:
 ```bash
-npm run build                       # functions bundle + web/dist + HTML shell for SEO
+npm run build                       # functions bundle + frontend/dist + HTML shell for SEO
 firebase deploy --only firestore:rules,firestore:indexes,storage
 # The Storage rules check the adminUsers register in Firestore. On the first deploy the CLI asks to let
 # Storage read Firestore for rules: answer yes (or grant it in the console), or admin uploads are refused.
@@ -44,14 +46,14 @@ Index builds can take a few minutes. Queries that need an index fail until they 
 1. Sign up on the live site with the owner's email.
 2. Grant the owner role from a trusted machine with a service-account key that is **never committed**:
 ```bash
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json node scripts/make-admin.mjs --project <project-id> owner@yourdomain.com
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json node backend/scripts/make-admin.mjs --project <project-id> owner@yourdomain.com
 ```
 3. Sign out and back in, then open `/admin`. Further admins are added from **Admin → Content, SEO & team** (owner only).
 
 ## 5. Catalogue
 - **Recommended:** add real products in **Admin → Products** (images upload to Storage).
 - To preview with the demo catalogue on a staging project:
-  `GOOGLE_APPLICATION_CREDENTIALS=… node scripts/seed.mjs --project <id> --allow-production`. Every demo document is flagged `isDemo: true`. Remove them before launch with `node scripts/seed.mjs --purge-demo --project <id> --allow-production`.
+  `GOOGLE_APPLICATION_CREDENTIALS=… node backend/scripts/seed.mjs --project <id> --allow-production`. Every demo document is flagged `isDemo: true`. Remove them before launch with `node backend/scripts/seed.mjs --purge-demo --project <id> --allow-production`.
 - Review **Admin → Store settings**: shipping fees, COD limit and fee, return window, support email and phone, announcement, and SEO defaults.
 
 ## 6. Webhooks

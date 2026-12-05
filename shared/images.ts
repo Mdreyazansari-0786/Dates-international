@@ -1,10 +1,10 @@
-// Image sizes shared by the storefront (<ResponsiveImage>) and the server-rendered product page (functions/src/seo.ts),
+// Image sizes shared by the storefront (<ResponsiveImage>) and the server-rendered product page (backend/functions/src/seo.ts),
 // so both ask the browser for exactly the same files.
 
 export const IMAGE_FOLDERS = ['models', 'men', 'women', 'kids', 'banners'] as const;
 export type ImageFolder = (typeof IMAGE_FOLDERS)[number];
 
-/** Widths generated for every optimised photo (must match scripts/optimise-images.mjs). */
+/** Widths generated for every optimised photo (must match frontend/scripts/optimise-images.mjs). */
 export const IMAGE_WIDTHS = [480, 800, 1200, 1600] as const;
 
 const OPTIMISED = new RegExp(`^/images/(${IMAGE_FOLDERS.join('|')})/([a-z0-9-]+)\\.jpg$`);

@@ -8,7 +8,7 @@
 
 Every result below comes from running the application during this audit, not from earlier reports or from reading code alone.
 
-- **Environment:** Firebase emulators (Auth, Firestore, Functions, Storage) with project `demo-dates`, the seeded demo catalogue, the web app on Vite, and local stand-ins for Razorpay and Shiprocket (`scripts/mock-gateways.mjs`). Browser: Chromium (Playwright), at 390 px (phone), 768 px (tablet) and 1280 px (desktop).
+- **Environment:** Firebase emulators (Auth, Firestore, Functions, Storage) with project `demo-dates`, the seeded demo catalogue, the web app on Vite, and local stand-ins for Razorpay and Shiprocket (`backend/scripts/mock-gateways.mjs`). Browser: Chromium (Playwright), at 390 px (phone), 768 px (tablet) and 1280 px (desktop).
 - **Full regression, run fresh:** `npm test` (80 server tests), `e2e` (13), `e2e:auth` (10), `e2e:shipping` (6), `e2e:admin` (24), `e2e:extras` (12), `e2e:journey` (13), `audit:site` (79 public + 8 account pages at three widths). **All passed.**
 - **Extra audit checks written for this audit** (20 browser checks on top of the suites: every product photo, hero playback, category contents against the database, colour and size against stock, bag quantity and remove, wishlist, address validation, stock reserve and release, layouts). **20/20 passed** on the final run. These scripts are kept outside the repository (not committed).
 - **Configuration inspected** for the real Firebase project and service keys (variable names only; no secret values were read out).
@@ -41,7 +41,7 @@ Every result below comes from running the application during this audit, not fro
 - All 23 published products have at least one photo; **17 have an on-model photo, 6 are flat-lay only**.
 - All 288 photo files (JPEG plus AVIF and WebP at 480–1600 px) return HTTP 200 with an image type.
 - In the browser, the main photo decoded on **23 of 23** product pages; 123 homepage images decoded with none broken; the site audit found no broken image or missing alt text on 87 pages.
-- Notes: product photos are bundled with the site (`web/public/images`); new products added in admin go to Firebase Storage. The `models/` folder is empty and `web/public/images/README.md` still says "Waiting for photos" (out of date).
+- Notes: product photos are bundled with the site (`frontend/public/images`); new products added in admin go to Firebase Storage. The `models/` folder is empty and `frontend/public/images/README.md` still says "Waiting for photos" (out of date).
 
 ### 2. Hero video / 3D animation — WORKING AND TESTED
 - Desktop: `/videos/dates-hero.mp4` (H.264, 1280×720, 10 s, 1.8 MB) loads, plays (time advanced 3.5 s → 5.5 s) and fades in over the poster.
@@ -121,7 +121,7 @@ Every result below comes from running the application during this audit, not fro
 | O1 | Floating chat button covers the hero Kids button (phone), the hero pause button and the PIN "Check" button (desktop) | Medium — **fixed** |
 | O2 | "Kids's Clothing" / "Kids's Jackets" page titles and SEO titles | Low — **fixed** |
 | O3 | Signed-in bag showed empty at checkout once in ~19 runs; a failed bag connection is silently ignored | Medium (not reproduced) — **fixed** |
-| O4 | Out-of-date docs: TESTING.md still mentions a "3D hero"; `web/public/images/README.md` says "Waiting for photos" | Low — **fixed** |
+| O4 | Out-of-date docs: TESTING.md still mentions a "3D hero"; `frontend/public/images/README.md` says "Waiting for photos" | Low — **fixed** |
 
 ## Missing features and missing inputs
 
@@ -218,7 +218,7 @@ The target of 80 is met on the median for all three pages; the category page dip
 - App Check is not wired.
 
 ### Files changed
-- **Defect fixes:** `web/src/components/ChatWidget.tsx`, `Footer.tsx`, `CartSyncNotice.tsx` (new), `CartDrawer.tsx`; `web/src/context/Cart.tsx`; `web/src/pages/Cart.tsx`, `Checkout.tsx`, `Shop.tsx`; `shared/text.ts` (new), `shared/index.ts`; `scripts/seed.mjs`; `firestore.rules`; `functions/test/integration/rules.test.ts`; `docs/TESTING.md`; `web/public/images/README.md`.
-- **Speed:** `web/src/hero/Hero.tsx`, `web/src/index.css`, `web/src/fonts.css` (new), `web/src/main.tsx`, `web/index.html`, `web/vite.config.ts`, `web/package.json` (GSAP removed); `web/src/lib/motion.ts`, `components/motion/Parallax.tsx`, `ClipReveal.tsx`; `web/src/lib/app.ts`, `db-lite.ts`, `env.ts`, `errors.ts`, `idle.ts`, `session.ts` (all new), `firebase.ts`, `catalog.ts`, `api.ts`; `web/src/context/Auth.tsx`, `Wishlist.tsx`; `shared/pricing.ts`; `components/Header.tsx`, `media/BrandMark.tsx`, `Listing.tsx`; imports moved to `env`/`errors` in `Layout`, `Newsletter`, `Seo`, `Home`, `Product`, `Login`, `Help`, account pages, `razorpay.ts`, `storage.ts`, `usePayment.tsx`.
-- **Tests:** `scripts/e2e-defects.mjs` (new, `npm run e2e:defects`), `scripts/e2e-extras.mjs`, `scripts/audit-site.mjs` (waits only for time-based animations, since scroll-driven ones never finish).
+- **Defect fixes:** `frontend/src/components/ChatWidget.tsx`, `Footer.tsx`, `CartSyncNotice.tsx` (new), `CartDrawer.tsx`; `frontend/src/context/Cart.tsx`; `frontend/src/pages/Cart.tsx`, `Checkout.tsx`, `Shop.tsx`; `shared/text.ts` (new), `shared/index.ts`; `backend/scripts/seed.mjs`; `backend/firestore.rules`; `backend/functions/test/integration/rules.test.ts`; `docs/TESTING.md`; `frontend/public/images/README.md`.
+- **Speed:** `frontend/src/hero/Hero.tsx`, `frontend/src/index.css`, `frontend/src/fonts.css` (new), `frontend/src/main.tsx`, `frontend/index.html`, `frontend/vite.config.ts`, `frontend/package.json` (GSAP removed); `frontend/src/lib/motion.ts`, `components/motion/Parallax.tsx`, `ClipReveal.tsx`; `frontend/src/lib/app.ts`, `db-lite.ts`, `env.ts`, `errors.ts`, `idle.ts`, `session.ts` (all new), `firebase.ts`, `catalog.ts`, `api.ts`; `frontend/src/context/Auth.tsx`, `Wishlist.tsx`; `shared/pricing.ts`; `components/Header.tsx`, `media/BrandMark.tsx`, `Listing.tsx`; imports moved to `env`/`errors` in `Layout`, `Newsletter`, `Seo`, `Home`, `Product`, `Login`, `Help`, account pages, `razorpay.ts`, `storage.ts`, `usePayment.tsx`.
+- **Tests:** `tests/e2e/e2e-defects.mjs` (new, `npm run e2e:defects`), `tests/e2e/e2e-extras.mjs`, `tests/e2e/audit-site.mjs` (waits only for time-based animations, since scroll-driven ones never finish).
 - **Docs:** `README.md`, `docs/ARCHITECTURE.md`, `SCHEMA.md`, `INSTALL.md`, `DEPLOYMENT.md`, `PROJECT_STATUS.md`, this report.
