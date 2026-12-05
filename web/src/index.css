@@ -229,7 +229,7 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
 /* The DATES wordmark in champagne, with a slow light sweep across it */
 @keyframes stage-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .stage-word {
-  font-family: var(--font-display); font-weight: 700; line-height: 0.8; letter-spacing: 0.06em;
+  font-family: var(--font-display); font-weight: 400; line-height: 0.8; letter-spacing: 0.06em; /* 400 is already loaded for headings: no extra font file */
   font-size: clamp(96px, 23vw, 340px);
   background: linear-gradient(110deg, #8f7a50 15%, #f4e6c4 38%, #c9b48a 50%, #8f7a50 75%) 0 0 / 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
