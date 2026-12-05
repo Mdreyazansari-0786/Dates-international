@@ -96,7 +96,7 @@ Pick your project and type `default` as the alias. This writes `.firebaserc`, wh
 ```powershell
 npm run deploy:rules
 ```
-You should see `Deploy complete!`. The indexes take a few minutes to build: see **Firestore → Indexes**. This works on Spark. Do **not** run a plain `firebase deploy`: it would also try to deploy functions and Storage, which need Blaze.
+You should see `Deploy complete!`. The indexes take a few minutes to build: see **Firestore → Indexes**. This works on Spark. It skips one setting that needs billing: automatic clean-up of old rate-limit counters (`rateLimits.expiresAt`). Nothing depends on it. Do **not** run a plain `firebase deploy`: it would also try to deploy functions and Storage, which need Blaze.
 
 ### 1.5 Point the frontend at your project
 Copy `frontend/.env.spark.example` to `frontend/.env.local`. If `frontend/.env.local` already exists, replace its contents. Then fill in the values from step 1.1:
@@ -285,6 +285,7 @@ Create an API user in Shiprocket (Settings → API). Put `SHIPROCKET_EMAIL` and 
 | Backend terminal: "Could not load the default credentials" or `PERMISSION_DENIED` | Set `GOOGLE_APPLICATION_CREDENTIALS` (step 1.7) in that terminal, or run `npx firebase login` again, then restart the backend. |
 | `Missing backend/functions/.env.<id>` | Step 1.6. |
 | "No Firebase project selected" | Step 1.4 (`npx firebase use --add`). |
+| `deploy:rules`: "Project … has billing disabled" | You have an older copy of the project. Run `git pull`, then `npm run deploy:rules` again. |
 | Port 5001 or 7072 already in use | Another backend or `npm run mocks` is still running: close that terminal. |
 | `auth/unauthorized-domain` | Authentication → Settings → Authorised domains: add the domain you are using. |
 | Admin photo upload fails | Cloud Storage needs Blaze (see the limits above). |

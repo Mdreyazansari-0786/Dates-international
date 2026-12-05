@@ -18,7 +18,7 @@
     "seed": "node backend/scripts/seed.mjs",
     "make-admin": "node backend/scripts/make-admin.mjs",
     "backend:local": "node backend/scripts/local-backend.mjs",
-    "deploy:rules": "firebase deploy --only firestore",
+    "deploy:rules": "node backend/scripts/deploy-firestore.mjs",
     "test": "npm --prefix backend/functions run build && firebase emulators:exec --project demo-dates --only auth,firestore,functions,storage \"npm --prefix backend/functions run test:int\"",
     "test:int": "npm --prefix backend/functions run test:int",
     "images:optimise": "node frontend/scripts/optimise-images.mjs",

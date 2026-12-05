@@ -27,6 +27,7 @@ ui-debug.log
 database-debug.log
 pubsub-debug.log
 .firebase/
+firebase.firestore-deploy.tmp.json
 
 # test output
 test-results/
