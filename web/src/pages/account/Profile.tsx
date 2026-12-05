@@ -33,7 +33,7 @@ export default function Profile() {
         </div>
         <div><label className="label" htmlFor="pf-phone">Mobile</label><input id="pf-phone" className="field" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="10-digit mobile" /></div>
         <label className="flex items-start gap-3 text-[14px]"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-ink" /><span>Send me emails about new collections, offers and reminders about items left in my bag.<span className="block text-[12px] text-smoke">Order and delivery updates are always sent.</span></span></label>
-        <button className="btn-dark" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        <button className="btn-dark" disabled={busy} aria-busy={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
       </form>
       {hasPassword && user.email && (
         <section><h2 className="label">Password</h2><button type="button" className="btn-outline btn-sm" onClick={() => sendPasswordResetEmail(auth, user.email!).then(() => toast('Password reset link sent to your email', 'ok')).catch((e) => toast(errorMessage(e), 'error'))}>Email me a reset link</button></section>

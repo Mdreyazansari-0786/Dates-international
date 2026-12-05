@@ -126,11 +126,11 @@ export function ChatWidget() {
       <div ref={slot} aria-hidden className={`pointer-events-none fixed ${EDGE} ${SIZE}`} />
       <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close help chat' : 'Open help chat'}
         inert={tucked} data-tucked={tucked ? 'true' : 'false'}
-        className={`no-print fixed ${EDGE} ${SIZE} z-[60] grid place-items-center rounded-full bg-ink text-white shadow-xl transition-[transform,opacity] duration-200 ease-luxe motion-reduce:transition-opacity ${tucked ? 'pointer-events-none translate-x-[calc(100%+2rem)] opacity-0 motion-reduce:translate-x-0' : 'opacity-100 hover:scale-105 active:scale-95'}`}>
+        className={`no-print fixed ${EDGE} ${SIZE} z-[60] grid place-items-center rounded-full bg-ink text-white shadow-[0_12px_28px_-10px_rgb(0_0_0/0.55)] ring-1 ring-champagne/70 ring-offset-2 ring-offset-transparent transition-[transform,opacity] duration-200 ease-luxe motion-reduce:transition-opacity ${tucked ? 'pointer-events-none translate-x-[calc(100%+2rem)] opacity-0 motion-reduce:translate-x-0' : 'opacity-100 hover:scale-105 active:scale-95'}`}>
         {open ? <IconClose /> : <IconChat />}
       </button>
       {open && (
-        <section ref={panel} aria-label="DATES assistant" className="no-print fixed bottom-[calc(max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))+64px)] right-4 z-[60] flex h-[min(560px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2rem))] flex-col border border-line bg-paper shadow-2xl md:bottom-[5.5rem] md:right-6">
+        <section ref={panel} aria-label="DATES assistant" className="panel-in no-print fixed bottom-[calc(max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))+64px)] right-4 z-[60] flex h-[min(560px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2rem))] flex-col border border-line bg-paper shadow-2xl md:bottom-[5.5rem] md:right-6">
           <header className="flex items-center gap-3 border-b border-line px-5 py-4">
             <img src="/brand/dates-badge-64.png" alt="" className="h-8 w-8" />
             <div><p className="text-[12px] font-semibold uppercase tracking-[0.2em]">DATES Assistant</p><p className="text-[11px] text-smoke">Automated help · a person can follow up</p></div>
@@ -209,7 +209,7 @@ function Handoff({ transcript, onDone }: { transcript: Msg[]; onDone: () => void
       <input className="field h-10 text-[13px]" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
       <textarea className="field-area text-[13px]" rows={3} placeholder="How can we help?" value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Message" />
       {err && <p className="text-[12px] text-sale">{err}</p>}
-      <button className="btn-dark btn-sm w-full" disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send to support'}</button>
+      <button className="btn-dark btn-sm w-full" disabled={state === 'busy'} aria-busy={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send to support'}</button>
     </form>
   );
 }

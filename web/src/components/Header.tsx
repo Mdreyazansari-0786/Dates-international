@@ -55,64 +55,64 @@ export function Header() {
         <div className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-white/90">{settings.announcement}</div>
       )}
       <header
-        className={cx('sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'bg-paper/95 backdrop-blur border-b border-line', overHero && '-mb-[72px]')}
+        className={cx('header-in sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'bg-paper/95 backdrop-blur border-b border-line', overHero && '-mb-[72px]')}
         onMouseLeave={() => { closeTimer.current = window.setTimeout(() => setMega(null), 120); }}
         onMouseEnter={() => clearTimeout(closeTimer.current)}
       >
         <div className={cx('container-x flex h-[72px] items-center justify-between gap-4', tone)}>
           <div className="flex flex-1 items-center gap-2 lg:gap-8">
-            <button type="button" className="-ml-2 p-2 lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu"><IconMenu /></button>
+            <button type="button" className="icon-btn -ml-2 p-2 lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu"><IconMenu /></button>
             <nav aria-label="Primary" className="hidden lg:block">
               <ul className="flex items-center gap-7 text-[12px] font-medium uppercase tracking-[0.2em]">
                 {GENDERS.map((g) => (
                   <li key={g.id} onMouseEnter={() => setMega(g.id)}>
-                    <NavLink to={`/shop/${g.id}`} className={({ isActive }) => cx('py-6 transition-opacity hover:opacity-60', isActive && 'border-b border-current')} onFocus={() => setMega(g.id)}>{g.label}</NavLink>
+                    <NavLink to={`/shop/${g.id}`} className="inline-block py-6" onFocus={() => setMega(g.id)}><span className="nav-line">{g.label}</span></NavLink>
                   </li>
                 ))}
-                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/new" className="py-6 hover:opacity-60">New In</NavLink></li>
-                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/sale" className="py-6 hover:opacity-60">Sale</NavLink></li>
+                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/new" className="inline-block py-6"><span className="nav-line">New In</span></NavLink></li>
+                <li onMouseEnter={() => setMega(null)}><NavLink to="/collections/sale" className="inline-block py-6"><span className="nav-line">Sale</span></NavLink></li>
               </ul>
             </nav>
           </div>
           <Link to="/" aria-label="DATES home" className="shrink-0"><Logo light={transparent} /></Link>
           <div className="flex flex-1 items-center justify-end gap-0.5 sm:gap-2">
-            <button type="button" className="p-2" onClick={() => setSearch(true)} aria-label="Search"><IconSearch /></button>
-            <Link to={user ? '/account' : '/login'} className="hidden p-2 sm:block" aria-label={user ? 'My account' : 'Sign in'}><IconUser /></Link>
-            <Link to="/account/wishlist" className="relative hidden p-2 sm:block" aria-label={`Wishlist (${wl.ids.length})`}>
+            <button type="button" className="icon-btn p-2" onClick={() => setSearch(true)} aria-label="Search"><IconSearch /></button>
+            <Link to={user ? '/account' : '/login'} className="icon-btn hidden p-2 sm:block" aria-label={user ? 'My account' : 'Sign in'}><IconUser /></Link>
+            <Link to="/account/wishlist" className="icon-btn relative hidden p-2 sm:block" aria-label={`Wishlist (${wl.ids.length})`}>
               <IconHeart />
-              {wl.ids.length > 0 && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-champagne-dark" />}
+              {wl.ids.length > 0 && <span key={wl.ids.length} className="badge-pop absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-champagne-dark" />}
             </Link>
-            <button type="button" className="relative p-2" onClick={() => cart.setDrawerOpen(true)} aria-label={`Bag, ${cart.count} items`}>
+            <button type="button" className="icon-btn relative p-2" onClick={() => cart.setDrawerOpen(true)} aria-label={`Bag, ${cart.count} items`}>
               <IconBag />
-              {cart.count > 0 && <span className={cx('absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold', transparent ? 'bg-white text-ink' : 'bg-ink text-white')}>{cart.count}</span>}
+              {cart.count > 0 && <span key={cart.count} className={cx('badge-pop absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold', transparent ? 'bg-white text-ink' : 'bg-ink text-white')}>{cart.count}</span>}
             </button>
           </div>
         </div>
 
         {/* desktop mega menu */}
         {mega && (
-          <div className="absolute inset-x-0 top-full hidden border-b border-line bg-paper lg:block">
+          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-paper shadow-[0_24px_40px_-24px_rgb(0_0_0/0.18)] lg:block">
             <div className="container-x grid grid-cols-[1fr_1fr_1.4fr] gap-10 py-10">
               <div>
                 <p className="eyebrow mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
                 <ul className="space-y-3 text-[15px]">
-                  <li><Link to={`/shop/${mega}`} className="hover:underline underline-offset-4">View all</Link></li>
+                  <li><Link to={`/shop/${mega}`} className="hover-line">View all</Link></li>
                   {subcategoriesOf(categories, mega).map((c) => (
-                    <li key={c.id}><Link to={`/shop/${mega}/${c.slug}`} className="hover:underline underline-offset-4">{c.name}</Link></li>
+                    <li key={c.id}><Link to={`/shop/${mega}/${c.slug}`} className="hover-line">{c.name}</Link></li>
                   ))}
                 </ul>
               </div>
               <div>
                 <p className="eyebrow mb-5">Highlights</p>
                 <ul className="space-y-3 text-[15px]">
-                  <li><Link to={`/collections/new?gender=${mega}`} className="hover:underline underline-offset-4">New arrivals</Link></li>
-                  <li><Link to={`/collections/bestsellers?gender=${mega}`} className="hover:underline underline-offset-4">Best sellers</Link></li>
-                  <li><Link to={`/collections/sale?gender=${mega}`} className="hover:underline underline-offset-4">Sale</Link></li>
-                  <li><Link to="/help/size-guide" className="hover:underline underline-offset-4">Size guide</Link></li>
+                  <li><Link to={`/collections/new?gender=${mega}`} className="hover-line">New arrivals</Link></li>
+                  <li><Link to={`/collections/bestsellers?gender=${mega}`} className="hover-line">Best sellers</Link></li>
+                  <li><Link to={`/collections/sale?gender=${mega}`} className="hover-line">Sale</Link></li>
+                  <li><Link to="/help/size-guide" className="hover-line">Size guide</Link></li>
                 </ul>
               </div>
               <Link to={`/shop/${mega}`} className="group relative block aspect-[16/9] overflow-hidden bg-bone">
-                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" className="h-full w-full object-cover transition-transform duration-[900ms] ease-luxe group-hover:scale-[1.04]" />
                 <span className="absolute bottom-5 left-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white">Discover {mega} →</span>
               </Link>
             </div>
@@ -142,7 +142,7 @@ function MobileNav() {
             {g.label}<IconChevron dir={open === g.id ? 'up' : 'down'} size={16} />
           </button>
           {open === g.id && (
-            <ul className="space-y-3 pb-5 pl-1 text-[15px]">
+            <ul className="menu-in space-y-3 pb-5 pl-1 text-[15px]">
               <li><Link to={`/shop/${g.id}`}>View all</Link></li>
               {subcategoriesOf(categories, g.id).map((c) => <li key={c.id}><Link to={`/shop/${g.id}/${c.slug}`}>{c.name}</Link></li>)}
             </ul>
@@ -175,7 +175,7 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
   if (!open) return null;
   const suggestions = ['Jeans', 'Hoodies', 'Linen shirt', 'Dresses', 'Kids t-shirts', 'Jackets'];
   return (
-    <div className="fixed inset-0 z-[70] bg-paper" role="dialog" aria-modal="true" aria-label="Search">
+    <div className="fade-in fixed inset-0 z-[70] bg-paper" role="dialog" aria-modal="true" aria-label="Search">
       <div className="container-x flex h-[72px] items-center justify-end">
         <button type="button" onClick={onClose} aria-label="Close search" className="p-2"><IconClose /></button>
       </div>
@@ -189,7 +189,7 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
         </form>
         <p className="eyebrow mt-10">Popular</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {suggestions.map((s) => <Link key={s} to={`/search?q=${encodeURIComponent(s)}`} className="border border-line px-4 py-2 text-sm hover:border-ink">{s}</Link>)}
+          {suggestions.map((s) => <Link key={s} to={`/search?q=${encodeURIComponent(s)}`} className="border border-line px-4 py-2 text-sm transition-colors duration-300 ease-luxe hover:border-ink hover:bg-ink hover:text-paper">{s}</Link>)}
         </div>
       </div>
     </div>

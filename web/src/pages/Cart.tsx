@@ -11,6 +11,7 @@ import { getVariants } from '@/lib/catalog';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { QtyStepper } from '@/components/QtyStepper';
+import { EmptyState } from '@/components/EmptyState';
 import { Seo } from '@/components/Seo';
 import { PageHead } from '@/components/Listing';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
@@ -62,9 +63,9 @@ export default function Cart() {
     return (
       <div className="container-x py-24 text-center">
         <Seo title="Your bag" noindex />
-        <h1 className="display text-4xl">Your bag is empty</h1>
-        <p className="mt-4 text-smoke">Discover new arrivals and fill it with something you love.</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3"><Link to="/shop/women" className="btn-dark">Shop women</Link><Link to="/shop/men" className="btn-outline">Shop men</Link><Link to="/shop/kids" className="btn-outline">Shop kids</Link></div>
+        <EmptyState as="h1" icon="bag" title="Your bag is empty" body="Discover new arrivals and fill it with something you love.">
+          <Link to="/shop/women" className="btn-dark">Shop women</Link><Link to="/shop/men" className="btn-outline">Shop men</Link><Link to="/shop/kids" className="btn-outline">Shop kids</Link>
+        </EmptyState>
       </div>
     );
   }
@@ -82,7 +83,7 @@ export default function Cart() {
           <form onSubmit={apply} className="flex">
             <label htmlFor="coupon" className="sr-only">Coupon code</label>
             <input id="coupon" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Coupon code" className="field h-11 uppercase" />
-            <button className="btn-dark btn-sm h-11" disabled={busy}>{busy ? '…' : 'Apply'}</button>
+            <button className="btn-dark btn-sm h-11" disabled={busy} aria-busy={busy}>{busy ? '…' : 'Apply'}</button>
           </form>
           {coupon && <p className="flex justify-between text-[13px] text-ok"><span>✓ {coupon.code} — {coupon.description}</span><button type="button" className="link text-smoke" onClick={() => { cart.setCouponCode(null); setCoupon(null); setCode(''); }}>Remove</button></p>}
           {couponErr && <p role="alert" className="text-[13px] text-sale">{couponErr}</p>}

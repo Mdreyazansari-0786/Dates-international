@@ -20,11 +20,13 @@ export function Newsletter({ dark }: { dark?: boolean }) {
   if (state === 'done') return <p className={dark ? 'text-white' : ''}>Thank you — you're on the list. Watch your inbox for the next edit.</p>;
   return (
     <form onSubmit={submit} noValidate className="w-full max-w-xl">
-      <div className={`flex border-b ${dark ? 'border-white/60' : 'border-ink'}`}>
+      {/* focus: the underline turns champagne and a second line draws across it */}
+      <div className={`group/nl relative flex border-b transition-colors duration-300 focus-within:border-champagne-dark ${dark ? 'border-white/60' : 'border-ink'}`}>
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-px h-px origin-left scale-x-0 bg-champagne-dark transition-transform duration-500 ease-luxe group-focus-within/nl:scale-x-100" />
         <label htmlFor="nl-email" className="sr-only">Email address</label>
         <input id="nl-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email address"
           className={`h-14 flex-1 bg-transparent text-[15px] outline-none ${dark ? 'text-white placeholder:text-white/50' : 'placeholder:text-neutral-400'}`} />
-        <button type="submit" disabled={state === 'busy'} className={`px-2 text-[12px] font-semibold uppercase tracking-[0.22em] ${dark ? 'text-white' : ''}`}>{state === 'busy' ? 'Joining…' : 'Subscribe'}</button>
+        <button type="submit" disabled={state === 'busy'} aria-busy={state === 'busy'} className={`hover-line px-2 text-[12px] font-semibold uppercase tracking-[0.22em] transition-colors hover:text-champagne-dark disabled:opacity-50 ${dark ? 'text-white' : ''}`}>{state === 'busy' ? 'Joining…' : 'Subscribe'}</button>
       </div>
       <label className={`mt-4 flex items-start gap-3 text-[12px] leading-relaxed ${dark ? 'text-white/70' : 'text-smoke'}`}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-current" />

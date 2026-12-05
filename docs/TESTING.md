@@ -68,7 +68,7 @@ Also run `npm run typecheck` and `npm run build` before every deploy.
 - [ ] Password reset email
 
 ### Browsing
-- [ ] Homepage hero: the DATES campaign film (`/videos/dates-hero.mp4`, H.264 720p) plays muted and looping on desktop, and the smaller 540p encode (`dates-hero-mobile.mp4`) plays on a phone. The poster still shows first and stays if the video cannot play. The pause/play button works; with "reduce motion" turned on the film does not start by itself and the poster is shown with a play button. (There is no 3D model in the hero; the earlier three.js hero was replaced by the film.) Check on a real iPhone (Safari) and Android phone
+- [ ] Homepage hero: the DATES campaign film (`/videos/dates-hero.mp4`, H.264 720p) plays muted and looping on desktop, and the smaller 540p encode (`dates-hero-mobile.mp4`) plays on a phone. The poster still shows first and stays if the video cannot play. There is no pause button or video control; the film loops continuously (it pauses only while scrolled away, and resumes). With "reduce motion" turned on the film is not loaded at all and the still poster is shown. (There is no 3D model in the hero; the earlier three.js hero was replaced by the film.) Check on a real iPhone (Safari) and Android phone
 - [ ] Shop now, Men, Women and Kids buttons in the hero open the right pages; the help-chat button never covers them
 - [ ] Filters, sort and pagination on Men, Women and Kids; search returns relevant products
 - [ ] Product page: colour switch changes images, size stock is correct, PIN check is correct for a Ludhiana PIN, a metro PIN and a remote PIN

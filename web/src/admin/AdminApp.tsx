@@ -7,6 +7,7 @@ import { IconMenu, IconClose } from '@/components/Icons';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, USE_EMULATORS } from '@/lib/firebase';
 import { cx } from '@/lib/util';
+import { AdminSignIn } from './AdminSignIn';
 
 const Dashboard = lazy(() => import('./Dashboard'));
 const Orders = lazy(() => import('./Orders'));
@@ -38,7 +39,7 @@ const NAV = [
  * enforced server-side by Firestore rules (request.auth.token.admin) and requireAdmin() in Cloud Functions.
  */
 export default function AdminApp() {
-  const { user, isAdmin, loading, refreshClaims } = useAuth();
+  const { user, isAdmin, loading, refreshClaims, signOut } = useAuth();
   const { pathname } = useLocation();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [pathname]);
@@ -52,10 +53,12 @@ export default function AdminApp() {
   }, [user, isAdmin]);
 
   if (loading || (user && isAdmin && registered === null)) return <PageLoader />;
-  if (!user) return <Gate title="Admin sign-in required" body="Sign in with an admin account to continue."><Link className="btn-dark" to="/login?next=/admin">Sign in</Link></Gate>;
+  if (!user) return <AdminSignIn />;
   if (!isAdmin || !registered) return (
     <Gate title="No admin access" body="This account does not have admin access. If access was just granted, refresh your session.">
-      <button type="button" className="btn-outline" onClick={() => void refreshClaims()}>Refresh session</button><Link className="btn-dark" to="/">Back to store</Link>
+      <button type="button" className="btn-outline" onClick={() => void refreshClaims()}>Refresh session</button>
+      <button type="button" className="btn-outline" onClick={() => void signOut()}>Use another account</button>
+      <Link className="btn-dark" to="/">Back to store</Link>
     </Gate>
   );
 
@@ -110,5 +113,16 @@ export default function AdminApp() {
 }
 
 function Gate({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
-  return <div className="grid min-h-screen place-items-center p-6 text-center"><Seo title="Admin" noindex /><div><img src="/brand/dates-badge-128.png" alt="" className="mx-auto h-16 w-16" /><h1 className="mt-6 text-2xl font-semibold">{title}</h1><p className="mt-2 text-smoke">{body}</p><div className="mt-6 flex justify-center gap-3">{children}</div></div></div>;
+  return (
+    <div className="grid min-h-screen place-items-center bg-bone p-6 text-center">
+      <Seo title="Admin" noindex />
+      <div className="rise-in w-full max-w-lg border border-line bg-paper px-8 py-12 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.25)]">
+        <img src="/brand/dates-badge-128.png" alt="" className="mx-auto h-16 w-16" />
+        <p className="eyebrow mt-6">DATES Admin</p>
+        <h1 className="display mt-3 text-3xl">{title}</h1>
+        <p className="mt-3 text-smoke">{body}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">{children}</div>
+      </div>
+    </div>
+  );
 }

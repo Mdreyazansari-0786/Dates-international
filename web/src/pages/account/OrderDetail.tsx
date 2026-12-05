@@ -126,7 +126,7 @@ function CancelDialog({ open, onClose, orderId, prepaid }: { open: boolean; onCl
         <p className="text-[14px]">Are you sure? {prepaid ? 'Your refund will be started to the original payment method (usually 5–7 working days).' : 'Nothing has been charged.'}</p>
         <div><label className="label" htmlFor="cx-reason">Reason (optional)</label><textarea id="cx-reason" className="field-area" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
         {err && <p role="alert" className="text-[13px] text-sale">{err}</p>}
-        <div className="flex gap-3"><button className="btn-dark" disabled={busy}>{busy ? 'Cancelling…' : 'Yes, cancel order'}</button><button type="button" className="btn-outline" onClick={onClose}>Keep order</button></div>
+        <div className="flex gap-3"><button className="btn-dark" disabled={busy} aria-busy={busy}>{busy ? 'Cancelling…' : 'Yes, cancel order'}</button><button type="button" className="btn-outline" onClick={onClose}>Keep order</button></div>
       </form>
     </Modal>
   );
@@ -166,7 +166,7 @@ function ReturnDialog({ open, onClose, order }: { open: boolean; onClose: () => 
         <div><label className="label" htmlFor="rt-comment">Details (optional)</label><textarea id="rt-comment" className="field-area" rows={3} maxLength={600} value={comment} onChange={(e) => setComment(e.target.value)} /></div>
         <p className="text-[12px] text-smoke">Items must be unworn with tags attached. Once we receive and check them, your refund goes to the original payment method (COD orders: bank transfer or UPI).</p>
         {err && <p role="alert" className="text-[13px] text-sale">{err}</p>}
-        <button className="btn-dark" disabled={busy}>{busy ? 'Submitting…' : 'Submit return request'}</button>
+        <button className="btn-dark" disabled={busy} aria-busy={busy}>{busy ? 'Submitting…' : 'Submit return request'}</button>
       </form>
     </Modal>
   );

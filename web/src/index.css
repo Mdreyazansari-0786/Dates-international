@@ -41,11 +41,46 @@
   .container-x { @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10; }
   .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.28em] text-smoke; }
   .display { @apply font-display font-normal tracking-tight; }
-  .btn { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed; }
-  .btn-dark { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed bg-ink text-paper hover:bg-neutral-800; }
-  .btn-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed bg-paper text-ink hover:bg-bone; }
-  .btn-outline { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed border border-ink text-ink hover:bg-ink hover:text-paper; }
-  .btn-ghost-light { @apply inline-flex items-center justify-center gap-2 px-7 h-12 text-[12px] font-semibold uppercase tracking-[0.2em] transition-[color,background-color,border-color,transform] duration-150 ease-luxe active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 disabled:cursor-not-allowed border border-white/70 text-white hover:bg-white hover:text-ink; }
+  /* Buttons. One shared base (.btn and every variant): 150 ms press, 300 ms colour/fill, strong ease-out.
+     Variants keep their names, so no markup or click handler changes:
+     .btn-dark (primary)   ink fill; hover lifts 1 px with a champagne hairline and soft shadow
+     .btn-outline          hairline border; hover fills with ink from the bottom edge
+     .btn-light            paper fill for dark backgrounds; hover lifts to bone
+     .btn-ghost-light      white hairline on imagery; hover fills with white from the bottom edge
+     States: :focus-visible champagne ring · :active press · :disabled 40 % and inert ·
+             [aria-busy="true"] spinner · [data-state="success"] emerald confirmation. */
+  .btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light {
+    @apply relative isolate inline-flex h-12 select-none items-center justify-center gap-2 px-7 text-[12px] font-semibold uppercase tracking-[0.2em];
+    background-repeat: no-repeat; background-position: bottom; background-size: 100% 0%;
+    transition: color .3s var(--ease-luxe), background-color .3s var(--ease-luxe), border-color .3s var(--ease-luxe),
+      box-shadow .3s var(--ease-luxe), background-size .45s var(--ease-luxe), transform .15s var(--ease-luxe);
+  }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light):active:not(:disabled) { transform: scale(0.97); }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light):focus-visible { outline: 2px solid var(--color-champagne-dark); outline-offset: 3px; }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light):disabled { @apply cursor-not-allowed opacity-40; }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light)[aria-busy="true"] { @apply cursor-progress opacity-80; }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light)[aria-busy="true"]::before {
+    content: ''; @apply h-3.5 w-3.5 shrink-0 rounded-full border-[1.5px] border-current border-r-transparent;
+    animation: spin .7s linear infinite;
+  }
+  :is(.btn, .btn-dark, .btn-light, .btn-outline, .btn-ghost-light)[data-state="success"] { @apply border-emerald bg-emerald text-white; }
+
+  .btn-dark { @apply bg-ink text-paper; }
+  .btn-light { @apply bg-paper text-ink; }
+  .btn-outline { @apply border border-ink text-ink; background-image: linear-gradient(var(--color-ink), var(--color-ink)); }
+  .btn-ghost-light { @apply border border-white/70 text-white; background-image: linear-gradient(#fff, #fff); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-dark:hover:not(:disabled) { background-color: #1a1a1a; box-shadow: inset 0 0 0 1px rgb(201 180 138 / 0.55), 0 10px 24px -12px rgb(0 0 0 / 0.55); transform: translateY(-1px); }
+    .btn-light:hover:not(:disabled) { @apply bg-bone; box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5); transform: translateY(-1px); }
+    .btn-outline:hover:not(:disabled) { @apply text-paper; background-size: 100% 100%; }
+    .btn-ghost-light:hover:not(:disabled) { @apply border-white text-ink; background-size: 100% 100%; }
+    :is(.btn-dark, .btn-light):active:not(:disabled) { transform: scale(0.97); }
+  }
+  /* touch: no hover, so the fill shows while pressed */
+  @media (hover: none) {
+    .btn-outline:active:not(:disabled) { @apply text-paper; background-size: 100% 100%; }
+    .btn-ghost-light:active:not(:disabled) { @apply text-ink; background-size: 100% 100%; }
+  }
   .btn-sm { @apply h-10 px-5 text-[11px]; }
   .link { @apply underline underline-offset-4 decoration-1 hover:decoration-champagne-dark; }
   .field { @apply block w-full h-12 border border-line bg-paper px-4 text-[15px] outline-none transition-colors placeholder:text-neutral-400 focus:border-ink; }
@@ -64,6 +99,7 @@
 }
 
 @keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 @media print {
   .no-print { display: none !important; }
@@ -79,6 +115,10 @@
 @keyframes fade-in { from { opacity: 0; } }
 .hero-word { animation: hero-word 1.1s var(--ease-luxe) both; animation-delay: calc(0.15s + var(--i, 0) * 0.08s); }
 .hero-fade { animation: hero-fade 0.8s var(--ease-luxe) both; animation-delay: calc(0.45s + var(--i, 0) * 0.07s); }
+
+/* Hero film framing, measured on the film's frames: models stand at 42–56 % of the width with heads near the top.
+   Centre horizontally (phones crop the sides); keep the top on screens wider than 16:9 so heads are never cut. */
+.hero-frame { object-position: 50% 10%; }
 
 /* Scroll-linked drift for the hero film and decorative image layers: browsers with scroll-driven
    animations only (Chrome, Edge, Safari 26+); elsewhere they simply stay still. */
@@ -106,3 +146,70 @@
   .clip-reveal { clip-path: none; transition: opacity 0.4s linear; }
   .clip-reveal > :first-child { transform: none; transition: none; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Interaction and entrance motion (CSS only, no animation library).
+ * Durations: 150 ms presses, 200–350 ms UI feedback, 500–700 ms entrances. Curve: --ease-luxe (strong ease-out).
+ * Everything here is transform/opacity (plus background-size on buttons), so it stays off layout.
+ * Content never depends on an animation finishing: hidden-until-revealed states only apply when the
+ * <html> element has .motion-ok, which is set by script when the visitor has not asked for reduced motion.
+ * ------------------------------------------------------------------------------------------- */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes badge-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes heart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* Product cards: fade up as they enter the viewport, a few at a time (stagger set by lib/inView.ts). */
+.card-in { transition: opacity .6s var(--ease-luxe), transform .6s var(--ease-luxe); transition-delay: calc(var(--i, 0) * 70ms); }
+html.motion-ok .card-in:not([data-shown]) { opacity: 0; transform: translateY(18px); }
+
+/* "View product" bar that slides up over the photo on hover (mouse/trackpad only). */
+.card-cta { transform: translateY(101%); transition: transform .35s var(--ease-luxe); }
+@media (hover: hover) and (pointer: fine) { .group:hover .card-cta { transform: none; } }
+
+/* Wishlist heart: a short pop when it is saved. */
+.heart-btn { transition: transform .2s var(--ease-luxe), background-color .2s; }
+@media (hover: hover) and (pointer: fine) { .heart-btn:hover { transform: scale(1.08); } }
+.heart-btn[aria-pressed="true"] svg { animation: heart-pop .4s var(--ease-luxe); color: var(--color-sale); }
+
+/* Header: entrance, nav underline that draws from the left, menus that open with a short fade. */
+.header-in { animation: drop-in .5s var(--ease-luxe) backwards; }
+.nav-line { position: relative; }
+.nav-line::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: currentColor;
+  transform: scaleX(0); transform-origin: right; transition: transform .35s var(--ease-luxe); }
+a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="page"] > .nav-line::after { transform: scaleX(1); transform-origin: left; }
+.menu-in { animation: drop-in .28s var(--ease-luxe) both; }
+.fade-in { animation: fade-in .25s var(--ease-luxe) both; }
+.badge-pop { animation: badge-pop .45s var(--ease-luxe); }
+.icon-btn { transition: transform .15s var(--ease-luxe), opacity .2s; }
+.icon-btn:active { transform: scale(0.92); }
+
+/* Underline that draws in on hover, for text links in the footer, menus and lists. */
+.hover-line { background: linear-gradient(currentColor, currentColor) no-repeat left bottom / 0% 1px; padding-bottom: 2px;
+  transition: background-size .35s var(--ease-luxe), color .2s; }
+.hover-line:hover, .hover-line:focus-visible { background-size: 100% 1px; }
+
+/* Panels that open from a button (help chat): grow out of the bottom-right, where the launcher is. */
+.panel-in { transform-origin: bottom right; animation: pop-in .22s var(--ease-luxe) both; }
+.rise-in { animation: rise .6s var(--ease-luxe) both; animation-delay: calc(var(--i, 0) * 80ms); }
+
+/* Toasts. */
+.toast-in { animation: toast-in .32s var(--ease-luxe) both; }
+.toast-out { animation: toast-out .2s var(--ease-luxe) both; }
+.check-draw { stroke-dasharray: 24; animation: check-draw .4s .1s var(--ease-luxe) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .header-in, .menu-in, .rise-in, .toast-in, .panel-in { animation: fade-in .2s linear both; }
+  .badge-pop, .heart-btn[aria-pressed="true"] svg, .check-draw { animation: none; }
+  .card-cta { transform: none; opacity: 0; }
+  .group:hover .card-cta { opacity: 1; }
+}
+
+/* Admin sign-in: the campaign image settles in from a slight zoom. */
+@keyframes portal-img { from { opacity: 0; transform: scale(1.06); } }
+.portal-img { animation: portal-img 1.4s var(--ease-luxe) both; }
+@media (prefers-reduced-motion: reduce) { .portal-img { animation: fade-in .3s linear both; } }

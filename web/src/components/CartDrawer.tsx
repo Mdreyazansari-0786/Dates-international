@@ -3,6 +3,7 @@ import { formatINR } from '@shared';
 import { useCart } from '@/context/Cart';
 import { useSite } from '@/context/Settings';
 import { useCartLines } from '@/lib/useCartLines';
+import { EmptyState } from './EmptyState';
 import { Modal } from './Modal';
 import { QtyStepper } from './QtyStepper';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
@@ -21,9 +22,10 @@ export function CartDrawer() {
       {cart.items.length === 0 && !cart.ready ? (
         <div className="flex h-full flex-col items-center justify-center p-10"><CartSyncNotice page /></div>
       ) : cart.items.length === 0 ? (
-        <div className="flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
-          <p className="display text-2xl">Your bag is empty.</p>
-          <button type="button" className="btn-dark" onClick={() => { close(); nav('/shop/women'); }}>Start shopping</button>
+        <div className="flex h-full flex-col items-center justify-center p-10">
+          <EmptyState icon="bag" title="Your bag is empty." body="Your next favourite piece is a click away.">
+            <button type="button" className="btn-dark" onClick={() => { close(); nav('/shop/women'); }}>Start shopping</button>
+          </EmptyState>
         </div>
       ) : (
         <div className="flex min-h-full flex-col">

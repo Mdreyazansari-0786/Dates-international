@@ -20,7 +20,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ProductRail } from '@/components/ProductRail';
 import { Seo, breadcrumbLd } from '@/components/Seo';
 import { PageLoader } from '@/components/Layout';
-import { IconHeart, IconPlay, IconReturn, IconShield, IconTruck, IconZoom, IconChevron } from '@/components/Icons';
+import { IconCheck, IconHeart, IconPlay, IconReturn, IconShield, IconTruck, IconZoom, IconChevron } from '@/components/Icons';
 import { cx, formatDate, genderLabel, getRecentlyViewed, pushRecentlyViewed } from '@/lib/util';
 import { useSite } from '@/context/Settings';
 import NotFound from './NotFound';
@@ -74,6 +74,12 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
   const viewed = useRef('');
   useEffect(() => { if (viewed.current !== p.id) { viewed.current = p.id; trackViewItem(p); } }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Visual confirmation on the button itself (emerald + tick for 1.6 s); the label and click handling stay the same.
+  const [added, setAdded] = useState(false);
+  const addedTimer = useRef(0);
+  const flashAdded = () => { setAdded(true); clearTimeout(addedTimer.current); addedTimer.current = window.setTimeout(() => setAdded(false), 1600); };
+  useEffect(() => () => clearTimeout(addedTimer.current), []);
+
   const add = (buyNow: boolean) => {
     if (!size || !variant) { setSizeError(true); return; }
     if (stock <= 0) return;
@@ -85,7 +91,7 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
     cart.add({ productId: p.id, variantId: variant.id, qty: Math.min(qty, addable) });
     trackAddToCart(p, `${variant.colour} / ${variant.size}`, Math.min(qty, addable));
     if (buyNow) nav('/checkout');
-    else { cart.setDrawerOpen(true); toast(`${p.name} added to your bag`, 'ok'); }
+    else { cart.setDrawerOpen(true); toast(`${p.name} added to your bag`, 'ok'); flashAdded(); }
   };
 
   const crumbs = [{ name: 'Home', path: '/' }, { name: genderLabel(p.gender), path: `/shop/${p.gender}` }, ...(category ? [{ name: category.name, path: `/shop/${p.gender}/${category.slug}` }] : []), { name: p.name, path: `/product/${p.slug}` }];
@@ -159,10 +165,11 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
 
           <div className="mt-5 flex items-center gap-3">
             <QtyStepper value={qty} onChange={setQty} max={Math.max(1, addable)} />
-            <button type="button" className="btn-dark flex-1" onClick={() => add(false)} disabled={stockLoading || Boolean(size && stock <= 0) || colourStock <= 0 || maxedOut}>
+            <button type="button" className="btn-dark flex-1" onClick={() => add(false)} data-state={added ? 'success' : undefined} disabled={stockLoading || Boolean(size && stock <= 0) || colourStock <= 0 || maxedOut}>
+              {added && <IconCheck size={16} className="check-draw" />}
               {!stockLoading && size && stock <= 0 ? 'Sold out' : maxedOut ? 'In your bag' : 'Add to bag'}
             </button>
-            <button type="button" onClick={() => { const on = wl.toggle(p.id); toast(on ? 'Saved to wishlist' : 'Removed from wishlist'); }} aria-pressed={wl.has(p.id)} aria-label={wl.has(p.id) ? 'Remove from wishlist' : 'Save to wishlist'} className="grid h-12 w-12 place-items-center border border-line hover:border-ink">
+            <button type="button" onClick={() => { const on = wl.toggle(p.id); toast(on ? 'Saved to wishlist' : 'Removed from wishlist'); }} aria-pressed={wl.has(p.id)} aria-label={wl.has(p.id) ? 'Remove from wishlist' : 'Save to wishlist'} className="heart-btn grid h-12 w-12 place-items-center border border-line transition-colors hover:border-ink">
               <IconHeart filled={wl.has(p.id)} />
             </button>
           </div>
@@ -275,7 +282,7 @@ function PincodeCheck() {
       <label htmlFor="pdp-pin" className="label">Check delivery</label>
       <div className="flex">
         <input id="pdp-pin" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="PIN code" className="field h-11" />
-        <button className="btn-outline btn-sm h-11 border-l-0" disabled={busy}>{busy ? '…' : 'Check'}</button>
+        <button className="btn-outline btn-sm h-11 border-l-0" disabled={busy} aria-busy={busy}>{busy ? '…' : 'Check'}</button>
       </div>
       <div aria-live="polite" className="mt-2 text-[13px]">
         {err && <p className="text-sale">{err}</p>}
@@ -337,7 +344,7 @@ function Reviews({ p }: { p: P }) {
               <div><label className="label" htmlFor="rv-body">Review</label><textarea id="rv-body" className="field-area" rows={4} maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} /></div>
               {err && <p role="alert" className="text-[13px] text-sale">{err}</p>}
               <p className="text-[12px] text-smoke">Reviews are moderated. A “Verified purchase” badge is added automatically if you have received this item.</p>
-              <button className="btn-dark" disabled={state === 'busy'}>{state === 'busy' ? 'Submitting…' : 'Submit review'}</button>
+              <button className="btn-dark" disabled={state === 'busy'} aria-busy={state === 'busy'}>{state === 'busy' ? 'Submitting…' : 'Submit review'}</button>
             </form>
           )}
           <ul className="divide-y divide-line">

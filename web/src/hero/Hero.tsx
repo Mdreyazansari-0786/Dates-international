@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useSite } from '@/context/Settings';
 import { HERO_VIDEO } from '@/config/imageAssets';
 import { reducedMotion } from '@/lib/prefs';
-import { IconArrow, IconPlay } from '@/components/Icons';
+import { IconArrow } from '@/components/Icons';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 import { afterLoad } from '@/lib/idle';
@@ -14,16 +14,16 @@ const SHOP = [
   { to: '/shop/kids', label: 'Shop Kids' },
 ];
 
-const IconPause = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>
-);
-
 /**
- * Cinematic hero: the DATES campaign film (owner-supplied) as a full-bleed banner.
- * - muted, looping, playsInline; poster shown until the first frame is ready, then crossfades in
- * - pause/play control (WCAG 2.2.2), and it pauses itself when scrolled out of view or the tab is hidden
- * - reduced motion: no autoplay, the poster still is shown with a play button
+ * Cinematic hero: the DATES campaign film (owner-supplied) as a full-bleed banner that plays continuously.
+ * - muted, looping, playsInline, no controls; the poster is shown until the first frame is ready, then crossfades in
+ * - if the browser blocks autoplay (e.g. iOS Low Power Mode) the poster stays and the film starts on the first tap or scroll
+ * - it pauses only while it cannot be seen (scrolled away or tab hidden) and resumes by itself; nothing to press
+ * - reduced motion: the film is never loaded, the poster still is shown instead
  * - smaller 540p encode on narrow screens or Save-Data
+ * - framing (measured on the film's frames): the models stand at 42–56 % of the frame width with heads near the top,
+ *   so the crop keeps the top (heads) on very wide screens, and on desktop the film is drawn 14 % wider than the
+ *   section, anchored left, which moves the models right of centre, beside the headline instead of behind it
  * - performance: the poster is a responsive AVIF/WebP image loaded first (it is the largest element on screen);
  *   the film itself is only requested after the page has loaded (lib/idle.ts), so it never delays first paint
  * - entrance and scroll drift are CSS animations (index.css: .hero-word, .hero-fade, .hero-media)
@@ -32,8 +32,6 @@ export function Hero() {
   const { settings } = useSite();
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const userPaused = useRef(false);
   // Media set in Admin → Content overrides the bundled campaign film; a missing mobile encode falls back to the desktop one.
   const hero = settings.hero;
   const desktop = hero.videoUrl || HERO_VIDEO.desktop;
@@ -44,51 +42,57 @@ export function Hero() {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     return Boolean(saveData || window.matchMedia('(max-width: 767px)').matches);
   });
+  const [still] = useState(() => typeof window !== 'undefined' && reducedMotion());
   const src = small ? mobile : desktop;
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   // The film starts downloading on the first interaction or 2.5 s after load; the poster covers until then.
-  useEffect(() => afterLoad(() => setVideoSrc(src), 2500), [src]);
+  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 2500)), [src, still]);
 
-  // autoplay (unless reduced motion), pause when off-screen or tab hidden
+  // Play whenever the hero is visible; pause only while it is off-screen or the tab is hidden.
   useEffect(() => {
     const v = video.current;
     if (!v || !videoSrc) return;
-    const tryPlay = () => { if (!userPaused.current && !reducedMotion()) v.play().catch(() => setPlaying(false)); };
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) tryPlay(); else v.pause(); }, { threshold: 0.2 });
+    let visible = true;
+    const tryPlay = () => { if (visible && !document.hidden && v.paused) v.play().catch(() => {}); };
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) tryPlay(); else v.pause(); }, { threshold: 0.05 });
     io.observe(v);
-    const onVis = () => { if (document.hidden) v.pause(); else if (v.getBoundingClientRect().bottom > 0) tryPlay(); };
+    const onVis = () => { if (document.hidden) v.pause(); else tryPlay(); };
+    // Autoplay blocked: start on the first gesture instead (no button needed).
+    const gestures = ['pointerdown', 'touchstart', 'keydown', 'scroll'] as const;
+    const onGesture = () => { tryPlay(); gestures.forEach((g) => window.removeEventListener(g, onGesture)); };
+    gestures.forEach((g) => window.addEventListener(g, onGesture, { passive: true }));
     document.addEventListener('visibilitychange', onVis);
-    return () => { io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+      gestures.forEach((g) => window.removeEventListener(g, onGesture));
+    };
   }, [videoSrc]);
-
-  const toggle = () => {
-    const v = video.current;
-    if (!v) return;
-    if (!videoSrc) { userPaused.current = false; setVideoSrc(src); return; } // pressed play before the film was fetched
-    if (v.paused) { userPaused.current = false; void v.play(); } else { userPaused.current = true; v.pause(); }
-  };
 
   const words = settings.hero.title.split(/\s+/).filter(Boolean);
 
   return (
     <section className="relative h-[calc(100svh-5rem)] min-h-[560px] md:h-[calc(100svh-2rem)] md:min-h-[600px] overflow-hidden bg-ink text-white" aria-label="DATES campaign">
-      <div className="hero-media absolute inset-0">
-        <ResponsiveImage src={poster} alt="" sizes="100vw" priority className="absolute inset-0 h-full w-full object-cover" />
-        <video
-          ref={video}
-          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
-          style={{ opacity: ready ? 1 : 0 }}
-          src={videoSrc ?? undefined}
-          muted
-          loop
-          playsInline
-          preload={videoSrc ? 'auto' : 'none'}
-          aria-hidden
-          tabIndex={-1}
-          onCanPlay={() => setReady(true)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-        />
+      <div className="hero-media absolute inset-0 lg:-right-[14%]">
+        <ResponsiveImage src={poster} alt="" sizes="100vw" priority className="hero-frame absolute inset-0 h-full w-full object-cover" />
+        {!still && (
+          <video
+            ref={video}
+            className="hero-frame absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
+            style={{ opacity: ready ? 1 : 0 }}
+            src={videoSrc ?? undefined}
+            autoPlay
+            muted
+            loop
+            playsInline
+            disablePictureInPicture
+            disableRemotePlayback
+            preload={videoSrc ? 'auto' : 'none'}
+            aria-hidden
+            tabIndex={-1}
+            onPlaying={() => setReady(true)}
+          />
+        )}
       </div>
 
       {/* legibility: darken the bottom-left where the copy sits (keeps text ≥ 4.5:1 over any frame) */}
@@ -119,15 +123,6 @@ export function Hero() {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? 'Pause background video' : 'Play background video'}
-        aria-pressed={!playing}
-        className="press absolute right-4 top-24 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/40 bg-black/30 text-white backdrop-blur hover:bg-white hover:text-ink md:right-10 md:top-auto md:bottom-20"
-      >
-        {playing ? <IconPause /> : <IconPlay size={16} />}
-      </button>
     </section>
   );
 }

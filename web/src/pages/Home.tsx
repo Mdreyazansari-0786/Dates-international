@@ -88,7 +88,7 @@ export default function Home() {
       <section className="bg-bone py-20 md:py-32" aria-label="Our story">
         <div className="container-x grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
           <ClipReveal className="relative aspect-[4/5] bg-ink sm:aspect-[16/11]">
-            <ResponsiveImage src={SITE_IMAGES.brandStory.src} alt={SITE_IMAGES.brandStory.alt} sizes="(min-width: 1024px) 55vw, 100vw" className="h-full w-full object-cover" />
+            <ResponsiveImage src={SITE_IMAGES.brandStory.src} alt={SITE_IMAGES.brandStory.alt} sizes="(min-width: 1024px) 55vw, 150vw" style={{ objectPosition: SITE_IMAGES.brandStory.position }} className="h-full w-full object-cover" />
           </ClipReveal>
           <Reveal className="max-w-xl">
             <p data-reveal className="eyebrow">Our story</p>
@@ -161,7 +161,7 @@ function ShopByCategory() {
               </Tilt>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {subcategoriesOf(categories, t.id).map((c) => (
-                  <li key={c.id}><Link to={`/shop/${t.id}/${c.slug}`} className="inline-block border border-line px-3 py-1.5 text-[12px] transition-colors hover:border-ink">{c.name}</Link></li>
+                  <li key={c.id}><Link to={`/shop/${t.id}/${c.slug}`} className="inline-block border border-line px-3 py-1.5 text-[12px] transition-colors duration-300 ease-luxe hover:border-ink hover:bg-ink hover:text-paper">{c.name}</Link></li>
                 ))}
               </ul>
             </div>
@@ -176,9 +176,13 @@ function CollectionBand({ gender, title, copy, image, products, loading, flip }:
   return (
     <section className="py-12 md:py-16" aria-label={title}>
       <Reveal className={`container-x grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10 ${flip ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-        <Link data-reveal to={`/shop/${gender}`} className="group relative block min-h-[420px] overflow-hidden bg-ink text-white">
-          <Parallax amount={14}>
-            <ResponsiveImage src={image.src} alt="" sizes="(min-width: 1024px) 33vw, 100vw" className="h-full w-full object-cover opacity-90 transition-transform duration-[1400ms] ease-luxe group-hover:scale-105" />
+        {/* The campaign stills are 16:9 video frames. On desktop the box is a 3:4 portrait that stays in view while the
+            products scroll past (instead of stretching to the grid's full height, which cropped faces and enlarged the
+            frame until it blurred). `sizes` describes the rendered *width of the cropped frame* (box height × 16/9),
+            so the browser picks a file sharp enough for the crop. */}
+        <Link data-reveal to={`/shop/${gender}`} className="band-media group relative block min-h-[420px] overflow-hidden bg-ink text-white lg:sticky lg:top-24 lg:aspect-[3/4] lg:min-h-0 lg:self-start">
+          <Parallax amount={6}>
+            <ResponsiveImage src={image.src} alt="" sizes="(min-width: 1024px) 60vw, (min-width: 640px) 100vw, 750px" style={{ objectPosition: image.position }} className="h-full w-full object-cover opacity-90 transition-transform duration-[1200ms] ease-luxe group-hover:scale-[1.04]" />
           </Parallax>
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
           <div className="absolute bottom-0 p-8">
@@ -187,7 +191,7 @@ function CollectionBand({ gender, title, copy, image, products, loading, flip }:
             <span className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em]">Shop the collection <IconArrow size={14} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" /></span>
           </div>
         </Link>
-        <div data-reveal className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3">
           {(loading ? [] : products.slice(0, 6)).map((p) => <ProductCard key={p.id} p={p} />)}
           {loading && Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton aspect-[4/5]" />)}
         </div>

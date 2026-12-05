@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EmptyState } from '@/components/EmptyState';
 import { Link } from 'react-router';
 import type { Product, ProductVariant } from '@shared';
 import { getProductsByIds, getVariants } from '@/lib/catalog';
@@ -20,7 +21,7 @@ export default function Wishlist() {
       <h1 className="display mb-3 text-4xl">Wishlist</h1>
       {!user && <p className="mb-8 text-[14px] text-smoke">Saved on this device. <Link to="/login?next=/account/wishlist" className="link">Sign in</Link> to keep your wishlist across devices.</p>}
       {products === null ? <div className="skeleton h-60" /> : products.length === 0 ? (
-        <div className="py-16 text-center"><p className="text-smoke">Nothing saved yet. Tap the heart on any product to save it here.</p><Link to="/collections/new" className="btn-dark mt-6">Discover new arrivals</Link></div>
+        <div className="py-16"><EmptyState icon="heart" title="Nothing saved yet" body="Tap the heart on any product to save it here."><Link to="/collections/new" className="btn-dark">Discover new arrivals</Link></EmptyState></div>
       ) : (
         <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3">
           {products.map((p) => <WishItem key={p.id} p={p} />)}

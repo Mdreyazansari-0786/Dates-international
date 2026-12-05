@@ -104,7 +104,7 @@ function Contact() {
       <div className="sm:col-span-2"><label className="label" htmlFor="ct-order">Order number (optional)</label><input id="ct-order" className="field" value={f.orderNumber} onChange={(e) => setF({ ...f, orderNumber: e.target.value })} /></div>
       <div className="sm:col-span-2"><label className="label" htmlFor="ct-msg">Message</label><textarea id="ct-msg" rows={5} className="field-area" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={3000} /></div>
       {err && <p role="alert" className="text-[13px] text-sale sm:col-span-2">{err}</p>}
-      <div><button className="btn-dark" disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send message'}</button></div>
+      <div><button className="btn-dark" disabled={state === 'busy'} aria-busy={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Send message'}</button></div>
     </form>
   </>);
 }

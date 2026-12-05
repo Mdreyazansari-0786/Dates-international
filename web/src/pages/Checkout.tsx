@@ -250,7 +250,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
           <p className="text-[12px] text-smoke">Prices include GST. Totals are calculated by our server from current prices.</p>
           {quoteErr && <p role="alert" className="text-[13px] text-sale">{quoteErr}</p>}
           {formErr && <p role="alert" className="text-[13px] text-sale">{formErr}</p>}
-          <button type="button" className="btn-dark w-full" onClick={() => void place()} disabled={placing || loading || !pricing || Boolean(notServiceable) || (!cart.ready && !placing)}>
+          <button type="button" className="btn-dark w-full" onClick={() => void place()} aria-busy={placing} disabled={placing || loading || !pricing || Boolean(notServiceable) || (!cart.ready && !placing)}>
             {placing ? 'Placing order…' : paymentMethod === 'cod' ? `Place order · ${pricing ? formatINR(pricing.total) : ''}` : `Pay ${pricing ? formatINR(pricing.total) : ''}`}
           </button>
           <p className="text-center text-[12px] text-smoke">By placing your order you agree to our <Link to="/help/terms" className="link">terms</Link> and <Link to="/help/returns" className="link">returns policy</Link>.</p>
