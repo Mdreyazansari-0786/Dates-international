@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2);
 const pi = args.indexOf('--project');
 const projectArgs = pi >= 0 && args[pi + 1] ? ['--project', args[pi + 1]] : [];
+if (projectArgs.length && !/^[a-z0-9-]{4,40}$/.test(projectArgs[1])) { console.error(`"${projectArgs[1]}" is not a valid Firebase project id.`); process.exit(1); }
 const withTtl = args.includes('--with-ttl'); // Blaze plan: deploy the TTL policy as well
 
 const tmpConfig = 'firebase.firestore-deploy.tmp.json';
@@ -30,9 +31,12 @@ if (!withTtl) {
   if (ttl.length) console.log(`Skipping the TTL clean-up on ${ttl.map((f) => `${f.collectionGroup}.${f.fieldPath}`).join(', ')} (needs the Blaze plan; nothing depends on it).\n`);
 }
 
-const child = spawn('npx', ['firebase', 'deploy', '--only', 'firestore', ...configArgs, ...projectArgs], {
-  cwd: root, stdio: 'inherit', shell: process.platform === 'win32',
-});
+// Windows needs a shell to start npx; give it one command string (fixed words and a validated project id) so Node
+// does not warn about unescaped arguments (DEP0190).
+const argv = ['firebase', 'deploy', '--only', 'firestore', ...configArgs, ...projectArgs];
+const child = process.platform === 'win32'
+  ? spawn(['npx', ...argv].join(' '), { cwd: root, stdio: 'inherit', shell: true })
+  : spawn('npx', argv, { cwd: root, stdio: 'inherit' });
 const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c ?? 1)));
 rmSync(path.join(root, tmpConfig), { force: true });
 process.exit(code);

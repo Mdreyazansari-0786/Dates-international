@@ -83,7 +83,11 @@ if (gac) {
 }
 
 // 5. Build, start the Shiprocket dummy, start the Functions emulator
-const run = (cmd, argv, opts = {}) => spawn(cmd, argv, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32', ...opts });
+// Windows needs a shell to start npm/npx; give it one command string (every argument here is a fixed word or the
+// validated project id) so Node does not warn about unescaped arguments (DEP0190).
+const run = (cmd, argv, opts = {}) => (process.platform === 'win32'
+  ? spawn([cmd, ...argv].join(' '), { cwd: root, stdio: 'inherit', shell: true, ...opts })
+  : spawn(cmd, argv, { cwd: root, stdio: 'inherit', ...opts }));
 const exitCode = (child) => new Promise((resolve) => child.on('exit', (code) => resolve(code ?? 1)));
 
 console.log('\n→ Building the functions…');
