@@ -156,7 +156,7 @@ function Team({ isOwner }: { isOwner: boolean }) {
       <Table head={['Email', 'Since', '']} empty={rows?.length === 0}>
         {rows?.map((r) => <tr key={r.id}><Td>{r.email}</Td><Td>{formatDate(r.createdAt)}</Td><Td className="text-right">{isOwner && <button type="button" className={btnDanger} disabled={busy} onClick={() => confirm(`Remove admin access for ${r.email}?`) && void change(r.email, false)}>Remove</button>}</Td></tr>)}
       </Table>
-      <p className="mt-2 text-[12px] text-smoke">The first owner is set with <code>npm run make-admin -- --project <code>npm run grant-owner -- you@example.com</code>lt;id<code>npm run grant-owner -- you@example.com</code>gt; you@example.com</code> (see docs/DEPLOYMENT.md).</p>
+      <p className="mt-2 text-[12px] text-smoke">The first owner is set with <code>npm run make-admin -- --project &lt;project-id&gt; you@example.com</code> (see docs/DEPLOYMENT.md).</p>
     </Panel>
   );
 }
