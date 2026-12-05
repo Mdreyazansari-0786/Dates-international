@@ -126,7 +126,46 @@ Same class names, so no markup or handler changed. All variants share one base.
 - The global rule in `index.css` strips transform transitions.
 - Content is never left hidden.
 
-## 4. Files
+## 4. Performance
+
+Conditions: Lighthouse 12, default mobile profile (simulated slow 4G, 4× CPU slowdown), headless Chromium, production build served by the Firebase Hosting emulator with the seeded demo catalogue, in the development container. Three runs per page; the median is shown. These are lab numbers, not field data from real phones.
+
+| Page | Before this change (median) | After (runs) | After (median) | FCP / LCP / TBT (median run) | CLS |
+| --- | --- | --- | --- | --- | --- |
+| Home `/` | 81 | 81 · 81 · 82 | **81** | 2.6 s / 4.1 s / 150 ms | 0 |
+| Category `/shop/men` | 81 | 88 · 82 · 77 | **82** | 2.6 s / 4.0 s / 150 ms | 0 |
+| Product `/product/heritage-varsity-jacket-men` | 89 | 88 · 86 · 87 | **87** | 1.8 s / 3.9 s / 90 ms | 0 |
+
+Accessibility, Best practices and SEO: 100 on every run. Speed is unchanged within run-to-run noise: no library was added, every animation is CSS or the Web Animations API, product-card reveals share one IntersectionObserver, and the hero still paints its poster first and fetches the film after load.
+
+Checked by script:
+- **Hero film:** it plays, loops (after 11 s, longer than the 10 s film, it was still playing and had wrapped), and has no `controls`. There are 0 buttons in the hero, on desktop (720p file) and on a phone (540p file).
+- **Reduced motion:** no `<video>` element at all, and the poster is shown.
+- **Sideways scrolling:** none at 390, 768, 1280 or 1840 px.
+- **Errors:** no JavaScript errors on the homepage, shop, empty bag or admin sign-in.
+
+## 5. Tests
+
+All run fresh after the change, each browser suite on new emulators with freshly seeded data.
+
+| Suite | Result |
+| --- | --- |
+| Type check (web + functions) and production build | Pass |
+| `npm test` (server integration tests) | **81 / 81 passed** |
+| `e2e`: customer flow (stock, bag, sign-in, COD, prepaid) | **13 / 13 passed** |
+| `e2e:auth`: register, verify, wrong password, reset, OTP, Google, and the /account and /admin guards through the new admin sign-in page | **10 / 10 passed** |
+| `e2e:shipping` | **6 / 6 passed** |
+| `e2e:admin`: the whole admin panel, signing in through the new admin sign-in page | **24 / 24 passed** |
+| `e2e:extras` | **12 / 12 passed** |
+| `e2e:journey`: a new customer's whole journey on a phone | **13 / 13 passed** |
+| `e2e:defects`: chat button never covers controls at 390/768/1280 px, Kids' wording, saved-bag states, docs | **20 / 20 passed** |
+| `audit:site`: 79 public pages at 390/768/1280 px and 8 account pages; broken links and images, sideways scrolling, errors, SEO, axe-core WCAG 2.1 A/AA | **Pass, no issues found** |
+
+Failed: none. No existing test was changed.
+
+Not tested here: real iPhone/Android devices (autoplay under iOS Low Power Mode, for example), Safari and Firefox. Scroll-linked parallax only runs in browsers with CSS scroll-driven animations (Chrome, Edge, Safari 26+); elsewhere the images simply stay still.
+
+## 6. Files
 
 New:
 - `web/src/admin/AdminSignIn.tsx`
