@@ -151,7 +151,7 @@ function ShopByCategory() {
             <div data-reveal key={t.id}>
               <Tilt max={5}>
                 <Link to={`/shop/${t.id}`} className="group relative block aspect-[3/4] overflow-hidden bg-bone">
-                  <ResponsiveImage src={categoryImage(t.id).src} alt={categoryImage(t.id).alt} sizes="(min-width: 768px) 33vw, 100vw" className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-105" />
+                  <ResponsiveImage src={categoryImage(t.id).src} alt={categoryImage(t.id).alt} sizes="(min-width: 768px) 33vw, 100vw" style={{ objectPosition: categoryImage(t.id).position }} className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent" />
                   <div className="absolute bottom-6 left-6 text-white [transform:translateZ(40px)]">
                     <h3 className="display text-4xl">{t.title}</h3>
@@ -175,7 +175,7 @@ function ShopByCategory() {
 function CollectionBand({ gender, title, copy, image, products, loading, flip }: { gender: string; title: string; copy: string; image: ImageAsset; products: Product[]; loading: boolean; flip?: boolean }) {
   return (
     <section className="py-12 md:py-16" aria-label={title}>
-      <Reveal className={`container-x grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10 ${flip ? 'lg:[&>*:first-child]:order-2' : ''}`}>
+      <Reveal className={`container-x grid items-stretch gap-6 lg:gap-10 ${flip ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:[&>*:first-child]:order-2' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'}`}>
         {/* The campaign stills are 16:9 video frames. On desktop the box is a 3:4 portrait that stays in view while the
             products scroll past (instead of stretching to the grid's full height, which cropped faces and enlarged the
             frame until it blurred). `sizes` describes the rendered *width of the cropped frame* (box height × 16/9),

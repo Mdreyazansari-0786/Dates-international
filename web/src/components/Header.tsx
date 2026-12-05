@@ -112,7 +112,7 @@ export function Header() {
                 </ul>
               </div>
               <Link to={`/shop/${mega}`} className="group relative block aspect-[16/9] overflow-hidden bg-bone">
-                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" className="h-full w-full object-cover transition-transform duration-[900ms] ease-luxe group-hover:scale-[1.04]" />
+                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" style={{ objectPosition: categoryImage(mega).position }} className="h-full w-full object-cover transition-transform duration-[900ms] ease-luxe group-hover:scale-[1.04]" />
                 <span className="absolute bottom-5 left-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white">Discover {mega} →</span>
               </Link>
             </div>

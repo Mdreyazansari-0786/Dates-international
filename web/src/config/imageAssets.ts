@@ -32,9 +32,9 @@ const landscape = { width: 1280, height: 720 };
 // Focal points for the campaign stills were measured on the frames themselves (faces at these x/y percentages).
 export const SITE_IMAGES = {
   heroPoster: { src: '/images/banners/hero-poster.jpg', alt: 'Emerald and champagne satin, DATES campaign', ...landscape },
-  categoryMen: { src: '/images/men/men-windcheater-model-2.jpg', alt: 'Man wearing the DATES hooded windcheater by the river', ...portrait },
-  categoryWomen: { src: '/images/women/women-db-coat-model.jpg', alt: 'Woman wearing the DATES double-breasted coat in the city', ...portrait },
-  categoryKids: { src: '/images/kids/kids-varsity-model.jpg', alt: 'Girl wearing the DATES kids varsity jacket', ...portrait },
+  categoryMen: { src: '/images/men/men-windcheater-model-2.jpg', alt: 'Man wearing the DATES hooded windcheater by the river', ...portrait, position: '50% 8%' },
+  categoryWomen: { src: '/images/women/women-db-coat-model.jpg', alt: 'Woman wearing the DATES double-breasted coat in the city', ...portrait, position: '50% 8%' },
+  categoryKids: { src: '/images/kids/kids-varsity-model.jpg', alt: 'Girl wearing the DATES kids varsity jacket', ...portrait, position: '50% 8%' },
   campaignWomen: { src: '/images/banners/campaign-women.jpg', alt: 'Model in an emerald DATES suit', ...landscape, position: '52% 15%' },
   campaignMen: { src: '/images/banners/campaign-men.jpg', alt: 'Model in a DATES hoodie and emerald blazer', ...landscape, position: '56% 10%' },
   campaignKids: { src: '/images/banners/campaign-kids.jpg', alt: 'Children in DATES jackets in the studio', ...landscape, position: '46% 30%' },
