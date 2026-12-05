@@ -190,3 +190,4 @@ Bundle: the homepage code grew by about 3 kB compressed (stage component, styles
   - the promo banner.
 - **Stage wording now matches the posters:** "The DATES collections · One brand. *Every generation.*"
 - **Hero film:** plays for everyone, including with "reduce motion" (see section 4). Checked at 1440 px and 390 px, with and without reduced motion, and at 768 px: the film is playing, its time advances, there are no controls, and there are no errors.
+- **Regression after this update:** `e2e` 13/13, `e2e:journey` 13/13, `e2e:defects` 20/20, `e2e:extras` 12/12, and `audit:site` found no issues across 79 public pages at three widths plus 8 account pages (this includes image loading and alt text). The typecheck and production build pass.
