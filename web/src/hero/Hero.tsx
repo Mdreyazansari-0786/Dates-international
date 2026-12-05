@@ -19,7 +19,8 @@ const SHOP = [
  * - muted, looping, playsInline, no controls; the poster is shown until the first frame is ready, then crossfades in
  * - if the browser blocks autoplay (e.g. iOS Low Power Mode) the poster stays and the film starts on the first tap or scroll
  * - it plays continuously: this page never pauses it, and if the browser pauses or stalls it, it is restarted
- * - reduced motion: the film is never loaded, the poster still is shown instead
+ * - the film plays for everyone, including visitors with "reduce motion" switched on (the owner's decision: the film is
+ *   the brand's main content); for them only the decorative extras are switched off (depth drift, scroll drift, entrance)
  * - smaller 540p encode on narrow screens or Save-Data
  * - framing (measured on the film's frames): the models stand at 42–56 % of the frame width with heads near the top,
  *   so the crop keeps the top (heads) on very wide screens, and on desktop the film is drawn 14 % wider than the
@@ -42,17 +43,23 @@ export function Hero() {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     return Boolean(saveData || window.matchMedia('(max-width: 767px)').matches);
   });
+  // Decorative pointer depth is off under reduced motion; the film itself always plays.
   const [still] = useState(() => typeof window !== 'undefined' && reducedMotion());
   const src = small ? mobile : desktop;
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   // The film starts downloading on the first interaction or shortly after load; the poster covers until then.
-  useEffect(() => (still ? undefined : afterLoad(() => setVideoSrc(src), 1500)), [src, still]);
+  useEffect(() => afterLoad(() => setVideoSrc(src), 1500), [src]);
 
   // Keep the film running at all times: it is never paused by this page. Browsers may pause a muted video on their own
   // (background tab, power saving, a decoding stall), so it is restarted whenever that happens and the page is visible.
   useEffect(() => {
     const v = video.current;
     if (!v || !videoSrc) return;
+    // Autoplay is only allowed while muted: set it as a property and an attribute (React does not render the attribute,
+    // and some Safari versions check it).
+    v.muted = true;
+    v.defaultMuted = true;
+    v.setAttribute('muted', '');
     const tryPlay = () => { if (!document.hidden && v.paused) v.play().catch(() => {}); };
     const onVis = () => tryPlay();
     // Some browsers stop at the end instead of looping a stream that is still buffering: jump back to the start.
@@ -102,24 +109,22 @@ export function Hero() {
       <div className="hero-depth-far absolute inset-0">
       <div className="hero-media absolute inset-0 lg:-right-[14%]">
         <ResponsiveImage src={poster} alt="" sizes="100vw" priority className="hero-frame absolute inset-0 h-full w-full object-cover" />
-        {!still && (
-          <video
-            ref={video}
-            className="hero-frame absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
-            style={{ opacity: ready ? 1 : 0 }}
-            src={videoSrc ?? undefined}
-            autoPlay
-            muted
-            loop
-            playsInline
-            disablePictureInPicture
-            disableRemotePlayback
-            preload={videoSrc ? 'auto' : 'none'}
-            aria-hidden
-            tabIndex={-1}
-            onPlaying={() => setReady(true)}
-          />
-        )}
+        <video
+          ref={video}
+          className="hero-frame absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-luxe"
+          style={{ opacity: ready ? 1 : 0 }}
+          src={videoSrc ?? undefined}
+          autoPlay
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          disableRemotePlayback
+          preload={videoSrc ? 'auto' : 'none'}
+          aria-hidden
+          tabIndex={-1}
+          onPlaying={() => setReady(true)}
+        />
       </div>
       </div>
 

@@ -60,7 +60,7 @@ The owner asked that the homepage film "run continuously without stop". Changes 
 - If a browser stops at the end instead of looping, it jumps back to the start.
 - The film is requested 1.5 s after load instead of 2.5 s, so the poster gives way to the film sooner (the poster is still the first paint). A first try at 0.6 s made the film download overlap the poster on desktop (Lighthouse LCP 0.8 s → 1.2 s), so it was set to 1.5 s.
 - Still no pause or play button and no video controls; still muted, `playsInline`, looping; still the 540p encode on phones and Save-Data.
-- **Reduced motion (unchanged):** with the system's "reduce motion" setting on (on Windows: Settings → Accessibility → Visual effects → Animation effects **off**), the film is not loaded and the still poster is shown. This keeps the site usable for people who need still screens; it is also the most likely reason a computer shows a still image instead of the film. To see the film, turn animation effects back on. Making the film ignore that setting is possible but not recommended (WCAG 2.2.2).
+- **Reduced motion (changed at the owner's request, 5 Dec 2026):** the film now plays for everyone, including visitors with the system's "reduce motion" setting on (on Windows: Settings → Accessibility → Visual effects → Animation effects off). Before, those visitors saw only the still poster, which is why the owner's computer showed no film. Only decorative extras stop for them (depth drift, scroll drift, headline entrance). Accessibility note: with no pause control, a looping film that also ignores reduced motion does not meet WCAG 2.2.2 (Pause, Stop, Hide); this is a documented owner decision. Also added: the `muted` attribute is set on the element itself (React only sets the property), since some Safari versions check the attribute before allowing autoplay.
 - **New depth effect:** with a mouse, the film and the headline drift a few pixels in opposite directions with the pointer, like a camera move. This is a CSS `translate` transition on two layers, with no animation loop. Off for touch and for reduced motion.
 - **New scroll cue:** "The campaign" with a moving line, at the bottom right on desktop, linking to the stage.
 
@@ -171,3 +171,22 @@ Bundle: the homepage code grew by about 3 kB compressed (stage component, styles
   - Some browsers (for example iOS Low Power Mode) block autoplay until the first tap or scroll. The film then starts on that gesture.
 - **Licence:** the wordmark uses Playfair Display outlines (SIL Open Font License 1.1), which permits this use.
 - **Status:** none of this makes the store production-ready. The earlier limitations in `docs/FINAL_AUDIT_REPORT.md` still apply.
+
+## 10. Update (5 Dec 2026): owner's collection posters and the film under reduced motion
+
+- **New Men / Women / Kids images.** The owner supplied three 3:4 posters (864 × 1152): "DATES Men's / Women's / Kids' Collection — One brand. Every generation. — Feel Free". They are registered in `assets-src/sources.json` as `collection-men`, `collection-women` and `collection-kids` (owner-supplied, listed in `docs/IMAGE_LICENSES.md`) and processed by `npm run images:optimise` into AVIF/WebP at 480 and 800 px. The 1200 and 1600 px entries reuse the native 864 px: the pipeline never upscales.
+- **Where they now appear** (`web/src/config/imageAssets.ts`, slots `categoryMen/Women/Kids` and `campaignMen/Women/Kids`):
+  - the Shop by Category tiles;
+  - the mega-menu picture;
+  - the three collection bands;
+  - the campaign stage (3D frames on desktop, cards elsewhere);
+  - the admin sign-in side panel.
+
+  They are 3:4 like those slots, so they show uncropped there. The 16:9 mega-menu picture keeps the poster title and the model's face (focus 50 % 20 %) and gained a dark gradient so "Discover …" stays legible on the light stone.
+- **Unchanged images:**
+  - product photos (catalogue data);
+  - the hero poster and film;
+  - the brand-story picture;
+  - the promo banner.
+- **Stage wording now matches the posters:** "The DATES collections · One brand. *Every generation.*"
+- **Hero film:** plays for everyone, including with "reduce motion" (see section 4). Checked at 1440 px and 390 px, with and without reduced motion, and at 768 px: the film is playing, its time advances, there are no controls, and there are no errors.

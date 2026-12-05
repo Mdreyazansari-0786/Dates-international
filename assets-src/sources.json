@@ -659,5 +659,56 @@
       "pageUrl": "https://drive.google.com/drive/folders/1ODltuGXJ_FEWQPeMsMbmUp1PVMNlrvIL",
       "originalName": "Dates_HeroBanner.mp4"
     }
+  },
+  {
+    "id": "collection-women",
+    "folder": "banners",
+    "file": "collection-women.webp",
+    "aspect": "3:4",
+    "focus": "centre",
+    "alt": "Woman in an emerald DATES suit with the crest, on travertine steps",
+    "usage": "Women's collection image (category tile, menu, collection band, campaign stage)",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "#owner-supplied",
+      "pageUrl": "#owner-supplied",
+      "originalName": "DATES Women's Collection poster (uploaded by the owner, Dec 2026)"
+    }
+  },
+  {
+    "id": "collection-men",
+    "folder": "banners",
+    "file": "collection-men.webp",
+    "aspect": "3:4",
+    "focus": "centre",
+    "alt": "Man in an emerald DATES overshirt with the crest, on travertine steps",
+    "usage": "Men's collection image (category tile, menu, collection band, campaign stage)",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "#owner-supplied",
+      "pageUrl": "#owner-supplied",
+      "originalName": "DATES Men's Collection poster (uploaded by the owner, Dec 2026)"
+    }
+  },
+  {
+    "id": "collection-kids",
+    "folder": "banners",
+    "file": "collection-kids.webp",
+    "aspect": "3:4",
+    "focus": "centre",
+    "alt": "Boy in an emerald DATES overshirt and crest sweatshirt, on travertine steps",
+    "usage": "Kids' collection image (category tile, menu, collection band, campaign stage)",
+    "source": {
+      "site": "DATES (owner-supplied)",
+      "author": "DATES",
+      "licence": "Owned by DATES",
+      "licenceUrl": "#owner-supplied",
+      "pageUrl": "#owner-supplied",
+      "originalName": "DATES Kids' Collection poster (uploaded by the owner, Dec 2026)"
+    }
   }
 ]

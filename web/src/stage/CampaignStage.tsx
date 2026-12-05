@@ -10,9 +10,9 @@ import { useInView } from '@/lib/inView';
 import type { StageHandle } from './scene';
 
 const ITEMS: { id: string; label: string; href: string; copy: string; image: ImageAsset }[] = [
-  { id: 'women', label: 'Women', href: '/shop/women', copy: 'Tailoring in emerald', image: SITE_IMAGES.campaignWomen },
-  { id: 'men', label: 'Men', href: '/shop/men', copy: 'Crest, satin and street', image: SITE_IMAGES.campaignMen },
-  { id: 'kids', label: 'Kids', href: '/shop/kids', copy: 'Varsity for the little ones', image: SITE_IMAGES.campaignKids },
+  { id: 'women', label: 'Women', href: '/shop/women', copy: 'The emerald suit', image: SITE_IMAGES.campaignWomen },
+  { id: 'men', label: 'Men', href: '/shop/men', copy: 'The crest overshirt', image: SITE_IMAGES.campaignMen },
+  { id: 'kids', label: 'Kids', href: '/shop/kids', copy: 'Little ones, same crest', image: SITE_IMAGES.campaignKids },
 ];
 
 /** 1200 px WebP of a campaign still (written by the image pipeline next to every photo). */
@@ -64,7 +64,7 @@ export function CampaignStage() {
             host: el,
             items: ITEMS.map((it) => ({ id: it.id, label: it.label, image: webp1200(it.image.src), focusX: focusX(it.image) })),
             crest: '/brand/dates-badge-512.webp',
-            label: 'The DATES campaign in 3D: Women, Men and Kids campaign photographs in gold frames, with the DATES wordmark and crest',
+            label: 'The DATES campaign in 3D: Women, Men and Kids collection photographs in gold frames, with the DATES wordmark and crest',
             onHover: setHover,
             onSelect: (id) => { const it = ITEMS.find((x) => x.id === id); if (it) navigate(it.href); },
             onReady: () => setReady(true),
@@ -112,11 +112,11 @@ export function CampaignStage() {
 
       <div ref={head} className={`card-in container-x relative z-10 flex flex-col gap-4 ${mode === '3d' ? 'pt-14' : 'md:flex-row md:items-end md:justify-between'}`}>
         <div>
-          <p className="eyebrow flex items-center gap-2.5 !text-champagne"><span aria-hidden className="inline-block h-1 w-1 rotate-45 bg-champagne" />The DATES campaign</p>
-          <h2 id="campaign-title" className="display mt-3 text-4xl leading-[1.05] md:text-6xl">One film. <em className="text-champagne">Three collections.</em></h2>
+          <p className="eyebrow flex items-center gap-2.5 !text-champagne"><span aria-hidden className="inline-block h-1 w-1 rotate-45 bg-champagne" />The DATES collections</p>
+          <h2 id="campaign-title" className="display mt-3 text-4xl leading-[1.05] md:text-6xl">One brand. <em className="text-champagne">Every generation.</em></h2>
         </div>
         <p className="max-w-sm text-[14px] leading-relaxed text-white/70">
-          {mode === '3d' ? 'Move your mouse to look around the set. Choose a frame to shop.' : 'Women, men and kids, from the new campaign. Choose a collection to step inside.'}
+          {mode === '3d' ? 'Move your mouse to look around the set. Choose a frame to shop.' : 'Women, men and kids. Choose a collection to step inside.'}
         </p>
       </div>
 
