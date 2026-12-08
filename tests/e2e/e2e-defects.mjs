@@ -41,6 +41,7 @@ const stamp = Date.now().toString(36);
 const EMAIL = `defects-${stamp}@dates.test`;
 const PASSWORD = 'defects-password-1';
 const LISTEN = '**/google.firestore.v1.Firestore/Listen/**';
+const WRITE = '**/google.firestore.v1.Firestore/Write/**';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let passed = 0;
@@ -269,6 +270,36 @@ async function bagTests(browser, A, B, uid) {
     await page.getByRole('button', { name: 'Try again' }).click();
     await page.getByRole('button', { name: /^(Pay|Place order)/ }).waitFor({ timeout: 30000 });
     expectEq(await page.locator('[data-cart-status]').count(), 0, 'status notice after a successful retry');
+  });
+
+  const totalSaved = async () => ((await savedBag(uid)).items ?? []).reduce((n, i) => n + i.qty, 0);
+  const totalShown = async () => (await page.getByLabel(/^Quantity \d+$/).allTextContents()).reduce((n, t) => n + Number(t), 0);
+  await step('a bag change still being saved when the page reloads is kept, once', async () => {
+    await page.goto(`${BASE}/cart`);
+    await poll(checkoutEnabled, Boolean);
+    const before = await totalSaved();
+    // Hold back every write for 4 s, so the reload below happens before the server has the change.
+    const until = Date.now() + 4000;
+    await page.route(WRITE, async (r) => { const w = until - Date.now(); if (w > 0) await sleep(w); await r.continue().catch(() => {}); });
+    await page.getByRole('button', { name: 'Increase quantity' }).first().click();
+    await poll(totalShown, (n) => n === before + 1, 5000);
+    expectEq(await totalSaved(), before, 'saved total before the reload (write still held back)');
+    await page.reload();
+    await page.unroute(WRITE);
+    await poll(checkoutEnabled, Boolean, 30000);
+    expectEq(await poll(totalSaved, (n) => n !== before, 15000), before + 1, 'saved total after the reload');
+    expectEq(await poll(totalShown, (n) => n === before + 1, 5000), before + 1, 'total shown after the reload');
+  });
+
+  await step('a bag change the server already saved is not applied again after a reload', async () => {
+    const before = await totalSaved();
+    await page.getByRole('button', { name: 'Increase quantity' }).first().click();
+    await poll(totalSaved, (n) => n === before + 1);
+    await page.reload();
+    await poll(checkoutEnabled, Boolean, 30000);
+    await sleep(1500);
+    expectEq(await totalSaved(), before + 1, 'saved total after the reload');
+    expectEq(await totalShown(), before + 1, 'total shown after the reload');
   });
 
   await step('no page errors during the saved-bag tests', async () => {

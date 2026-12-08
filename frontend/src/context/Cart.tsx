@@ -8,6 +8,7 @@ const LOCAL = 'dates.cart'; // guest bag
 const GUEST_ID = 'dates.cart.guestId'; // identifies one guest bag, so it is merged into an account only once
 const MIRROR = (uid: string) => `dates.cart.u.${uid}`; // last server-confirmed bag of a signed-in customer
 const QUEUE = (uid: string) => `dates.cart.q.${uid}`; // changes made before the saved bag finished loading
+const SENT = (uid: string) => `dates.cart.sent.${uid}`; // this tab's changes sent to the server, not yet confirmed (sessionStorage)
 const MAX_QTY = 10;
 const MAX_LINES = 30;
 /** How long to wait for the server to confirm the saved bag before showing "couldn't load, try again". */
@@ -84,6 +85,29 @@ const applyAll = (items: CartItem[], ops: Op[]) => ops.reduce(apply, items);
 
 const newGuestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
+/** A change written to the saved bag, with the `updatedAt` stamp that write gave the bag (unique within this tab). */
+type Sent = { at: number; op: Op };
+const readSent = (uid: string): Sent[] => {
+  try { const v = JSON.parse(sessionStorage.getItem(SENT(uid)) ?? '[]'); return Array.isArray(v) ? (v as Sent[]) : []; } catch { return []; }
+};
+const writeSent = (uid: string, list: Sent[]) => {
+  try { if (list.length) sessionStorage.setItem(SENT(uid), JSON.stringify(list)); else sessionStorage.removeItem(SENT(uid)); } catch { /* ignore */ }
+};
+
+/**
+ * Changes this tab sent that never reached the server, because the page was reloaded or closed while they were being
+ * saved (the bag's Firestore cache lives in memory, so a pending write dies with the page). Each write stamps the bag
+ * with its own `updatedAt`, so the saved stamp shows which of them arrived: those after it are replayed. If another
+ * device wrote in between, it cannot be told apart, and nothing is replayed rather than count a change twice.
+ */
+export function unsaved(sent: Sent[], savedAt: unknown): Op[] {
+  if (!sent.length) return [];
+  const at = typeof savedAt === 'number' ? savedAt : 0;
+  const i = sent.findIndex((s) => s.at === at);
+  if (i >= 0) return sent.slice(i + 1).map((s) => s.op);
+  return at < sent[0].at ? sent.map((s) => s.op) : [];
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const uid = user?.uid ?? null;
@@ -109,11 +133,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const statusRef = useRef(status);
   statusRef.current = status;
   const prevUid = useRef<string | null>(null);
+  const lastStamp = useRef(0);
 
   // Guest: the bag lives in this browser. Signed in: Firestore is the source of truth.
   useEffect(() => {
     if (!authResolved) return;
-    if (prevUid.current && prevUid.current !== uid) drop(MIRROR(prevUid.current)); // signed out: forget the old account's copy
+    if (prevUid.current && prevUid.current !== uid) { drop(MIRROR(prevUid.current)); writeSent(prevUid.current, []); } // signed out: forget the old account's copy
     prevUid.current = uid;
     uidRef.current = uid;
 
@@ -155,16 +180,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
           if (!guestId) { guestId = newGuestId(); try { localStorage.setItem(GUEST_ID, guestId); } catch { /* ignore */ } }
         }
         const ops = [...queue.current];
-        if (!guest.length && !ops.length) return remote;
+        const sent = readSent(uid);
+        if (!guest.length && !ops.length && !sent.length) return remote;
           // One transaction: re-read the saved bag, add the guest bag unless this exact bag was merged before
-          // (another tab, or a merge whose local clean-up never ran), then replay changes made while loading.
+          // (another tab, or a merge whose local clean-up never ran), then replay changes the server never received
+          // and changes made while loading.
           const next = await runTransaction(db, async (tx) => {
             const snap = await tx.get(ref);
             const data = snap.data() ?? {};
             const already: string[] = Array.isArray(data.mergedGuests) ? data.mergedGuests : [];
+            const addGuest = Boolean(guestId && !already.includes(guestId));
+            const replay = [...unsaved(sent, data.updatedAt), ...ops];
             let bag = clean(data.items);
-            if (guestId && !already.includes(guestId)) bag = merge(bag, guest);
-            bag = applyAll(bag, ops);
+            if (!addGuest && !replay.length) return bag; // nothing to change: no write
+            if (addGuest) bag = merge(bag, guest);
+            bag = applyAll(bag, replay);
             tx.set(ref, {
               items: bag,
               updatedAt: Date.now(),
@@ -173,6 +203,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return bag;
           });
           drop(LOCAL); drop(GUEST_ID);
+          writeSent(uid, readSent(uid).slice(sent.length));
           queue.current = queue.current.slice(ops.length);
           writeJSON(QUEUE(uid), queue.current);
           return next;
@@ -225,7 +256,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     const base = apply(confirmed.current, op);
     confirmed.current = base;
-    void sdk.current.F.setDoc(ref, { items: base, updatedAt: Date.now() }, { merge: true }).catch(() => {
+    // Remember the change until the server confirms it, so a reload in the meantime can replay it (see `unsaved`).
+    const at = Math.max(Date.now(), lastStamp.current + 1);
+    lastStamp.current = at;
+    writeSent(userId, [...readSent(userId), { at, op }]);
+    const settled = () => writeSent(userId, readSent(userId).filter((x) => x.at !== at));
+    void sdk.current.F.setDoc(ref, { items: base, updatedAt: at }, { merge: true }).then(settled, () => {
+      settled();
       // Not saved. Never fall back to the guest bag (it would later merge back in as duplicates):
       // keep the change queued and ask the customer to retry.
       if (remoteRef.current !== ref) return;

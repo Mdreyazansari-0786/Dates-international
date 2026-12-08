@@ -262,13 +262,14 @@ async function main() {
     await admin.context().close();
 
     console.log('Customer cancellation');
-    await step('the customer cancels the order and its stock comes back', async () => {
+    await step('the customer cancels the order; its stock and the coupon use come back', async () => {
       await page.getByRole('button', { name: 'Cancel order' }).click();
       await page.fill('#cx-reason', 'Ordered by mistake (automated test)');
       await page.getByRole('button', { name: 'Yes, cancel order' }).click();
       await page.getByText('Order cancelled').first().waitFor();
       expectEq((await poll(() => getOrder(codId), (o) => o.status === 'cancelled')).status, 'cancelled', 'status');
       expectEq(`${await stockOf(V1)}/${await stockOf(V2)}`, '5/3', 'stock after cancelling');
+      expectEq((await db.collection('coupons').doc(COUPON).get()).data().usedCount, 0, 'coupon use returned');
     });
 
     console.log('Prepaid (dummy Razorpay)');

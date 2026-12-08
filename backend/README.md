@@ -43,7 +43,7 @@ So sign-ups, products and orders are stored in your real Firebase project. Check
 | --- | --- | --- |
 | A public website where other people can check out | Functions must be deployed, which needs Blaze | Test on your computer. Upgrade to Blaze to go live ([docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)). |
 | Uploading photos and videos in the admin panel | Cloud Storage needs Blaze on projects created since October 2024 | The demo catalogue uses the photos in `frontend/public/images`. Banner fields accept a pasted image URL. |
-| Background jobs: order emails, sold counts, rating totals, product stock totals, abandoned-cart and low-stock emails, 30-minute expiry of unpaid orders | They are database triggers and schedules, which only run on deployed functions | Unpaid orders can be expired by hand (step 2.8). Checkout still checks live stock on the server, so nobody can buy more than you have. |
+| Background jobs: order emails, sold counts, rating totals, product stock totals, abandoned-cart and low-stock emails | They are database triggers and schedules, which only run on deployed functions | Checkout still checks live stock on the server, so nobody can buy more than you have. Two jobs do run while `backend:local` is open: the 30-minute expiry of unpaid orders (every 10 minutes) and the shipment-status sync (every 3 hours). |
 | Razorpay webhooks | Razorpay cannot reach your computer | Not needed for normal payments: after paying, the site asks the backend to verify the payment with Razorpay. |
 | Phone OTP sign-in by real SMS | SMS needs Blaze | Add test phone numbers in the console (Authentication → Sign-in method → Phone). |
 
@@ -140,11 +140,17 @@ Terminal 1, the backend (set `GOOGLE_APPLICATION_CREDENTIALS` first, as in step 
 ```powershell
 npm run backend:local
 ```
-It checks your setup, prints ✓ or ! for each item, builds the functions, starts the dummy Shiprocket API and the Functions emulator, and ends with `All emulators ready!`.
+It checks your setup, prints ✓ or ! for each item, builds the functions, starts the dummy Shiprocket API and the Functions emulator, and shows `All emulators ready!`.
+
+Then it tests itself: the backend reads your store settings from Firestore. Wait for one of these lines:
+- `✓ Self-test passed: the backend read your Firestore in … ms using …`. Everything is connected. The site's checkout and admin will work.
+- `✖ Self-test FAILED`, followed by the error and what to do. Until this is fixed, checkout and the admin Dashboard fail with "internal [0]" or "deadline-exceeded". The most common fix is setting `GOOGLE_APPLICATION_CREDENTIALS` in this terminal (step 1.7) and starting `npm run backend:local` again.
 
 Two kinds of message are expected here:
 - Firebase warns that calls "will affect production". The functions read and write your real Firestore.
-- Eight lines say "function ignored because the pubsub/firestore emulator does not exist". These are the background jobs that cannot run on Spark (see the limits above).
+- Eight lines say "function ignored because the pubsub/firestore emulator does not exist". These are the background jobs that cannot run on Spark (see the limits above). The backend runs the unpaid-order clean-up and the shipment sync itself on a timer instead.
+
+To check the whole chain at any time, open a third terminal and run `npm run backend:doctor`. It prints ✓ or ✖ for the frontend settings, the backend settings, the backend, the database, the browser connection (CORS), the dummy Shiprocket API and a real PIN-code check, with a fix for each ✖.
 
 Terminal 2, the site (open a second terminal with the **+** button in VS Code):
 ```powershell
@@ -212,8 +218,8 @@ Pay with UPI `failure@razorpay`. Expected: "Payment failed". The order stays **A
 ### 2.7 Closed payment window
 Close the Razorpay window without paying. Expected: the order stays **Awaiting payment**, and retry works.
 
-### 2.8 Release stock held by unpaid orders (optional)
-On a deployed backend this runs every 10 minutes by itself. On Spark, while `backend:local` is running, run it by hand. It expires orders left unpaid for 30+ minutes and returns their stock:
+### 2.8 Release stock held by unpaid orders
+Orders left unpaid for 30 minutes are cancelled and their stock returned. On a deployed backend this runs every 10 minutes. On Spark, `backend:local` runs it every 10 minutes while it is open, and once when it starts. To run it now:
 ```powershell
 Invoke-RestMethod "http://127.0.0.1:5001/your-project-id/asia-south1/devTools?job=expire"
 ```
@@ -272,6 +278,9 @@ Create an API user in Shiprocket (Settings → API). Put `SHIPROCKET_EMAIL` and 
 | --- | --- |
 | 1 | `$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\dates-keys\dates-service-account.json"` (if you use a key), then `npm run backend:local` |
 | 2 | `npm run dev` → http://localhost:5173 |
+| 3 (when something fails) | `npm run backend:doctor` |
+
+After a `git pull`, also run `npm run deploy:rules` once: new database indexes and rules only take effect when deployed.
 
 ## Troubleshooting
 
@@ -280,8 +289,14 @@ Create an API user in Shiprocket (Settings → API). Put `SHIPROCKET_EMAIL` and 
 | "Online payment is not configured yet. Please choose Cash on Delivery." | `RAZORPAY_KEY_ID` is empty: Phase 2, steps 2.2–2.4. |
 | Razorpay "Authentication failed" in the backend terminal | Key Id and Key Secret do not match, or one is from Live Mode. Generate a fresh Test Mode pair and repeat 2.2–2.4. |
 | Checkout, the PIN check or the newsletter spin and then fail | The backend is not running: start `npm run backend:local` in terminal 1. |
+| "internal [0]", "deadline-exceeded", "The backend on this computer did not answer" or "took too long to answer" (checkout, PIN check, admin Dashboard) | The backend is running but cannot reach your Firestore. Read the self-test line in terminal 1, or run `npm run backend:doctor` in another terminal: the ✖ line says what to fix. Usually: set `GOOGLE_APPLICATION_CREDENTIALS` (step 1.7) in terminal 1 and restart `npm run backend:local`. |
+| Self-test: "Could not refresh access token", "metadata", "Compute Engine" or credentials "none" | The backend has no credentials. Set `GOOGLE_APPLICATION_CREDENTIALS` (step 1.7) in terminal 1 and restart it. |
+| Self-test: `PERMISSION_DENIED` | The key or login is for a different Google account or project. Create the key from this project (step 1.7). |
+| Self-test: `NOT_FOUND` | The Firestore database does not exist yet (step 1.3), or the project id in `.firebaserc` is wrong. |
+| Self-test: "Firestore did not answer within 20 seconds" while using a service-account key | Something on this computer blocks Google: a VPN, proxy, firewall or antivirus web filter. Allow `firestore.googleapis.com` and `oauth2.googleapis.com`, or try another network, then restart the backend. |
+| Self-test mentions `firebase login` | The backend is using your Firebase CLI login, which can expire. Set `GOOGLE_APPLICATION_CREDENTIALS` (step 1.7), or run `npx firebase login --reauth`, then restart. |
 | "Missing or insufficient permissions" | Rules not deployed (`npm run deploy:rules`), or you are not signed in. |
-| "The query requires an index" | Run `npm run deploy:rules` and wait for **Firestore → Indexes** to finish building. |
+| "The query requires an index" (also in terminal 1, from the unpaid-order clean-up) | Run `npm run deploy:rules` and wait for **Firestore → Indexes** to finish building. Do this again after each `git pull` that changes `backend/firestore.indexes.json`. |
 | Backend terminal: "Could not load the default credentials" or `PERMISSION_DENIED` | Set `GOOGLE_APPLICATION_CREDENTIALS` (step 1.7) in that terminal, or run `npx firebase login` again, then restart the backend. |
 | `Missing backend/functions/.env.<id>` | Step 1.6. |
 | "No Firebase project selected" | Step 1.4 (`npx firebase use --add`). |
