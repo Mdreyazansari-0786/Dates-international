@@ -4,6 +4,8 @@ Date: 2026-12-04. Everything here was run **locally**: Firebase emulators (proje
 
 How to re-run everything is in [§6](#6-how-to-re-run).
 
+> **Newer results (2026-12-08):** the functional audit re-ran every suite on the current code: 81 / 81 server tests, 8 browser suites including the new `e2e:orders` (23) and two new `e2e:defects` checks (22 in total), and the site audit. See [DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md §6](DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md#6-automated-test-results). The tables below are the Phase 10 run.
+
 ## 1. Summary
 
 | Suite | Command | Result |

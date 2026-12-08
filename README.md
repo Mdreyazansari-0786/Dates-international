@@ -50,6 +50,8 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): going live on Firebase
 - [docs/TESTING.md](docs/TESTING.md): automated suite and manual pre-launch checklist
 - [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md): latest test results, speed scores and what is not tested yet
+- [docs/DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md](docs/DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md): functional audit of the order flow (December 2026): root cause of the failed checkout, repairs, results, go-live actions
+- [docs/COMPLETE_WEBSITE_AUDIT.md](docs/COMPLETE_WEBSITE_AUDIT.md): what the site contains, how an order moves, issues found
 - [docs/PENDING_CREDENTIALS.md](docs/PENDING_CREDENTIALS.md): what the store owner still has to provide
 - [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md): honest list of gaps and trade-offs
 - [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md): current phase, audit, plan and module status
