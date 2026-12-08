@@ -1,9 +1,19 @@
 // User-facing error messages. No Firebase import, so any component can use it without loading the SDK.
+import { LOCAL_BACKEND, USE_EMULATORS } from './env';
 
 /** User-facing message from a Firebase error (callable errors carry our own friendly messages). */
 export function errorMessage(e: unknown): string {
   const err = e as { code?: string; message?: string };
   const code = err?.code ?? '';
+  // The Firebase SDK ends callable error messages with the HTTP status ("Out of stock [400]"). Drop it for display.
+  // Status 0 means the request got no answer at all: the backend is not running or cannot be reached.
+  const status = code.startsWith('functions/') ? /\s*\[(\d{1,3})\]$/.exec(err?.message ?? '') : null;
+  const message = status ? (err.message ?? '').slice(0, status.index) : err?.message;
+  if (status?.[1] === '0') {
+    if (LOCAL_BACKEND) return 'Cannot reach the backend on this computer. Start it with "npm run backend:local", wait for "All emulators ready!", then try again.';
+    if (USE_EMULATORS) return 'Cannot reach the Firebase emulators. Start them with "npm run emulators", then try again.';
+    return 'We could not reach our servers. Check your connection and try again.';
+  }
   const map: Record<string, string> = {
     'auth/invalid-credential': 'Email or password is incorrect.',
     'auth/wrong-password': 'Email or password is incorrect.',
@@ -26,11 +36,11 @@ export function errorMessage(e: unknown): string {
     'auth/captcha-check-failed': 'Security check failed. Please reload the page and try again.',
     'auth/requires-recent-login': 'For your security, please sign in again and retry.',
     'auth/internal-error': 'Sign-in could not start. Check your connection (and any ad or script blocker), then try again.',
-    'functions/unavailable': err.message || 'Service is temporarily unavailable. Please try again.',
+    'functions/unavailable': message || 'Service is temporarily unavailable. Please try again.',
     'functions/internal': 'Something went wrong on our side. Please try again.',
     'permission-denied': 'You do not have access to this.',
   };
-  if (code === 'functions/internal' && err.message && err.message !== 'INTERNAL') return err.message;
-  if (code.startsWith('functions/') && !map[code]) return err.message || 'Something went wrong.';
-  return map[code] ?? err?.message ?? 'Something went wrong. Please try again.';
+  if (code === 'functions/internal' && message && message.toUpperCase() !== 'INTERNAL') return message;
+  if (code.startsWith('functions/') && !map[code]) return message || 'Something went wrong.';
+  return map[code] ?? message ?? 'Something went wrong. Please try again.';
 }
