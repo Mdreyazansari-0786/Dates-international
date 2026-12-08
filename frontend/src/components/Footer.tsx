@@ -19,7 +19,7 @@ export function Footer() {
   const toTop = () => window.scrollTo({ top: 0 });
 
   return (
-    <footer className="relative overflow-hidden bg-ink text-white">
+    <footer className="bg-lux-dark grain relative overflow-hidden text-white">
       {/* champagne hairline and a soft emerald glow: the two brand colours from the campaign film */}
       <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-champagne/70 to-transparent" />
       <div aria-hidden className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[620px] rounded-full bg-emerald/25 blur-[120px]" />
@@ -48,9 +48,7 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
           {cols.map((c) => (
             <div key={c.title}>
-              <p className="mb-6 flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.26em] text-champagne">
-                <span aria-hidden className="inline-block h-1 w-1 rotate-45 bg-champagne" />{c.title}
-              </p>
+              <p className="kicker kicker-light mb-6">{c.title}</p>
               <ul className="space-y-3.5 text-[14px] text-white/70">
                 {c.links.map(([label, href]) => <li key={href}><Link to={href} className="hover-line hover:text-white">{label}</Link></li>)}
                 {c.title === 'Help' && <li><button type="button" onClick={openChat} className="hover-line text-left hover:text-white">Chat with us</button></li>}
@@ -66,7 +64,7 @@ export function Footer() {
           <p>© {new Date().getFullYear()} DATES. All rights reserved. <CookieSettingsLink className="ml-3 underline underline-offset-4 hover:text-white" /></p>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Payment methods">
             <span className="mr-1">Secure payments by</span>
-            {PAYMENTS.map((m) => <span key={m} className="border border-white/15 px-2.5 py-1 text-[11px] tracking-wide text-white/70">{m}</span>)}
+            {PAYMENTS.map((m) => <span key={m} className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] tracking-wide text-white/70">{m}</span>)}
           </div>
           <button type="button" onClick={toTop} className="group inline-flex items-center gap-2 self-start text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70 transition-colors hover:text-white lg:self-auto">
             Back to top

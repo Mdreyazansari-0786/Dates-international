@@ -133,7 +133,7 @@ export function Hero() {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-black/10 to-transparent" />
 
       <div className="hero-depth-near container-x relative flex h-full flex-col justify-end pb-6 md:pb-20">
-        <p className="hero-fade eyebrow mb-3 !text-champagne md:mb-5">{settings.hero.eyebrow}</p>
+        <p className="hero-fade kicker kicker-light mb-3 md:mb-5">{settings.hero.eyebrow}</p>
         <h1 className="display max-w-4xl text-[48px] leading-[0.95] sm:text-[84px] lg:text-[120px]">
           {words.map((w, i) => (
             <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
@@ -142,14 +142,16 @@ export function Hero() {
           ))}
         </h1>
         <p className="hero-fade mt-3 max-w-md text-[16px] md:mt-5 leading-relaxed text-white/85 md:text-[18px]" style={{ '--i': 1 } as CSSProperties}>{settings.hero.subtitle}</p>
+        {/* gold hairline that draws in from the left under the headline */}
+        <span aria-hidden className="hero-rule mt-6 hidden h-px w-40 bg-gradient-to-r from-champagne to-transparent md:block" />
 
         <div className="hero-fade mt-6 grid max-w-xl grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 md:mt-9" style={{ '--i': 2 } as CSSProperties}>
-          <Link to={hero.ctaHref || '/collections/new'} className="btn-light group col-span-3 sm:col-auto">
+          <Link to={hero.ctaHref || '/collections/new'} className="btn-gold group col-span-3 sm:col-auto">
             {hero.ctaLabel || 'Shop now'}
             <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
           </Link>
           {SHOP.map((s) => (
-            <Link key={s.to} to={s.to} className="btn-ghost-light !h-11 !px-2 sm:!h-12 sm:!px-7">
+            <Link key={s.to} to={s.to} className="btn-ghost-light !h-11 !border-white/45 bg-white/[0.06] !px-2 backdrop-blur-md sm:!h-12 sm:!px-7">
               <span className="sm:hidden">{s.label.replace('Shop ', '')}</span><span className="hidden sm:inline">{s.label}</span>
             </Link>
           ))}

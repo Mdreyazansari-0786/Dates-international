@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import type { Order } from '@shared';
-import { ORDER_STATUS_LABEL, formatINR } from '@shared';
+import { formatINR } from '@shared';
 import { db, errorMessage } from '@/lib/firebase';
 import type { Profile } from '@/context/Auth';
 import { formatAddress } from '@/components/AddressForm';
 import { downloadCsv, formatDate } from '@/lib/util';
-import { AdminPage, Panel, Table, Td, btnGhost, inputCls } from './ui';
+import { AdminPage, Panel, Table, Td, btnGhost, inputCls, StatusBadge } from './ui';
 
 type Row = Profile & { id: string };
 
@@ -58,7 +58,7 @@ function CustomerDetail({ uid, onBack }: { uid: string; onBack: () => void }) {
         </Panel>
         <Panel title="Orders">
           <Table head={['Order', 'Date', 'Status', 'Total']} empty={!orders.length}>
-            {orders.map((o) => <tr key={o.id}><Td><Link className="link" to={`/admin/orders/${o.id}`}>{o.orderNumber}</Link></Td><Td>{formatDate(o.createdAt)}</Td><Td>{ORDER_STATUS_LABEL[o.status]}</Td><Td>{formatINR(o.pricing.total)}</Td></tr>)}
+            {orders.map((o) => <tr key={o.id}><Td><Link className="link" to={`/admin/orders/${o.id}`}>{o.orderNumber}</Link></Td><Td>{formatDate(o.createdAt)}</Td><Td><StatusBadge status={o.status} /></Td><Td>{formatINR(o.pricing.total)}</Td></tr>)}
           </Table>
         </Panel>
       </div>

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
-import { ORDER_STATUS_LABEL, formatINR, shiprocketException, mapShiprocketStatus, type Order } from '@shared';
+import { formatINR, shiprocketException, mapShiprocketStatus, type Order } from '@shared';
 import { db, errorMessage } from '@/lib/firebase';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
 import { adminApi } from './adminApi';
-import { AdminPage, Stat, Table, Td, btnGhost } from './ui';
+import { AdminPage, Stat, Table, Td, btnGhost, StatusBadge } from './ui';
 
 interface Shipment {
   id: string; orderNumber: string; awb?: string; courierName?: string; status?: string; lastStatus?: string | null; active?: boolean;
@@ -87,7 +87,7 @@ export default function Shipping() {
               <Td>{o.shippingMethod === 'express' ? <strong>Express</strong> : 'Standard'}</Td>
               <Td>{o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}</Td>
               <Td>{formatINR(o.pricing.total)}</Td>
-              <Td>{ORDER_STATUS_LABEL[o.status]}{o.needsAttention ? <span className="block text-[11px] text-sale">needs attention</span> : null}</Td>
+              <Td><StatusBadge status={o.status} />{o.needsAttention ? <span className="mt-1 block text-[11px] text-sale">needs attention</span> : null}</Td>
             </tr>
           ))}
         </Table>

@@ -17,14 +17,14 @@ export function ProductRail({ eyebrow, title, products, loading, href, cta = 'Vi
       <Reveal className="container-x">
         <div data-reveal className="mb-8 flex items-end justify-between gap-6">
           <div>
-            {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
+            {eyebrow && <p className="kicker mb-4">{eyebrow}</p>}
             <h2 className="display text-3xl md:text-[44px] md:leading-[1.05]">{title}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {href && <Link to={href} className="hidden text-[12px] font-semibold uppercase tracking-[0.2em] link sm:inline">{cta}</Link>}
             <div className="hidden gap-2 md:flex">
-              <button type="button" onClick={() => scroll(-1)} aria-label="Scroll left" className="grid h-10 w-10 place-items-center border border-line hover:border-ink"><IconChevron dir="left" size={18} /></button>
-              <button type="button" onClick={() => scroll(1)} aria-label="Scroll right" className="grid h-10 w-10 place-items-center border border-line hover:border-ink"><IconChevron size={18} /></button>
+              <button type="button" onClick={() => scroll(-1)} aria-label="Scroll left" className="press grid h-11 w-11 place-items-center rounded-full border border-ink/15 bg-white/60 backdrop-blur hover:border-ink hover:bg-ink hover:text-white"><IconChevron dir="left" size={18} /></button>
+              <button type="button" onClick={() => scroll(1)} aria-label="Scroll right" className="press grid h-11 w-11 place-items-center rounded-full border border-ink/15 bg-white/60 backdrop-blur hover:border-ink hover:bg-ink hover:text-white"><IconChevron size={18} /></button>
             </div>
           </div>
         </div>

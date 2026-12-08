@@ -55,7 +55,7 @@ export function Header() {
         <div className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-white/90">{settings.announcement}</div>
       )}
       <header
-        className={cx('header-in sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'bg-paper/95 backdrop-blur border-b border-line', overHero && '-mb-[72px]')}
+        className={cx('header-in sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'border-b border-line/80 bg-ivory/80 shadow-[0_10px_30px_-24px_rgb(41_34_29/0.35)] backdrop-blur-xl backdrop-saturate-150', overHero && '-mb-[72px]')}
         onMouseLeave={() => { closeTimer.current = window.setTimeout(() => setMega(null), 120); }}
         onMouseEnter={() => clearTimeout(closeTimer.current)}
       >
@@ -91,10 +91,10 @@ export function Header() {
 
         {/* desktop mega menu */}
         {mega && (
-          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-paper shadow-[0_24px_40px_-24px_rgb(0_0_0/0.18)] lg:block">
+          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-ivory/95 shadow-[0_24px_40px_-24px_rgb(41_34_29/0.25)] backdrop-blur-xl lg:block">
             <div className="container-x grid grid-cols-[1fr_1fr_1.4fr] gap-10 py-10">
               <div>
-                <p className="eyebrow mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
+                <p className="kicker mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
                 <ul className="space-y-3 text-[15px]">
                   <li><Link to={`/shop/${mega}`} className="hover-line">View all</Link></li>
                   {subcategoriesOf(categories, mega).map((c) => (
@@ -103,7 +103,7 @@ export function Header() {
                 </ul>
               </div>
               <div>
-                <p className="eyebrow mb-5">Highlights</p>
+                <p className="kicker mb-5">Highlights</p>
                 <ul className="space-y-3 text-[15px]">
                   <li><Link to={`/collections/new?gender=${mega}`} className="hover-line">New arrivals</Link></li>
                   <li><Link to={`/collections/bestsellers?gender=${mega}`} className="hover-line">Best sellers</Link></li>
@@ -176,7 +176,7 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
   if (!open) return null;
   const suggestions = ['Jeans', 'Hoodies', 'Linen shirt', 'Dresses', 'Kids t-shirts', 'Jackets'];
   return (
-    <div className="fade-in fixed inset-0 z-[70] bg-paper" role="dialog" aria-modal="true" aria-label="Search">
+    <div className="fade-in bg-lux-ivory fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Search">
       <div className="container-x flex h-[72px] items-center justify-end">
         <button type="button" onClick={onClose} aria-label="Close search" className="p-2"><IconClose /></button>
       </div>
@@ -190,7 +190,7 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
         </form>
         <p className="eyebrow mt-10">Popular</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {suggestions.map((s) => <Link key={s} to={`/search?q=${encodeURIComponent(s)}`} className="border border-line px-4 py-2 text-sm transition-colors duration-300 ease-luxe hover:border-ink hover:bg-ink hover:text-paper">{s}</Link>)}
+          {suggestions.map((s) => <Link key={s} to={`/search?q=${encodeURIComponent(s)}`} className="rounded-full border border-ink/15 bg-white/60 px-4 py-2 text-sm transition-colors duration-300 ease-luxe hover:border-ink hover:bg-ink hover:text-paper">{s}</Link>)}
         </div>
       </div>
     </div>

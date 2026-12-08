@@ -24,7 +24,7 @@ export default function AccountLayout() {
           {LINKS.filter(([to]) => user || to === '/account/wishlist').map(([to, label]) => (
             <NavLink key={to} to={to} end={to === '/account'} className={({ isActive }) => cx('shrink-0 px-3 py-2 text-[14px] lg:px-0', isActive ? 'font-semibold underline underline-offset-8' : 'text-smoke hover:text-ink')}>{label}</NavLink>
           ))}
-          {isAdmin && <NavLink to="/admin" className="shrink-0 px-3 py-2 text-[14px] text-champagne-dark lg:px-0">Admin panel →</NavLink>}
+          {isAdmin && <NavLink to="/admin" className="shrink-0 px-3 py-2 text-[14px] text-bronze lg:px-0">Admin panel →</NavLink>}
           {user && <button type="button" onClick={() => void signOut()} className="shrink-0 px-3 py-2 text-left text-[14px] text-smoke hover:text-ink lg:px-0 lg:pt-6">Sign out</button>}
         </nav>
       </aside>

@@ -36,7 +36,9 @@ describe('checkout — COD', () => {
     expect(await stockOf(p.variants[0])).toBe(3);
 
     // confirmation email recorded honestly (log provider = skipped, not "sent")
-    const n = await eventually(() => adb.collection('notifications').where('orderId', '==', r.orderId).where('template', '==', 'order_cod_confirmed').get(), (s) => s.size > 0);
+    const n = await eventually(() => adb.collection('notifications').where('orderId', '==', r.orderId).where('template', '==', 'order_cod_confirmed').get(),
+      // wait for the sender to finish with it (it is written as "queued" first), not just for it to exist
+      (s) => s.size > 0 && s.docs[0].data().status !== 'queued');
     expect(n.size).toBe(1);
     expect(n.docs[0].data().status).toBe('skipped');
   });

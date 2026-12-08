@@ -26,7 +26,7 @@ export function Newsletter({ dark }: { dark?: boolean }) {
         <label htmlFor="nl-email" className="sr-only">Email address</label>
         <input id="nl-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your email address"
           className={`h-14 flex-1 bg-transparent text-[15px] outline-none ${dark ? 'text-white placeholder:text-white/50' : 'placeholder:text-neutral-400'}`} />
-        <button type="submit" disabled={state === 'busy'} aria-busy={state === 'busy'} className={`hover-line px-2 text-[12px] font-semibold uppercase tracking-[0.22em] transition-colors hover:text-champagne-dark disabled:opacity-50 ${dark ? 'text-white' : ''}`}>{state === 'busy' ? 'Joining…' : 'Subscribe'}</button>
+        <button type="submit" disabled={state === 'busy'} aria-busy={state === 'busy'} className={`hover-line px-2 text-[12px] font-semibold uppercase tracking-[0.22em] transition-colors hover:text-bronze disabled:opacity-50 ${dark ? 'text-white' : ''}`}>{state === 'busy' ? 'Joining…' : 'Subscribe'}</button>
       </div>
       <label className={`mt-4 flex items-start gap-3 text-[12px] leading-relaxed ${dark ? 'text-white/70' : 'text-smoke'}`}>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-current" />

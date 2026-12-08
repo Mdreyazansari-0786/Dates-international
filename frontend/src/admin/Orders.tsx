@@ -6,7 +6,7 @@ import { ORDER_STATUS_LABEL, formatINR } from '@shared';
 import { db, errorMessage } from '@/lib/firebase';
 import { downloadCsv, formatDate } from '@/lib/util';
 import { PAYMENT_LABEL } from '@/components/OrderBits';
-import { AdminPage, Table, Td, btnGhost, inputCls } from './ui';
+import { AdminPage, Table, Td, btnGhost, inputCls, StatusBadge } from './ui';
 
 const PAGE = 50;
 
@@ -74,13 +74,13 @@ export default function Orders() {
       <Table head={['Order', 'Date', 'Customer', 'Items', 'Total', 'Payment', 'Status', 'Shipment']} empty={!loading && !shown.length}>
         {shown.map((o) => (
           <tr key={o.id} className="hover:bg-bone">
-            <Td><Link className="font-medium link" to={`/admin/orders/${o.id}`}>{o.orderNumber}</Link>{o.isTest && <span className="ml-1 text-[10px] text-smoke">TEST</span>}</Td>
+            <Td className="whitespace-nowrap"><Link className="font-medium link" to={`/admin/orders/${o.id}`}>{o.orderNumber}</Link>{o.isTest && <span className="ml-1 text-[10px] text-smoke">TEST</span>}</Td>
             <Td>{formatDate(o.createdAt, true)}</Td>
             <Td>{o.shippingAddress?.name}<span className="block text-[11px] text-smoke">{o.shippingAddress?.city} {o.shippingAddress?.pincode}</span></Td>
             <Td>{o.items.reduce((s, i) => s + i.qty, 0)}</Td>
             <Td>{formatINR(o.pricing.total)}</Td>
             <Td>{o.paymentMethod.toUpperCase()}<span className="block text-[11px] text-smoke">{PAYMENT_LABEL[o.paymentStatus]}</span></Td>
-            <Td>{ORDER_STATUS_LABEL[o.status]}</Td>
+            <Td><StatusBadge status={o.status} /></Td>
             <Td>{o.shipment?.awb ?? '—'}</Td>
           </tr>
         ))}

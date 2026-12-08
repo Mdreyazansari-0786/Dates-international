@@ -113,7 +113,7 @@ export function Listing({ products, loading, initialSort = 'new' }: { products: 
 
   return (
     <div className="container-x pb-24">
-      <div className="sticky top-[72px] z-20 -mx-4 mb-8 flex items-center justify-between gap-4 border-y border-line bg-paper/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+      <div className="sticky top-[72px] z-20 -mx-4 mb-8 flex items-center justify-between gap-4 border-y border-line bg-ivory/85 px-4 py-3 backdrop-blur-xl backdrop-saturate-150 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] lg:hidden">
           <IconFilter size={18} /> Filter {activeCount > 0 && `(${activeCount})`}
         </button>

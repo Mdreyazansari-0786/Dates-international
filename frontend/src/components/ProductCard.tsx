@@ -29,7 +29,7 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
       {/* The photo repeats the name link below; it is hidden from screen readers and the tab order so each product is one link. */}
       <Link to={`/product/${p.slug}`} className="block" aria-hidden="true" tabIndex={-1}>
         <Tilt max={4}>
-        <div className="relative aspect-[4/5] overflow-hidden bg-bone">
+        <div className="relative aspect-[4/5] overflow-hidden bg-cream ring-1 ring-inset ring-black/[0.04] transition-shadow duration-500 ease-luxe group-hover:shadow-[0_28px_50px_-32px_rgb(41_34_29/0.55)]">
           <ResponsiveImage
             src={front?.url} alt={front?.alt ?? p.name} width={1200} height={1500} priority={priority}
             sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
@@ -44,8 +44,8 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
             {off > 0 && !soldOut && <Badge sale>-{off}%</Badge>}
           </div>
           <BrandMark src={front?.url} />
-          <span className="card-cta absolute inset-x-0 bottom-0 flex items-center justify-center bg-paper/95 py-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink backdrop-blur-sm">
-            {soldOut ? 'View details' : 'View product'}
+          <span className="card-cta glass absolute inset-x-2 bottom-2 flex items-center justify-center gap-2 py-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink">
+            {soldOut ? 'View details' : 'View product'}<span aria-hidden className="text-[13px] leading-none">→</span>
           </span>
         </div>
         </Tilt>
@@ -55,12 +55,12 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
         onClick={() => { const on = wl.toggle(p.id); toast(on ? 'Saved to your wishlist' : 'Removed from wishlist', 'info', on ? { label: 'View', href: '/account/wishlist' } : undefined); }}
         aria-pressed={saved}
         aria-label={saved ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
-        className="heart-btn absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur hover:bg-white"
+        className="heart-btn absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/75 shadow-[0_6px_16px_-8px_rgb(41_34_29/0.45)] backdrop-blur-md hover:bg-white"
       >
         <IconHeart size={18} filled={saved} />
       </button>
-      <div className="mt-3 space-y-1.5">
-        <h3 className="text-[13px] leading-snug tracking-wide">
+      <div className="mt-3.5 space-y-1.5">
+        <h3 className="text-[13px] font-medium leading-snug tracking-wide">
           <Link to={`/product/${p.slug}`} className="hover-line">{p.name}{soldOut ? <span className="sr-only"> (sold out)</span> : p.newArrival ? <span className="sr-only"> (new)</span> : null}</Link>
         </h3>
         <Price p={p} />
@@ -80,13 +80,13 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
 }
 
 function Badge({ children, sale, dark }: { children: React.ReactNode; sale?: boolean; dark?: boolean }) {
-  return <span className={cx('px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em]', sale ? 'bg-sale text-white' : dark ? 'bg-ink text-white' : 'bg-white text-ink')}>{children}</span>;
+  return <span className={cx('px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] shadow-[0_4px_12px_-6px_rgb(0_0_0/0.35)]', sale ? 'bg-sale text-white' : dark ? 'bg-ink text-white' : 'border border-white/70 bg-white/85 text-ink backdrop-blur-md')}>{children}</span>;
 }
 
 export function ProductCardSkeleton() {
   return (
     <div aria-hidden>
-      <div className="skeleton aspect-[4/5]" />
+      <div className="skeleton aspect-[4/5] !bg-cream" />
       <div className="skeleton mt-3 h-3 w-3/4" />
       <div className="skeleton mt-2 h-3 w-1/3" />
     </div>

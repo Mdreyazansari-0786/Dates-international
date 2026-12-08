@@ -54,7 +54,7 @@ export default function Inventory() {
         {rows.slice(0, 500).map((v) => (
           <tr key={v.id} className="hover:bg-bone">
             <Td className="font-mono text-[12px]">{v.sku}</Td><Td>{products.get(v.productId)?.name ?? v.productId}</Td><Td>{v.colour}</Td><Td>{v.size}</Td>
-            <Td className={v.stock <= 0 ? 'font-semibold text-sale' : v.stock <= settings.lowStockThreshold ? 'font-semibold text-champagne-dark' : ''}>{v.stock <= 0 ? 'Out of stock' : v.stock}</Td>
+            <Td className={v.stock <= 0 ? 'font-semibold text-sale' : v.stock <= settings.lowStockThreshold ? 'font-semibold text-bronze' : ''}>{v.stock <= 0 ? 'Out of stock' : v.stock}</Td>
             <Td className="whitespace-nowrap text-right"><button type="button" className="text-[12px] link" onClick={() => setAdjust(v)}>Adjust</button> · <button type="button" className="text-[12px] link" onClick={() => void openHistory(v)}>History</button></Td>
           </tr>
         ))}

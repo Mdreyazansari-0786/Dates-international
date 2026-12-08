@@ -54,7 +54,7 @@ export function CartDrawer() {
               </li>
             ))}
           </ul>
-          <div className="sticky bottom-0 space-y-3 border-t border-line bg-paper px-6 py-5">
+          <div className="sticky bottom-0 space-y-3 border-t border-line bg-ivory/95 px-6 py-5 backdrop-blur-md">
             <div className="flex justify-between text-sm"><span>Subtotal</span><span className="font-medium">{formatINR(subtotal)}</span></div>
             <p className="text-[12px] text-smoke">Shipping, discounts and COD fee are calculated at checkout.</p>
             {hasProblems && <p role="alert" className="text-[13px] text-sale">Some items need attention before checkout.</p>}
