@@ -120,7 +120,7 @@ No prices, sizes, stock, product data or designs were changed. No security rule 
 
 ## 6. Automated test results
 
-All on the final code, in the test environment.
+All on the final code, in the test environment, except where noted.
 
 | Command | Result |
 | --- | --- |
@@ -135,7 +135,7 @@ All on the final code, in the test environment.
 | `npm run e2e:journey` | 13 / 13 PASS |
 | `npm run e2e:defects` | **22 / 22** PASS (2 new) |
 | `npm run e2e:orders` (new) | **23 / 23** PASS, on several runs |
-| `npm run audit:site` | PASS: 79 public pages at 390, 768 and 1280 px plus 8 account pages, no issues |
+| `npm run audit:site` | PASS: 79 public pages at 390, 768 and 1280 px plus 8 account pages, no issues (run before the bag fix; re-run on the final code in progress) |
 
 During the audit, `e2e:orders` failed once: an item added just before a page load was missing (F8). The bag fix and two new `e2e:defects` checks came out of that. Before the fix, the new check failed (saved total 5, expected 6); after the fix it passes. The local self-test and `backend:doctor` were checked here against a backend with no credentials. They report the failure, the credentials in use and the fix.
 
