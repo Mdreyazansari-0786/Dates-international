@@ -26,7 +26,7 @@ This is not a claim that the store is ready for real customers: see sections 12�
 
 | # | Severity | Issue | Status now |
 | --- | --- | --- | --- |
-| F1 | Critical | On the owner's computer, checkout and the admin Dashboard failed with `internal [0]` and `deadline-exceeded`; no order could be placed | Diagnosed and instrumented; confirmation needs the owner's computer (section 2) |
+| F1 | Critical | On the owner's computer, checkout and the admin Dashboard failed with `internal [0]` and `deadline-exceeded`; no order could be placed | Cause found: the backend's functions did not load there. The exact load error is printed by the updated `backend:local` (section 2) |
 | F2 | High | No way to see why the local backend failed; the browser only showed `internal [0]` | Fixed: self-test, `npm run backend:doctor`, readable messages |
 | F3 | High | Missing database index for the unpaid-order expiry job: on a deployed backend it would fail, and abandoned online orders would hold stock for ever | Fixed (index added) |
 | F4 | Medium | Missing database index for the abandoned-cart email job | Fixed (index added) |
@@ -43,17 +43,20 @@ Details and evidence for each: [COMPLETE_WEBSITE_AUDIT.md §4](COMPLETE_WEBSITE_
 
 **What the owner saw.** Admin Dashboard: `internal [0]`. Checkout (Navy Fur-Hood Parka, coupon applied, PIN 110059): `internal [0]`, later `deadline-exceeded`. The **Pay** button stayed grey, no "We deliver to…" line appeared for the PIN code, and express showed as unavailable.
 
-**What those messages mean.** Every one of these screens calls a function in the local backend (`npm run backend:local`). In the Firebase SDK, `internal` with status `[0]` means the browser got *no readable answer*. The Functions emulator stops a function at 60 s and answers without CORS headers, which the browser cannot read. `deadline-exceeded` means no answer within the SDK's 70 s. The PIN-code check, the price check and the Dashboard all failed the same way. The common step is the backend reading the owner's Firestore.
+**What those messages mean.** Every one of these screens calls a function in the local backend (`npm run backend:local`). In the Firebase SDK, `internal` with status `[0]` means the browser got *no readable answer*: the backend answered without CORS headers, or not at all. `deadline-exceeded` means no answer within the SDK's 70 s.
 
-**Root cause.** The backend on the owner's computer could not complete its calls to the owner's Firestore. The backend needs Google credentials for that: the service-account key (`GOOGLE_APPLICATION_CREDENTIALS`) or the `firebase login` credentials the emulator passes on. When neither works, or something on the computer blocks Google (VPN, proxy, firewall or antivirus web filter), the Firestore client keeps retrying, and the calls die at the emulator's or the browser's time limit. The storefront and the checkout code were not at fault. The same checkout passes every test here, and the order button was grey because no server price had arrived.
+**Root cause (found with `npm run backend:doctor` on the owner's computer, 8 December).** The backend was running, but **none of its functions had loaded**. Every call, including the doctor's own checks, was answered "Function … does not exist, valid functions are:" with an empty list (HTTP 404, no CORS headers), which the browser reports as `internal [0]`. Before serving, the Functions emulator runs the functions' code once to list them. If that fails (an error while the code loads, or more than 10 s on a slow first start), it prints `Failed to load function definition from source`, still says "All emulators ready!", and serves no functions. The storefront and checkout code were not at fault: the same checkout passes every test here, and the order button was grey because no server price arrived.
 
 **What is confirmed and what is not.**
-- Confirmed here: a local backend without working credentials fails exactly these calls (reproduced: the PIN-code check failed with HTTP 500 after 8.8 s, "Could not refresh access token").
-- Not confirmed: *which* of the credential or network causes applies on the owner's computer. That can only be seen there. The new self-test prints it on the first screen.
+- Confirmed on the owner's computer: no functions loaded (doctor output).
+- Not yet known: *why* the code did not load there. The reason is printed in the backend terminal. Here the code loads in about 0.3 s under Node 22. The owner's computer runs Node 26, which could not be tested here.
+- An earlier guess (the backend unable to read Firestore for lack of credentials) also produces `internal [0]`, and the self-test still checks for it. It was not the cause this time.
+- The earlier `deadline-exceeded` is not explained by functions that fail to load (those fail at once). It was probably from a different start of the backend.
 
 **What was changed so this cannot stay hidden.**
-- `npm run backend:local` now tests itself after starting. It reads the store settings through the backend and prints either `✓ Self-test passed … using <credentials>` or `✖ Self-test FAILED` with the error and the fix.
-- `npm run backend:doctor` checks each layer: frontend settings, backend settings, backend running, database, browser connection (CORS), dummy Shiprocket, and a real PIN-code check.
+- `npm run backend:local` allows 2 minutes instead of 10 s for loading the code, watches for the load failure, and then prints `✖ Self-test FAILED: the backend started, but none of its functions loaded`, with the error the code threw, the Node version and a fix. Tested here with a deliberate load error.
+- After a successful load it tests the database and prints `✓ Self-test passed … using <credentials>`, or the database error and its fix.
+- `npm run backend:doctor` checks each layer: frontend settings, backend settings, backend running, functions loaded, database, browser connection (CORS), dummy Shiprocket, and a real PIN-code check.
 - Calls to outside services now time out after 15–20 s instead of hanging.
 - The browser shows readable messages that point to the backend terminal.
 

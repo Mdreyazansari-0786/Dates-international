@@ -17,7 +17,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { databaseHint, pingDatabase } from './backend-doctor.mjs';
+import { databaseHint, functionsLoadProblem, pingDatabase } from './backend-doctor.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const functionsDir = path.join(root, 'backend/functions');
@@ -104,9 +104,51 @@ if (shiprocketDummy) {
 
 console.log(`→ Starting the backend for ${projectId} (Functions emulator on http://127.0.0.1:5001)…`);
 console.log('  Firebase warns that calls "will affect production": that is expected here — the functions read and write your real Firestore.\n');
-const emulator = run('npx', ['firebase', 'emulators:start', '--only', 'functions', '--project', projectId]);
+// Before serving, the emulator runs the functions' code once to list them, and gives up after 10 s. A slow first start
+// (antivirus scanning node_modules) can take longer, and then NO function loads: every call fails with "internal [0]".
+// Allow 2 minutes. Its output is passed through unchanged and watched for that failure, so it can be explained.
+const emulator = run('npx', ['firebase', 'emulators:start', '--only', 'functions', '--project', projectId], {
+  stdio: ['inherit', 'pipe', 'pipe'],
+  env: { ...process.env, FUNCTIONS_DISCOVERY_TIMEOUT: process.env.FUNCTIONS_DISCOVERY_TIMEOUT || '120', FORCE_COLOR: process.env.FORCE_COLOR ?? '1' },
+});
 children.push(emulator);
+const recent = []; // last lines of output, for the explanation below
+let loadError = null;
+const watch = (out) => {
+  let partial = '';
+  return (chunk) => {
+    out.write(chunk);
+    const lines = (partial + chunk.toString('utf8')).split(/\r?\n/);
+    partial = lines.pop() ?? '';
+    for (const raw of lines) {
+      const line = raw.replace(/\x1b\[[0-9;]*m/g, '');
+      recent.push(line);
+      if (recent.length > 60) recent.shift();
+      const m = /Failed to load function definition from source: (.*)$/.exec(line);
+      if (m) loadError = m[1];
+    }
+  };
+};
+emulator.stdout.on('data', watch(process.stdout));
+emulator.stderr.on('data', watch(process.stderr));
 void selfTest();
+
+/** Explains a failed load of the functions' code, with the error the code threw (printed by the emulator just before). */
+function explainLoadError() {
+  const isError = (l) => /^\s*(Uncaught )?[A-Za-z]*Error\b[:\s[]/.test(l) && !/FirebaseError|Error when trying to check port|Warning/.test(l);
+  const at = recent.findLastIndex(isError);
+  const details = at < 0 ? [] : [recent[at], ...recent.slice(at + 1, at + 4).filter((l) => /^\s+at /.test(l))];
+  const nodeLine = recent.find((l) => /Using node@\S+ from host/.test(l));
+  console.log('\n✖ Self-test FAILED: the backend started, but none of its functions loaded.');
+  console.log('  Every call fails until this is fixed: checkout and the admin Dashboard show "internal [0]".');
+  console.log(`  Firebase said: ${loadError}`);
+  if (details.length) console.log(`  The error in the code:\n${details.map((d) => `    ${d.trim().slice(0, 300)}`).join('\n')}`);
+  if (nodeLine) console.log(`  (${nodeLine.replace(/^.*functions:\s*/, '').trim()} — this project is built for Node 22.)`);
+  let hint = 'Send a screenshot of this message. If the error names a package or module, reinstalling usually fixes it: stop this (Ctrl+C), run npm run install:all, then npm run backend:local again.';
+  if (/Timeout after/i.test(loadError)) hint = 'Loading the code took more than 2 minutes. Add the project folder to your antivirus exclusions (or pause real-time scanning while testing), close other heavy programs, then restart npm run backend:local.';
+  else if (/Cannot find module|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND/i.test(details.join(' '))) hint = 'A package is missing. Stop this (Ctrl+C), run npm run install:all, then npm run backend:local again.';
+  console.log(`  → ${hint}\n`);
+}
 
 // Once the functions are up, read the database from inside the backend. A credentials or network problem otherwise
 // only shows up later, as checkout or the admin Dashboard waiting 60 s and failing ("internal [0]", "deadline-exceeded").
@@ -115,8 +157,14 @@ async function selfTest() {
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 3000));
     if (emulator.exitCode !== null) return;
+    if (loadError) { explainLoadError(); return; }
     const r = await pingDatabase(projectId, 30_000);
-    if (!r.reachable || r.status === 404) continue; // still starting
+    if (!r.reachable || r.status === 404) {
+      // Up and answering, but without this function: an old build is not possible here (it was just built), so the
+      // list is still loading. If the emulator never prints a load error, the 4-minute limit below reports it.
+      if (r.status === 404 && functionsLoadProblem(r)?.kind === 'old') { console.log(`\n! Self-test: ${functionsLoadProblem(r).hint}\n`); return; }
+      continue;
+    }
     const who = r.credentials === 'service-account-key' ? 'your service-account key' : r.credentials === 'firebase-login' ? 'your firebase login' : 'no credentials';
     if (r.ok) {
       console.log(`\n✓ Self-test passed: the backend read your Firestore in ${r.ms} ms using ${who}.${r.settingsFound ? '' : ' (No store settings yet: run npm run seed.)'}`);
@@ -131,7 +179,9 @@ async function selfTest() {
     }
     return;
   }
-  console.log('\n! Self-test: the backend did not start within 4 minutes. Look above for a red error, then run npm run backend:doctor.\n');
+  if (loadError) { explainLoadError(); return; }
+  console.log('\n✖ Self-test FAILED: the backend\'s functions did not load within 4 minutes, so checkout and the admin Dashboard will fail ("internal [0]").');
+  console.log('  Scroll up in this terminal to the first red line (often "Failed to load function definition from source") and send a screenshot of it and the lines around it.\n');
 }
 
 // Scheduled functions do not run in the emulator. Run the two the store relies on, on the production schedule.

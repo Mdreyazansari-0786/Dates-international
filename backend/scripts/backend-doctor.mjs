@@ -45,7 +45,20 @@ async function timed(url, init = {}, timeoutMs = 30_000) {
 }
 
 /** What to do when the database check fails, by the credentials the backend is using. */
+/**
+ * The emulator answers 404 "Function … does not exist, valid functions are: …" when a function is missing.
+ * An empty list means the backend started but loading the functions' code failed, so every call fails.
+ */
+export function functionsLoadProblem(r) {
+  const m = /valid functions are:\s*(.*)$/s.exec(r?.status === 404 ? r.error ?? '' : '');
+  if (!m) return null;
+  if (!m[1].trim()) return { kind: 'none', hint: 'The backend started but none of its functions loaded, so every call fails (the website shows "internal [0]"). In the backend terminal, scroll up to the red line "Failed to load function definition from source" and the lines just above it: they give the reason. Restart npm run backend:local: it now prints this reason with a fix. (If it has only just started, wait for its self-test line first.)' };
+  return { kind: 'old', hint: 'The backend is running an older build without this check. Stop it (Ctrl+C) and start npm run backend:local again: it rebuilds the functions first.' };
+}
+
 export function databaseHint(r) {
+  const load = functionsLoadProblem(r);
+  if (load) return load.hint;
   const cred = r?.credentials;
   if (cred === 'none') return 'The backend has no Google credentials. In the backend terminal set GOOGLE_APPLICATION_CREDENTIALS to your service-account key (backend/README.md, step 1.7), then restart npm run backend:local.';
   if (cred === 'firebase-login') return 'The backend is using your `firebase login` account. Its login may have expired: set GOOGLE_APPLICATION_CREDENTIALS to your service-account key in the backend terminal (backend/README.md, step 1.7) and restart npm run backend:local, or run `npx firebase login --reauth`.';
@@ -96,6 +109,13 @@ async function main() {
     fail('Backend running', `nothing answers on ${FUNCTIONS} (${db.error})`, 'Start it in its own terminal: npm run backend:local, and wait for "All emulators ready!".');
   } else {
     pass('Backend running', FUNCTIONS);
+    const load = functionsLoadProblem(db);
+    if (load?.kind === 'none') {
+      fail('Backend functions loaded', 'none: every function answers "does not exist"', load.hint);
+      const failed = results.filter((r) => !r).length;
+      console.log(`\n${failed} check(s) failed. The other checks are skipped: they all need the functions.`);
+      process.exit(1);
+    }
     if (db.ok) pass('Database from the backend', `read settings in ${db.ms} ms using ${db.credentials === 'service-account-key' ? 'your service-account key' : db.credentials === 'firebase-login' ? 'your firebase login' : db.credentials}${db.settingsFound ? '' : ' (settings/site not found: run npm run seed)'}`);
     else fail('Database from the backend', `${db.error} (credentials: ${db.credentials ?? 'unknown'}, ${db.ms} ms)`, databaseHint(db));
   }
