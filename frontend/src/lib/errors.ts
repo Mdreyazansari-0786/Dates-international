@@ -39,6 +39,9 @@ export function errorMessage(e: unknown): string {
     'auth/internal-error': 'Sign-in could not start. Check your connection (and any ad or script blocker), then try again.',
     'functions/unavailable': message || 'Service is temporarily unavailable. Please try again.',
     'functions/internal': 'Something went wrong on our side. Please try again.',
+    'functions/deadline-exceeded': LOCAL_BACKEND
+      ? 'The backend on this computer took too long to answer. Check its terminal (npm run backend:local) for a failed self-test or a red error, then try again.'
+      : 'This is taking longer than it should. Please try again.',
     'permission-denied': 'You do not have access to this.',
   };
   if (code === 'functions/internal' && message && message.toUpperCase() !== 'INTERNAL') return message;

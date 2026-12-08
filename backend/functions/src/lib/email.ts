@@ -39,6 +39,7 @@ const resend: MessageProvider = {
         from: cfg(EMAIL_FROM), to: [msg.to], subject: msg.subject, html: msg.html,
         ...(msg.unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${msg.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
       }),
+      signal: AbortSignal.timeout(15_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     // Only a 2xx with an id from the provider counts as "sent" (accepted by the provider).

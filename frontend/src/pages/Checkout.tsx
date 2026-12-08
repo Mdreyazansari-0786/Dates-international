@@ -79,6 +79,12 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
   const [couponInput, setCouponInput] = useState(cart.couponCode ?? '');
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteErr, setQuoteErr] = useState('');
+  const [quoteBusy, setQuoteBusy] = useState(false);
+  const [quoteTry, setQuoteTry] = useState(0); // bumped by "Try again" after a failed price check
+  // Which bag / coupon / delivery / payment choice the shown totals belong to. The order button stays off until the
+  // server has priced the current choice, so the customer never confirms a total that is out of date.
+  const quoteKey = JSON.stringify([items, cart.couponCode, shippingMethod, paymentMethod]);
+  const [quotedKey, setQuotedKey] = useState('');
   const [placing, setPlacing] = useState(false);
   const [formErr, setFormErr] = useState('');
 
@@ -100,12 +106,14 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
+      setQuoteBusy(true);
       api.quoteOrder({ items, couponCode: cart.couponCode, shippingMethod, paymentMethod })
-        .then((q) => { if (live) { setQuote(q); setQuoteErr(''); } })
-        .catch((e) => live && setQuoteErr(errorMessage(e)));
+        .then((q) => { if (live) { setQuote(q); setQuotedKey(quoteKey); setQuoteErr(''); } })
+        .catch((e) => live && setQuoteErr(errorMessage(e)))
+        .finally(() => live && setQuoteBusy(false));
     }, 200);
     return () => { live = false; clearTimeout(t); };
-  }, [items, cart.couponCode, shippingMethod, paymentMethod]);
+  }, [items, cart.couponCode, shippingMethod, paymentMethod, quoteTry]); // eslint-disable-line react-hooks/exhaustive-deps -- quoteKey is derived from these
   useEffect(() => { if (quote && !quote.codAllowed && paymentMethod === 'cod') setPaymentMethod('razorpay'); }, [quote, paymentMethod]);
 
   // One idempotency key per distinct order attempt: double-clicks / network retries reuse it.
@@ -116,6 +124,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
   const codBlocked = (quote && !quote.codAllowed) || (svc?.configured && svc.serviceable && svc.codAvailable === false);
   const notServiceable = svc?.configured && svc.serviceable === false;
   const pricing = quote?.pricing;
+  const quoteStale = Boolean(quote) && quotedKey !== quoteKey;
   const stockIssue = (quote?.stockIssues.length ?? 0) > 0 || hasProblems;
 
   const place = async () => {
@@ -248,9 +257,15 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
             <div className="flex justify-between border-t border-line pt-3 text-[17px] font-medium"><dt>Total payable</dt><dd>{pricing ? formatINR(pricing.total) : '—'}</dd></div>
           </dl>
           <p className="text-[12px] text-smoke">Prices include GST. Totals are calculated by our server from current prices.</p>
-          {quoteErr && <p role="alert" className="text-[13px] text-sale">{quoteErr}</p>}
+          {!quoteErr && (quoteStale || (!quote && quoteBusy)) && <p role="status" className="text-[13px] text-smoke">{quote ? 'Updating your total…' : 'Calculating your total…'}</p>}
+          {quoteErr && (
+            <p role="alert" className="flex items-start justify-between gap-3 text-[13px] text-sale">
+              <span>{quoteErr}</span>
+              <button type="button" className="link shrink-0 text-ink disabled:opacity-50" disabled={quoteBusy} onClick={() => { setQuoteErr(''); setQuoteTry((n) => n + 1); }}>{quoteBusy ? 'Checking…' : 'Try again'}</button>
+            </p>
+          )}
           {formErr && <p role="alert" className="text-[13px] text-sale">{formErr}</p>}
-          <button type="button" className="btn-dark w-full" onClick={() => void place()} aria-busy={placing} disabled={placing || loading || !pricing || Boolean(notServiceable) || (!cart.ready && !placing)}>
+          <button type="button" className="btn-dark w-full" onClick={() => void place()} aria-busy={placing} disabled={placing || loading || !pricing || quoteStale || Boolean(quoteErr) || Boolean(notServiceable) || (!cart.ready && !placing)}>
             {placing ? 'Placing order…' : paymentMethod === 'cod' ? `Place order · ${pricing ? formatINR(pricing.total) : ''}` : `Pay ${pricing ? formatINR(pricing.total) : ''}`}
           </button>
           <p className="text-center text-[12px] text-smoke">By placing your order you agree to our <Link to="/help/terms" className="link">terms</Link> and <Link to="/help/returns" className="link">returns policy</Link>.</p>

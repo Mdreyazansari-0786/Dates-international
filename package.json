@@ -18,6 +18,7 @@
     "seed": "node backend/scripts/seed.mjs",
     "make-admin": "node backend/scripts/make-admin.mjs",
     "backend:local": "node backend/scripts/local-backend.mjs",
+    "backend:doctor": "node backend/scripts/backend-doctor.mjs",
     "deploy:rules": "node backend/scripts/deploy-firestore.mjs",
     "test": "npm --prefix backend/functions run build && firebase emulators:exec --project demo-dates --only auth,firestore,functions,storage \"npm --prefix backend/functions run test:int\"",
     "test:int": "npm --prefix backend/functions run test:int",
@@ -29,6 +30,7 @@
     "e2e:extras": "node tests/e2e/e2e-extras.mjs",
     "e2e:journey": "node tests/e2e/e2e-journey.mjs",
     "e2e:defects": "node tests/e2e/e2e-defects.mjs",
+    "e2e:orders": "node tests/e2e/e2e-order-flow.mjs",
     "audit:site": "node tests/e2e/audit-site.mjs"
   },
   "devDependencies": {

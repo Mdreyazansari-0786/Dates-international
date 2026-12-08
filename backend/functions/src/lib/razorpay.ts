@@ -6,6 +6,9 @@ const API = process.env.FUNCTIONS_EMULATOR === 'true' && process.env.MOCK_RAZORP
   ? process.env.MOCK_RAZORPAY_BASE
   : 'https://api.razorpay.com/v1';
 
+// A slow gateway must fail the request with an error well before the function's own 60 s timeout.
+const OUTBOUND_TIMEOUT_MS = 20_000;
+
 export const razorpayConfigured = () => Boolean(cfg(RAZORPAY_KEY_ID) && cfg(RAZORPAY_KEY_SECRET));
 export const razorpayTestMode = () => cfg(RAZORPAY_KEY_ID).startsWith('rzp_test_');
 
@@ -15,6 +18,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     method,
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
   });
   const json = (await res.json().catch(() => ({}))) as T & { error?: { description?: string } };
   if (!res.ok) throw new Error(`Razorpay ${method} ${path} failed: ${json.error?.description || res.status}`);

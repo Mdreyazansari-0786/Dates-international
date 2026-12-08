@@ -47,6 +47,9 @@ const SR = process.env.FUNCTIONS_EMULATOR === 'true' && process.env.MOCK_SHIPROC
   ? process.env.MOCK_SHIPROCKET_BASE
   : 'https://apiv2.shiprocket.in/v1/external';
 
+// A slow courier API must fail the request with an error well before the function's own 60 s timeout.
+const OUTBOUND_TIMEOUT_MS = 20_000;
+
 async function shiprocketToken(): Promise<string> {
   // Tokens are valid for 10 days; cache in Firestore for 9 days.
   const ref = db.doc('system/shiprocketToken');
@@ -57,6 +60,7 @@ async function shiprocketToken(): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: cfg(SHIPROCKET_EMAIL), password: cfg(SHIPROCKET_PASSWORD) }),
+    signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
   });
   const json = (await res.json().catch(() => ({}))) as { token?: string; message?: string };
   if (!res.ok || !json.token) throw new Error(`Shiprocket login failed: ${json.message || res.status}`);
@@ -70,6 +74,7 @@ async function sr<T>(method: 'GET' | 'POST', path: string, body?: unknown, retry
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
   });
   if (res.status === 401 && retry) {
     await db.doc('system/shiprocketToken').delete();

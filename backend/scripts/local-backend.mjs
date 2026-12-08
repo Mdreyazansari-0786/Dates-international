@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { databaseHint, pingDatabase } from './backend-doctor.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const functionsDir = path.join(root, 'backend/functions');
@@ -79,7 +80,7 @@ if (gac) {
   } catch (e) { if (e instanceof SyntaxError) fail(`${gac} is not a JSON key file.`); }
   ok('Google credentials: service-account key from GOOGLE_APPLICATION_CREDENTIALS');
 } else {
-  warn('GOOGLE_APPLICATION_CREDENTIALS is not set; the functions will use your `firebase login` account instead. That works for the database; if role changes fail, set GOOGLE_APPLICATION_CREDENTIALS to a service-account key (backend/README.md, step 1.7).');
+  warn('GOOGLE_APPLICATION_CREDENTIALS is not set, so the functions will try your `firebase login` account. The self-test after start-up shows whether that works. The dependable choice is your service-account key: set GOOGLE_APPLICATION_CREDENTIALS in this terminal before starting (backend/README.md, step 1.7).');
 }
 
 // 5. Build, start the Shiprocket dummy, start the Functions emulator
@@ -105,6 +106,52 @@ console.log(`→ Starting the backend for ${projectId} (Functions emulator on ht
 console.log('  Firebase warns that calls "will affect production": that is expected here — the functions read and write your real Firestore.\n');
 const emulator = run('npx', ['firebase', 'emulators:start', '--only', 'functions', '--project', projectId]);
 children.push(emulator);
+void selfTest();
+
+// Once the functions are up, read the database from inside the backend. A credentials or network problem otherwise
+// only shows up later, as checkout or the admin Dashboard waiting 60 s and failing ("internal [0]", "deadline-exceeded").
+async function selfTest() {
+  const deadline = Date.now() + 240_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 3000));
+    if (emulator.exitCode !== null) return;
+    const r = await pingDatabase(projectId, 30_000);
+    if (!r.reachable || r.status === 404) continue; // still starting
+    const who = r.credentials === 'service-account-key' ? 'your service-account key' : r.credentials === 'firebase-login' ? 'your firebase login' : 'no credentials';
+    if (r.ok) {
+      console.log(`\n✓ Self-test passed: the backend read your Firestore in ${r.ms} ms using ${who}.${r.settingsFound ? '' : ' (No store settings yet: run npm run seed.)'}`);
+      console.log('  Checkout, payments, shipping and the admin Dashboard can use it. Keep this terminal open.');
+      console.log('  Scheduled jobs run from here as on the live site: unpaid online orders are cancelled 30 minutes after they were placed (checked every 10 minutes) and courier tracking is refreshed every 3 hours.\n');
+      startScheduledJobs();
+    } else {
+      console.log(`\n✖ Self-test FAILED: the backend cannot use your Firestore (credentials: ${who}).`);
+      console.log(`  ${r.error}`);
+      console.log(`  → ${databaseHint(r)}`);
+      console.log('  Until this is fixed, checkout and the admin Dashboard fail, usually as "internal [0]" or "deadline-exceeded".\n');
+    }
+    return;
+  }
+  console.log('\n! Self-test: the backend did not start within 4 minutes. Look above for a red error, then run npm run backend:doctor.\n');
+}
+
+// Scheduled functions do not run in the emulator. Run the two the store relies on, on the production schedule.
+function startScheduledJobs() {
+  const base = `http://127.0.0.1:5001/${projectId}/asia-south1/devTools`;
+  const job = async (query, label) => {
+    try {
+      const res = await fetch(`${base}?${query}`, { signal: AbortSignal.timeout(120_000) });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body) console.log(`! ${label} did not run (HTTP ${res.status}). Look above for a red error.`);
+      else if (body.expired) console.log(`i ${label}: cancelled ${body.expired} unpaid online order(s) older than 30 minutes and released their stock.`);
+    } catch (e) {
+      if (emulator.exitCode === null) console.log(`! ${label} did not run: ${e?.message ?? e}`);
+    }
+  };
+  const expire = () => job('job=expire', 'Unpaid-order clean-up');
+  void expire();
+  setInterval(expire, 10 * 60_000);
+  setInterval(() => job(`job=syncShipments&staleMs=${3 * 3600_000}`, 'Courier tracking refresh'), 3 * 3600_000);
+}
 
 const stop = () => { for (const c of children) if (!c.killed) c.kill('SIGINT'); };
 process.on('SIGINT', stop);

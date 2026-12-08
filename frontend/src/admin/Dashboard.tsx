@@ -11,7 +11,7 @@ export default function Dashboard() {
   const [err, setErr] = useState('');
   const load = () => { setErr(''); adminApi.dashboard().then(setD).catch((e) => setErr(errorMessage(e))); };
   useEffect(load, []);
-  if (err) return <AdminPage title="Dashboard"><p className="text-sale">{err}</p></AdminPage>;
+  if (err) return <AdminPage title="Dashboard"><p role="alert" className="text-sale">{err}</p><button type="button" className="btn-outline mt-4" onClick={load}>Try again</button></AdminPage>;
   if (!d) return <AdminPage title="Dashboard"><div className="grid gap-3 sm:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-24" />)}</div></AdminPage>;
   const t = d.totals;
   return (
