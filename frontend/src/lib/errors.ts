@@ -6,11 +6,12 @@ export function errorMessage(e: unknown): string {
   const err = e as { code?: string; message?: string };
   const code = err?.code ?? '';
   // The Firebase SDK ends callable error messages with the HTTP status ("Out of stock [400]"). Drop it for display.
-  // Status 0 means the request got no answer at all: the backend is not running or cannot be reached.
+  // Status 0 means the request got no answer at all: the backend is not running, cannot be reached, or crashed
+  // before replying (a crash sends no CORS headers, so the browser sees no answer either).
   const status = code.startsWith('functions/') ? /\s*\[(\d{1,3})\]$/.exec(err?.message ?? '') : null;
   const message = status ? (err.message ?? '').slice(0, status.index) : err?.message;
   if (status?.[1] === '0') {
-    if (LOCAL_BACKEND) return 'Cannot reach the backend on this computer. Start it with "npm run backend:local", wait for "All emulators ready!", then try again.';
+    if (LOCAL_BACKEND) return 'The backend on this computer did not answer. Check the terminal running "npm run backend:local": it should say "All emulators ready!", and any red error there explains the problem. Then try again.';
     if (USE_EMULATORS) return 'Cannot reach the Firebase emulators. Start them with "npm run emulators", then try again.';
     return 'We could not reach our servers. Check your connection and try again.';
   }
