@@ -107,32 +107,52 @@ The hero film was checked in a real browser (Playwright Chromium) at 1280, 768 a
 
 ## 6. Sign-in redesign (`/login`)
 
-- **Desktop (≥ 1024 px):** split screen.
-  - Left: the campaign photo. It settles in from a slight zoom and stays in view while the form scrolls, with a dark overlay, a gold kicker, the line "Orders, returns and your wishlist, in one place.", a gold rule and four glass chips.
-  - Right: warm ivory with champagne light and a glass panel holding:
-    - "Welcome back" / "Create your account" / "Reset password", with one line of context;
-    - a segmented tab control (Sign in / Register / Mobile OTP) whose black pill slides to the active tab;
-    - premium inputs;
-    - **Show/Hide password** on the sign-in and register passwords (new, with `aria-pressed` and `aria-controls`);
-    - "Forgot password?" next to the password label;
-    - the Sign in button with a spinner while busy;
-    - errors under the form as a red rule with a tint and `role="alert"`;
-    - "Continue with Google";
-    - terms, privacy and "Secure sign-in".
-- **Phone and tablet:** single column with the glass panel on ivory. Fields are full width and controls are at least 40–48 px tall. No sideways scroll at 390 or 768 px (audit).
+**Second version (after owner feedback).** The first version put a white panel on plain ivory. Glass needs
+something behind it, so on ivory it read as a flat card. Chrome's autofill also turned the fields pale blue.
+Both sign-in pages now share one cinematic "glass and 3D" scene.
+
+- **Scene:**
+  - The DATES campaign still (model in the emerald suit) fades into warm espresso light. It covers the left two-thirds on desktop and is a band across the top on phones and tablets.
+  - Slow champagne and emerald glows drift in the background.
+- **Panel:** smoked glass (28 px blur), 24 px corners, a gold rim that brightens nearest the mouse and a soft light that follows the pointer.
+- **Contrast** (measured on the bare glass at 390 / 768 / 1280 / 1920 px):
+  - white text: at least 7.6 : 1;
+  - smaller text (70–75 % white): at least 5.0 : 1;
+  - the "or" divider (65 % white): 4.6 : 1.
+- **3D:**
+  - A DATES crest coin floats behind the panel's top corner, so the part under the glass is frosted. It is built in CSS 3D (front and back faces with a stacked gold edge), sways slowly, catches a light glint, and turns toward the mouse on desktop.
+  - The panel turns up to 3.5° toward the mouse and the photo shifts the other way, like layers at different depths.
+  - **The panel settles flat as soon as the pointer is over it or focus is inside it,** so the form never moves while someone is typing.
+  - Mouse only (`hover: hover` and `pointer: fine`). One `requestAnimationFrame` loop updates transforms only and stops when everything is still.
+  - With reduced motion nothing moves (verified: no transforms, no sway, no glint).
+- **Desktop copy:** the kicker, "Orders, returns and your wishlist, in one place.", a gold rule and four glass chips sit bottom-left and stay in view while the taller form scrolls past.
+- **Form:**
+  - Glass inputs with a champagne focus ring and on-brand autofill colours.
+  - Segmented tabs whose champagne pill slides to the active tab.
+  - Show/Hide password, "Forgot password?", a gold Sign in button with a busy spinner, light-red errors with `role="alert"`, and "Continue with Google".
+  - Terms, privacy and "Secure sign-in".
+- **Light fields elsewhere** (checkout and account forms) now keep a white autofill background instead of Chrome's blue.
 - **Unchanged:**
   - **Inputs and buttons:** every id (`#li-email`, `#li-pass`, `#rg-*`, `#ph`, `#otp`, `#rs-email`, `recaptcha-box`), the `role="tab"` buttons and the button names.
   - **Firebase calls:** `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `sendEmailVerification`, `RecaptchaVerifier` + `signInWithPhoneNumber`, `sendPasswordResetEmail` (no account enumeration), `signInWithPopup(GoogleAuthProvider)`.
   - **Navigation:** the safe `next` redirect and the hand-off of admin destinations to the admin sign-in.
   - **Not added:** no simulated sign-in and no bypass.
+- **New files:**
+  - `frontend/src/lib/useDepthScene.ts`: pointer depth, tilt and sheen.
+  - `frontend/src/components/auth/Crest3D.tsx`: the 3D coin.
+  - Styles in `index.css`: `.glass-smoke`, `.field-glass`, `.label-glass`, `.alert-glass`, `.note-glass`, `.crest3d*`, `.fade-photo`, `.tilt-stage`.
 
 ## 7. Admin panel
 
 ### Admin sign-in (`/admin` while signed out)
 
-- **Left:** campaign photo panel (desktop).
+- **Left:** campaign photo panel (desktop), now the studio still of the model in the hoodie and emerald blazer.
+  - The previous poster had "DATES WOMEN'S COLLECTION" printed into the image, which ran into the DATES logo on wide screens.
+  - The photo shifts gently with the mouse.
 - **Right:** espresso-to-black gradient with grain and a slow ambient light. Two blurred champagne and emerald glows drift on a transform-only animation, which is off under reduced motion.
-- **Panel:** a dark glass panel with "Admin sign-in" and dark inputs (champagne focus ring, on-brand autofill colours), Show/Hide password, Forgot password, a gold "Sign in" with a busy spinner, and light-red errors that stay legible on black.
+- **Panel:** the same smoked-glass panel and 3D crest as `/login`.
+  - It turns toward the mouse and settles flat while in use.
+  - It contains "Admin sign-in", glass inputs, Show/Hide password, Forgot password, a gold "Sign in" with a busy spinner, and light-red errors.
 - **Unchanged:** the same Firebase email/password sign-in. Signing in still grants nothing by itself: the admin claim and the `adminUsers` record are checked, and Firestore rules and Cloud Functions enforce every admin action. The "No admin access" screen uses the same dark glass style.
 
 ### Shell
@@ -244,6 +264,25 @@ Notes:
 
 - **One flaky backend test.** The first `npm test` run failed one integration test: "checkout — COD … is idempotent" expected the confirmation-email record to be `skipped` but read it while it was still `queued`. Its wait only checked that the record existed, not that the sender had finished. No backend code was touched in this work (the test passed on a re-run), and the wait now waits for the status to leave `queued`. **81 / 81** after the change.
 - **Mock gateways must be running.** An earlier `npm test` run, made with the Razorpay/Shiprocket mocks stopped, failed 39 tests on "connection refused". That is the test setup, not the site.
+
+**Re-run after the second sign-in redesign** (glass and 3D scene, section 6). Only frontend files changed. These
+suites were run again on the new code:
+
+| Suite | Result |
+| --- | --- |
+| Typecheck + production build | pass |
+| `npm run e2e:auth` | **10 / 10** |
+| `npm run e2e:admin` | **24 / 24** |
+| `npm run e2e:journey` (new customer registers and orders on a phone) | **13 / 13** |
+| `npm run e2e:defects` | **22 / 22** |
+| `npm run e2e` | **13 / 13** |
+| `npm run e2e:orders` | **23 / 23** |
+| `npm run audit:site` | still running when this was committed; result added below when finished |
+| Sign-in screens at 390 / 768 / 1280 / 1920 px | no sideways scroll, no console errors |
+| Panel turn | turns toward the mouse; flat when the pointer is over it or a field has focus |
+| Reduced motion | no transforms, no coin sway, no glint |
+
+`npm test` (backend), `e2e:shipping` and `e2e:extras` were not re-run: they do not touch these pages.
 
 ## 11. Performance
 

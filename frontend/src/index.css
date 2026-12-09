@@ -353,8 +353,84 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
   .aurora::before, .aurora::after, .bar-grow, .bar-grow-x { animation: none; }
 }
 
-/* Dark inputs (admin sign-in): keep browser autofill on-brand instead of a pale yellow/blue box with dark text. */
-.field-dark:-webkit-autofill, .field-dark:-webkit-autofill:hover, .field-dark:-webkit-autofill:focus {
+/* Browser autofill keeps the brand look instead of Chrome's pale blue box (light fields: white; glass fields: smoke). */
+:is(.field, .field-area):-webkit-autofill, :is(.field, .field-area):-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--color-ink); -webkit-box-shadow: 0 0 0 1000px #fff inset; transition: background-color 9999s;
+}
+:is(.field, .field-area):-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #fff inset, 0 0 0 3px rgb(198 166 106 / 0.3); }
+
+/* ---------------------------------------------------------------------------------------------
+ * Sign-in scenes (customer /login and the admin sign-in). Layers at different depths follow the mouse
+ * (lib/useDepthScene.ts writes their transforms), the form sits on a smoked-glass panel that turns slightly in 3D
+ * toward the pointer and settles flat while it is being used, and a 3D DATES crest floats behind the glass.
+ * ------------------------------------------------------------------------------------------- */
+@layer components {
+  /* Smoked glass for forms over photography and dark light. The tint is deep enough that white body text keeps
+     ≥ 7:1 over any part of the backdrop; the top edge catches a champagne highlight that follows the pointer. */
+  .glass-smoke {
+    position: relative; isolation: isolate;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03) 38%, rgb(0 0 0 / 0.18)), rgb(22 18 15 / 0.64);
+    -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.13);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 60px 120px -50px rgb(0 0 0 / 0.85), 0 30px 60px -40px rgb(0 0 0 / 0.6);
+  }
+  /* Pointer light across the surface, and a gold rim that is brightest nearest the pointer (top centre at rest). */
+  .glass-smoke::before, .glass-smoke::after { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; }
+  .glass-smoke::before { background: radial-gradient(480px circle at var(--mx, 50%) var(--my, -10%), rgb(255 255 255 / 0.09), transparent 60%); }
+  .glass-smoke::after {
+    padding: 1px;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgb(214 186 128 / 0.95), rgb(198 166 106 / 0.18) 55%, transparent 80%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-smoke { background: rgb(22 18 15 / 0.92); }
+  }
+
+  /* Inputs on smoked glass: translucent fill, champagne border and ring on focus. */
+  .field-glass {
+    @apply block h-12 w-full rounded-xl border border-white/15 bg-white/[0.06] px-4 text-[15px] text-white outline-none placeholder:text-white/35;
+    transition: border-color .2s var(--ease-luxe), box-shadow .2s var(--ease-luxe), background-color .2s var(--ease-luxe);
+  }
+  @media (hover: hover) and (pointer: fine) { .field-glass:hover:not(:focus) { border-color: rgb(255 255 255 / 0.3); } }
+  .field-glass:focus { border-color: var(--color-champagne); background-color: rgb(255 255 255 / 0.09); box-shadow: 0 0 0 3px rgb(198 166 106 / 0.25); }
+  .label-glass { @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.18em] text-white/75; }
+  .alert-glass { @apply rounded-lg border-l-2 border-[#f2a7a7] bg-[#9b1c1c]/25 px-3 py-2.5 text-[13px] text-[#f8d0d0]; }
+  .note-glass { @apply rounded-lg border-l-2 border-[#7fc29b] bg-ok/20 px-3 py-2.5 text-[14px] text-white; }
+}
+.field-glass:-webkit-autofill, .field-glass:-webkit-autofill:hover, .field-glass:-webkit-autofill:focus {
   -webkit-text-fill-color: #fff; caret-color: #fff;
-  -webkit-box-shadow: 0 0 0 1000px #1c1815 inset; transition: background-color 9999s;
+  -webkit-box-shadow: 0 0 0 1000px #221c17 inset; transition: background-color 9999s;
+}
+
+/* The campaign photo fades out into the scene's own light: downwards on phones, to the right on desktop. */
+.fade-photo { -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); }
+@media (min-width: 1024px) {
+  .fade-photo { -webkit-mask-image: linear-gradient(to right, #000 48%, transparent 100%); mask-image: linear-gradient(to right, #000 48%, transparent 100%); }
+}
+
+/* The panel's 3D turn: perspective on the parent, rotateX/rotateY written by useDepthScene on [data-tilt]. */
+.tilt-stage { perspective: 1400px; }
+[data-tilt], [data-depth] { will-change: transform; }
+
+/* 3D DATES crest: the badge on a front and back face with ten stacked gold discs between them as the coin's edge.
+   It sways slowly on its own, turns toward the pointer (desktop) and a light glints across its face now and then. */
+/* Position it with a utility (absolute); its layers are absolutely placed inside. */
+.crest3d { aspect-ratio: 1; perspective: 900px; }
+.crest3d-glow { position: absolute; inset: -22%; border-radius: 9999px; background: radial-gradient(closest-side, rgb(198 166 106 / 0.42), rgb(198 166 106 / 0.12) 55%, transparent); filter: blur(14px); }
+.crest3d-body, .crest3d-sway { position: absolute; inset: 0; transform-style: preserve-3d; }
+.crest3d-sway { transform: rotateY(-16deg) rotateX(7deg); }
+.crest3d-face, .crest3d-edge { position: absolute; border-radius: 9999px; backface-visibility: hidden; }
+.crest3d-face { inset: 0; overflow: hidden; background: url('/brand/dates-badge-256.webp') center / 100% 100% no-repeat; }
+/* Sharp on high-density screens (the coin is up to 188 px wide); 1x screens keep the 21 KB file. */
+@media (min-resolution: 1.5dppx) { .crest3d-face { background-image: url('/brand/dates-badge-512.webp'); } }
+.crest3d-front { transform: translateZ(0.5px); filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.45)); }
+.crest3d-back { transform: translateZ(-8.5px) rotateY(180deg); }
+.crest3d-edge { inset: 1.2%; transform: translateZ(var(--z)); background: radial-gradient(circle, #6f5426 0 66%, #d8bb7c 90%, #8d6a2c 100%); }
+.crest3d-front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 38%, rgb(255 244 214 / 0.55) 50%, transparent 62%); transform: translateX(-130%); mix-blend-mode: screen; }
+@keyframes crest-sway { from { transform: rotateY(-20deg) rotateX(9deg) translateZ(0); } to { transform: rotateY(16deg) rotateX(-5deg) translateZ(18px); } }
+@keyframes crest-glint { 0%, 72% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .crest3d-sway { animation: crest-sway 9s ease-in-out infinite alternate; }
+  .crest3d-front::after { animation: crest-glint 8s var(--ease-luxe) 1.5s infinite; }
 }

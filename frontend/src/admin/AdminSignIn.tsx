@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
@@ -8,6 +8,8 @@ import { Seo } from '@/components/Seo';
 import { Logo } from '@/components/Header';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { SITE_IMAGES } from '@/config/imageAssets';
+import { Crest3D } from '@/components/auth/Crest3D';
+import { useDepthScene } from '@/lib/useDepthScene';
 
 /**
  * Admin sign-in (shown by AdminApp at any /admin URL while signed out).
@@ -18,13 +20,17 @@ import { SITE_IMAGES } from '@/config/imageAssets';
  */
 export function AdminSignIn() {
   const [mode, setMode] = useState<'signin' | 'reset'>('signin');
+  const scene = useRef<HTMLDivElement>(null);
+  useDepthScene(scene);
   return (
-    <div className="grid min-h-[100svh] bg-ink lg:grid-cols-[1.1fr_1fr]">
+    <div ref={scene} className="grid min-h-[100svh] bg-ink lg:grid-cols-[1.1fr_1fr]">
       <Seo title="Admin sign-in" noindex />
       {/* Editorial side panel (desktop) */}
       <aside className="relative hidden overflow-hidden bg-ink text-white lg:block" aria-hidden>
-        <div className="portal-img absolute inset-0">
-          <ResponsiveImage src={SITE_IMAGES.campaignWomen.src} alt="" sizes="55vw" priority style={{ objectPosition: SITE_IMAGES.campaignWomen.position }} className="h-full w-full object-cover" />
+        <div data-depth="-10" className="absolute -inset-5">
+          <div className="portal-img h-full w-full">
+            <ResponsiveImage src={SITE_IMAGES.adminSignIn.src} alt="" sizes="55vw" priority style={{ objectPosition: SITE_IMAGES.adminSignIn.position }} className="h-full w-full object-cover" />
+          </div>
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/40" />
         <div className="absolute inset-0 bg-gradient-to-r from-emerald-dark/50 to-transparent" />
@@ -40,18 +46,22 @@ export function AdminSignIn() {
       </aside>
 
       {/* Form */}
-      {/* Black and champagne: a slow ambient light behind a dark glass panel */}
-      <main className="bg-lux-dark grain relative flex items-center justify-center overflow-hidden px-5 py-12 text-white sm:px-10">
+      {/* Black and champagne: a slow ambient light, the 3D crest behind a smoked-glass panel that turns toward the mouse */}
+      <main className="bg-lux-dark grain relative flex items-center justify-center overflow-hidden px-5 py-14 text-white sm:px-10">
         <div aria-hidden className="aurora" />
-        <div className="relative w-full max-w-[440px]">
-          <div className="rise-in mb-10 flex justify-center lg:hidden"><Logo light /></div>
-          <div className="glass-dark glass-in p-7 sm:p-10" style={{ '--i': 1 } as CSSProperties}>
-            <p className="kicker kicker-light">DATES Admin</p>
-            <h1 className="display mt-4 text-[34px] leading-tight">{mode === 'signin' ? 'Admin sign-in' : 'Reset password'}</h1>
-            <p className="mt-2 text-[14px] text-white/65">{mode === 'signin' ? 'For approved DATES staff only.' : 'We will email you a link to choose a new password.'}</p>
-            <div className="mt-8">{mode === 'signin' ? <SignInForm onForgot={() => setMode('reset')} /> : <ResetForm onBack={() => setMode('signin')} />}</div>
+        <div className="tilt-stage relative w-full max-w-[440px]">
+          <div className="rise-in mb-12 flex justify-center lg:hidden"><Logo light /></div>
+          <div aria-hidden className="pointer-events-none absolute -right-16 top-0 h-72 w-72 rounded-full bg-champagne/15 blur-[90px]" />
+          <Crest3D className="absolute -right-1 top-[14px] w-[104px] sm:-right-12 sm:top-[10px] sm:w-[150px] lg:-top-[72px] xl:-right-16 xl:w-[170px]" />
+          <div data-tilt="3.5" data-calm className="relative">
+            <div data-sheen className="glass-smoke glass-in rounded-[24px] p-7 sm:p-10" style={{ '--i': 1 } as CSSProperties}>
+              <p className="kicker kicker-light">DATES Admin</p>
+              <h1 className="display mt-4 text-[34px] leading-tight">{mode === 'signin' ? 'Admin sign-in' : 'Reset password'}</h1>
+              <p className="mt-2 text-[14px] text-white/75">{mode === 'signin' ? 'For approved DATES staff only.' : 'We will email you a link to choose a new password.'}</p>
+              <div className="mt-8">{mode === 'signin' ? <SignInForm onForgot={() => setMode('reset')} /> : <ResetForm onBack={() => setMode('signin')} />}</div>
+            </div>
           </div>
-          <div className="rise-in mt-6 flex items-center justify-between text-[12px] text-white/60" style={{ '--i': 2 } as CSSProperties}>
+          <div className="rise-in mt-6 flex items-center justify-between text-[12px] text-white/75" style={{ '--i': 2 } as CSSProperties}>
             <Link to="/" className="hover-line hover:text-white">← Back to store</Link>
             <span className="flex items-center gap-1.5"><LockIcon />Secure connection</span>
           </div>
@@ -61,10 +71,10 @@ export function AdminSignIn() {
   );
 }
 
-// Dark inputs: translucent white fill on black, champagne border and ring on focus (field-dark also fixes autofill colours).
-const inputCls = 'field-dark block h-12 w-full border border-white/15 bg-white/[0.06] px-4 text-[15px] text-white outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-white/35 hover:border-white/30 focus:border-champagne focus:bg-white/[0.09] focus:shadow-[0_0_0_3px_rgb(198_166_106/0.25)]';
-const labelCls = 'mb-1.5 block text-[11px] font-medium uppercase tracking-[0.18em] text-white/70';
-const errCls = 'border-l-2 border-[#f2a7a7] bg-[#9b1c1c]/25 px-3 py-2.5 text-[13px] text-[#f8d0d0]';
+// Inputs on smoked glass (index.css): translucent fill, champagne border and ring on focus, on-brand autofill colours.
+const inputCls = 'field-glass';
+const labelCls = 'label-glass';
+const errCls = 'alert-glass';
 
 function useSubmit() {
   const [busy, setBusy] = useState(false);
@@ -87,19 +97,19 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
       <div>
         <div className="flex items-baseline justify-between">
           <label className={labelCls} htmlFor="li-pass">Password</label>
-          <button type="button" onClick={onForgot} className="hover-line mb-1.5 text-[12px] text-white/60 hover:text-white">Forgot password?</button>
+          <button type="button" onClick={onForgot} className="hover-line mb-1.5 text-[12px] text-white/75 hover:text-white">Forgot password?</button>
         </div>
         <div className="relative">
           <input id="li-pass" type={show ? 'text' : 'password'} autoComplete="current-password" className={`${inputCls} pr-20`} value={password} onChange={(e) => setPassword(e.target.value)} required />
           <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls="li-pass" aria-label={show ? 'Hide password' : 'Show password'}
-            className="absolute inset-y-1 right-1 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60 transition-colors hover:text-champagne">
+            className="absolute inset-y-1 right-1 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75 transition-colors hover:text-champagne">
             {show ? 'Hide' : 'Show'}
           </button>
         </div>
       </div>
       {s.err && <p role="alert" className={errCls}>{s.err}</p>}
-      <button className="btn-gold w-full" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Signing in…' : 'Sign in'}</button>
-      {USE_EMULATORS && <p className="text-[12px] text-white/55">Emulator demo owner: owner@dates.test / dates-owner-123</p>}
+      <button className="btn-gold w-full rounded-xl" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Signing in…' : 'Sign in'}</button>
+      {USE_EMULATORS && <p className="text-[12px] text-white/70">Emulator demo owner: owner@dates.test / dates-owner-123</p>}
     </form>
   );
 }
@@ -111,8 +121,8 @@ function ResetForm({ onBack }: { onBack: () => void }) {
   if (sent) {
     return (
       <div className="space-y-5">
-        <p role="status" className="border-l-2 border-[#7fc29b] bg-ok/20 px-3 py-2.5 text-[14px]">If an account exists for <strong>{email}</strong>, a reset link is on its way.</p>
-        <button type="button" className="btn-ghost-light w-full" onClick={onBack}>Back to sign in</button>
+        <p role="status" className="note-glass">If an account exists for <strong>{email}</strong>, a reset link is on its way.</p>
+        <button type="button" className="btn-ghost-light w-full rounded-xl" onClick={onBack}>Back to sign in</button>
       </div>
     );
   }
@@ -120,8 +130,8 @@ function ResetForm({ onBack }: { onBack: () => void }) {
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void s.run(async () => { await sendPasswordResetEmail(auth, email.trim()).catch((er) => { if ((er as { code?: string }).code !== 'auth/user-not-found') throw er; }); setSent(true); }); }}>
       <div><label className={labelCls} htmlFor="ad-reset-email">Email</label><input id="ad-reset-email" type="email" autoComplete="username" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
       {s.err && <p role="alert" className={errCls}>{s.err}</p>}
-      <button className="btn-gold w-full" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Sending…' : 'Send reset link'}</button>
-      <button type="button" className="hover-line text-[13px] text-white/60 hover:text-white" onClick={onBack}>← Back to sign in</button>
+      <button className="btn-gold w-full rounded-xl" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Sending…' : 'Send reset link'}</button>
+      <button type="button" className="hover-line text-[13px] text-white/75 hover:text-white" onClick={onBack}>← Back to sign in</button>
     </form>
   );
 }

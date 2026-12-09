@@ -44,7 +44,10 @@ export const SITE_IMAGES = {
   brandStory: { src: '/images/banners/campaign-kids.jpg', alt: 'Children in DATES jackets walking through the studio', ...landscape, position: '46% 30%' },
   promoBanner: { src: '/images/banners/campaign-satin.jpg', alt: 'Emerald satin, DATES campaign', width: 1280, height: 549 },
   seasonalBanner: { src: '/images/women/women-belted-coat-model.jpg', alt: 'Woman wearing the DATES belted wool coat', ...portrait },
-  login: { src: '/images/women/women-blush-hoodie-model.jpg', alt: '', ...portrait },
+  // Sign-in scenes: campaign stills from the DATES video (no title text baked into the frame, so nothing collides
+  // with the logo or the form). Faces at these x/y percentages.
+  login: { src: '/images/banners/campaign-women.jpg', alt: '', ...landscape, position: '52% 18%' },
+  adminSignIn: { src: '/images/banners/campaign-men.jpg', alt: '', ...landscape, position: '56% 22%' },
 } satisfies Record<string, ImageAsset>;
 
 /** The DATES campaign video (owner-supplied), encoded by ffmpeg: no audio, fast-start H.264. */
