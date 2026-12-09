@@ -277,7 +277,7 @@ suites were run again on the new code:
 | `npm run e2e:defects` | **22 / 22** |
 | `npm run e2e` | **13 / 13** |
 | `npm run e2e:orders` | **23 / 23** |
-| `npm run audit:site` | still running when this was committed; result added below when finished |
+| `npm run audit:site` | **No issues** — 79 public pages × 3 widths + 8 account pages × 2 widths (the crest image-size tweak, CSS only, landed while it ran) |
 | Sign-in screens at 390 / 768 / 1280 / 1920 px | no sideways scroll, no console errors |
 | Panel turn | turns toward the mouse; flat when the pointer is over it or a field has focus |
 | Reduced motion | no transforms, no coin sway, no glint |
