@@ -403,11 +403,10 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
   -webkit-box-shadow: 0 0 0 1000px #221c17 inset; transition: background-color 9999s;
 }
 
-/* The campaign photo fades out into the scene's own light: downwards on phones, to the right on desktop. */
-.fade-photo { -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); }
-@media (min-width: 1024px) {
-  .fade-photo { -webkit-mask-image: linear-gradient(to right, #000 48%, transparent 100%); mask-image: linear-gradient(to right, #000 48%, transparent 100%); }
-}
+/* Switching sign-in / register / OTP / reset: the new title and form settle in (a short rise; reduced motion: fade). */
+@keyframes auth-swap { from { opacity: 0; transform: translateY(6px); } }
+.auth-swap { animation: auth-swap .3s var(--ease-luxe) both; }
+@media (prefers-reduced-motion: reduce) { .auth-swap { animation: fade-in .2s linear both; } }
 
 /* The panel's 3D turn: perspective on the parent, rotateX/rotateY written by useDepthScene on [data-tilt]. */
 .tilt-stage { perspective: 1400px; }

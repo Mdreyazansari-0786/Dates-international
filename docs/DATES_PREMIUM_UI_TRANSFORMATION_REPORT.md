@@ -68,8 +68,9 @@ Not invoked: `emil-design-eng`, `design:design-system` and `design:accessibility
 | `components/Modal.tsx` | Ivory panel, softer shadow, lightly blurred backdrop, kicker title (cart drawer, menus, dialogs) |
 | `components/CartDrawer.tsx`, `components/Listing.tsx` | Frosted ivory sticky bars (were white) |
 | `components/Newsletter.tsx`, `pages/account/AccountLayout.tsx`, `admin/Inventory.tsx` | Gold text on light → bronze (contrast) |
-| `pages/Login.tsx` | Split-screen redesign (section 6) |
-| `admin/AdminSignIn.tsx` | Black and champagne redesign (section 7) |
+| `components/auth/AuthShell.tsx` (new) | The one sign-in design both sign-in pages render, plus the shared form pieces (section 6) |
+| `pages/Login.tsx` | Customer sign-in on the shared design, with a shorter card (section 6) |
+| `admin/AdminSignIn.tsx` | Admin sign-in on the same shared design, with an "Admin portal" badge (sections 6 and 7) |
 | `admin/AdminApp.tsx` | New shell: grouped dark sidebar with icons, frosted top bar, page fade, mobile overlay, Sign out |
 | `admin/ui.tsx` | Shared panels, stat tiles, tables, buttons, new `StatusBadge` and `HBarChart`, rebuilt `BarChart` |
 | `admin/icons.tsx` (new) | Line icons for the sidebar and stat tiles |
@@ -105,54 +106,103 @@ The hero film was checked in a real browser (Playwright Chromium) at 1280, 768 a
 - **Right file per screen:** phones get the 540p encode, the others get the full film.
 - **Framing unchanged:** `object-position: 50% 10%` keeps heads in view, and on desktop the film is drawn 14 % wider so the models sit beside the headline.
 
-## 6. Sign-in redesign (`/login`)
+## 6. Sign-in pages: one shared design (`/login` and the admin sign-in)
 
-**Second version (after owner feedback).** The first version put a white panel on plain ivory. Glass needs
-something behind it, so on ivory it read as a flat card. Chrome's autofill also turned the fields pale blue.
-Both sign-in pages now share one cinematic "glass and 3D" scene.
+**Third version (owner feedback: the admin and customer sign-in pages should look the same, and the customer
+form was too long).** Version 1 put a white panel on plain ivory. Version 2 gave both pages a glass and 3D scene,
+but with two different layouts, and the customer card was long. Now both pages render **the same component**, so
+they cannot drift apart.
 
-- **Scene:**
-  - The DATES campaign still (model in the emerald suit) fades into warm espresso light. It covers the left two-thirds on desktop and is a band across the top on phones and tablets.
-  - Slow champagne and emerald glows drift in the background.
-- **Panel:** smoked glass (28 px blur), 24 px corners, a gold rim that brightens nearest the mouse and a soft light that follows the pointer.
-- **Contrast** (measured on the bare glass at 390 / 768 / 1280 / 1920 px):
-  - white text: at least 7.6 : 1;
-  - smaller text (70–75 % white): at least 5.0 : 1;
-  - the "or" divider (65 % white): 4.6 : 1.
-- **3D:**
-  - A DATES crest coin floats behind the panel's top corner, so the part under the glass is frosted. It is built in CSS 3D (front and back faces with a stacked gold edge), sways slowly, catches a light glint, and turns toward the mouse on desktop.
-  - The panel turns up to 3.5° toward the mouse and the photo shifts the other way, like layers at different depths.
-  - **The panel settles flat as soon as the pointer is over it or focus is inside it,** so the form never moves while someone is typing.
-  - Mouse only (`hover: hover` and `pointer: fine`). One `requestAnimationFrame` loop updates transforms only and stops when everything is still.
-  - With reduced motion nothing moves (verified: no transforms, no sway, no glint).
-- **Desktop copy:** the kicker, "Orders, returns and your wishlist, in one place.", a gold rule and four glass chips sit bottom-left and stay in view while the taller form scrolls past.
-- **Form:**
-  - Glass inputs with a champagne focus ring and on-brand autofill colours.
-  - Segmented tabs whose champagne pill slides to the active tab.
-  - Show/Hide password, "Forgot password?", a gold Sign in button with a busy spinner, light-red errors with `role="alert"`, and "Continue with Google".
-  - Terms, privacy and "Secure sign-in".
-- **Light fields elsewhere** (checkout and account forms) now keep a white autofill background instead of Chrome's blue.
+- **One design, one file:** `frontend/src/components/auth/AuthShell.tsx`.
+  - `AuthShell` draws the layout, photograph, story, glass card, crest, motion and the line under the card.
+  - It also exports the shared form pieces: `PasswordInput` (Show/Hide), `FormError`, `LockIcon`, `AuthBadge` and
+    `useSubmit` (busy and error state). These were duplicated in both pages before.
+  - `Login.tsx` and `AdminSignIn.tsx` only supply their own forms and words. Their Firebase calls are unchanged.
+- **Layout (both pages):**
+  - **Desktop (1024 px and up):**
+    - Left: the campaign photograph, with a kicker, a large headline, a gold rule and one line of copy at the bottom.
+    - Right: warm espresso light with film grain and slow-drifting champagne and emerald glows.
+    - The 440 px smoked-glass card is centred on the right, with the 3D DATES crest behind its top-right corner and one line of links under it.
+  - **Phones and tablets:** the same photograph becomes a dimmed backdrop behind the card. The photo band that
+    used to push the customer form down has gone.
+- **Shared look:**
+  - Same glass (28 px blur, gold rim that follows the mouse, pointer light).
+  - Same title size (32 px, 28 px on phones), labels, 48 px glass inputs, gold button, red error style, spacing and entrance.
+- **Intentional differences:**
+
+  | | Customer `/login` | Admin `/admin` |
+  | --- | --- | --- |
+  | Above the page | The store header. The route still sits inside the store layout, so routing is unchanged | Nothing: full screen, with the DATES logo in the photo panel (and above the card on phones) |
+  | Above the title | Nothing | An **"Admin portal"** badge |
+  | Photograph and story | Model in the emerald suit; "Orders, returns and your wishlist, in one place." | Model in the hoodie; "The DATES studio." |
+  | Under the card | Terms and privacy links, "Secure sign-in" | "← Back to store", "Secure connection" |
+  | Forms | Sign in / Register / Mobile OTP tabs, Google, reset | Email and password, reset |
+
+- **Customer card made shorter:**
+  - **Removed:**
+    - the "DATES" kicker above the title;
+    - the reset form's second description (the subtitle already says it);
+    - the four chips on the photo;
+    - the terms line inside the card (it is now under the card).
+  - **Tightened:**
+    - Each subtitle is now one line.
+    - Gaps are 14 px instead of 16 px.
+    - The "or" divider takes 16 px each side instead of 24 px.
+  - **Register:**
+    - From 640 px up, "Full name" and "Email" share a row.
+    - "At least 8 characters" sits beside the Password label and is linked to the field with `aria-describedby`.
+    - The marketing-consent text is shorter but asks the same thing: new collections, offers and items left in the bag; optional; unsubscribe any time.
+  - **Nothing required was removed:** every field, the consent box, the verification email, reCAPTCHA and the reset flow are all still there.
+
+  Measured against the previous version in Chromium, with the development banner subtracted:
+
+  | | Before | After |
+  | --- | --- | --- |
+  | Sign-in card height (desktop) | 809 px | **577 px** (−29 %) |
+  | Register card height (desktop) | 972 px | **604 px** (−38 %) |
+  | Register card height (390 px phone) | 984 px | **693 px** (−30 %) |
+  | Scroll needed to reach **Sign in** | 0 at all six sizes | 0 at all six sizes; the button sits up to 192 px higher (12 px at 1920, 91 px at 1440, 150 px at 1366, 177–192 px on phones) |
+  | Scroll needed to reach **Create account**, 1366 × 657 laptop | 244 px | **0** |
+  | Same, 390 × 844 phone | 135 px | **0** |
+  | Same, 375 × 667 phone | 312 px | **50 px** |
+
+  On a 375 × 667 phone the store's announcement bar and header take about 122 px, and Register needs three
+  fields and the consent box. Its button still needs a 50 px scroll there. The admin card (429 px) and the
+  customer sign-in card fit without scrolling at every size tested.
+
+- **Motion (light, and all of it off or reduced to a fade under reduced motion):**
+  - Card entrance: 450 ms rise.
+  - Two glows drift slowly in the background, and the crest sways and catches a glint.
+  - The card turns up to 3.5° toward the mouse and settles flat while the pointer is over it or a field has focus.
+  - Inputs get a champagne focus ring; the gold button lifts 1 px with a soft glow on hover.
+  - Switching Sign in / Register / Mobile OTP / Reset fades the new title and form up 6 px in 300 ms (`.auth-swap`); the tab pill slides.
+- **Contrast:**
+  - Every piece of text in both cards and under them was measured against the lightest pixel behind it: 418 items, at 375 / 390 / 768 / 1366 / 1920 px, with motion on and off.
+  - **All pass 4.5 : 1; the lowest is 6.5 : 1.**
+  - The "Admin portal" badge first measured 3.7 : 1, so its fill was darkened.
 - **Unchanged:**
-  - **Inputs and buttons:** every id (`#li-email`, `#li-pass`, `#rg-*`, `#ph`, `#otp`, `#rs-email`, `recaptcha-box`), the `role="tab"` buttons and the button names.
-  - **Firebase calls:** `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `sendEmailVerification`, `RecaptchaVerifier` + `signInWithPhoneNumber`, `sendPasswordResetEmail` (no account enumeration), `signInWithPopup(GoogleAuthProvider)`.
-  - **Navigation:** the safe `next` redirect and the hand-off of admin destinations to the admin sign-in.
-  - **Not added:** no simulated sign-in and no bypass.
-- **New files:**
-  - `frontend/src/lib/useDepthScene.ts`: pointer depth, tilt and sheen.
-  - `frontend/src/components/auth/Crest3D.tsx`: the 3D coin.
-  - Styles in `index.css`: `.glass-smoke`, `.field-glass`, `.label-glass`, `.alert-glass`, `.note-glass`, `.crest3d*`, `.fade-photo`, `.tilt-stage`.
+  - **Inputs and buttons:** every id (`#li-email`, `#li-pass`, `#rg-name`, `#rg-email`, `#rg-pass`, `#ph`, `#otp`, `#rs-email`, `#ad-reset-email`, `recaptcha-box`), the `role="tab"` buttons, the button names and the `autocomplete` values. Customer reset also gained `autocomplete="email"`.
+  - **Firebase calls and validation:**
+    - Calls: `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `updateProfile`, `sendEmailVerification`, `RecaptchaVerifier` + `signInWithPhoneNumber`, `sendPasswordResetEmail` (no account enumeration) and `signInWithPopup(GoogleAuthProvider)`.
+    - The same validation messages and rules (name, email pattern, 8-character password, Indian mobile number).
+  - **Navigation and sessions:** the safe `next` redirect, `?mode=register`, the hand-off of `/login?next=/admin…` to the admin sign-in, and the admin claim and `adminUsers` checks after sign-in. Sessions are unchanged.
+  - **Not added:** no simulated sign-in and no bypass. No backend, database or rules files changed. No new dependencies.
+- **Files:**
+  - `components/auth/AuthShell.tsx` (new);
+  - `pages/Login.tsx`;
+  - `admin/AdminSignIn.tsx`;
+  - `index.css`: added `.auth-swap`; removed `.fade-photo`, which is no longer used.
+  - The other sign-in styles in `index.css` (`.glass-smoke`, `.field-glass`, `.label-glass`, `.alert-glass`, `.note-glass`, `.crest3d*`, `.tilt-stage`), `lib/useDepthScene.ts` and `components/auth/Crest3D.tsx` are reused as they were.
 
 ## 7. Admin panel
 
 ### Admin sign-in (`/admin` while signed out)
 
-- **Left:** campaign photo panel (desktop), now the studio still of the model in the hoodie and emerald blazer.
-  - The previous poster had "DATES WOMEN'S COLLECTION" printed into the image, which ran into the DATES logo on wide screens.
-  - The photo shifts gently with the mouse.
-- **Right:** espresso-to-black gradient with grain and a slow ambient light. Two blurred champagne and emerald glows drift on a transform-only animation, which is off under reduced motion.
-- **Panel:** the same smoked-glass panel and 3D crest as `/login`.
-  - It turns toward the mouse and settles flat while in use.
-  - It contains "Admin sign-in", glass inputs, Show/Hide password, Forgot password, a gold "Sign in" with a busy spinner, and light-red errors.
+- **Design:** the shared sign-in design from section 6 (`AuthShell`), with an "Admin portal" badge above "Admin sign-in".
+- **Photo:** the studio still of the model in the hoodie and emerald blazer.
+  - The earlier poster had "DATES WOMEN'S COLLECTION" printed into the image, which ran into the DATES logo on wide screens.
+  - On phones the same photo is a dimmed backdrop behind the card.
+- **Card contents:** glass inputs, Show/Hide password, Forgot password, a gold "Sign in" with a busy spinner, and light-red errors.
 - **Unchanged:** the same Firebase email/password sign-in. Signing in still grants nothing by itself: the admin claim and the `adminUsers` record are checked, and Firestore rules and Cloud Functions enforce every admin action. The "No admin access" screen uses the same dark glass style.
 
 ### Shell
@@ -214,6 +264,7 @@ Search boxes, filters, CSV export and the existing confirmations (`confirm()` be
   | --- | --- | --- |
   | Hero gold rule | draws in over 1.2 s after 0.7 s | entrance |
   | Glass panel entrance | 450 ms, 12 px rise + 1 % scale | login and admin panels |
+  | Sign-in form swap | 300 ms, 6 px rise | switching Sign in / Register / Mobile OTP / Reset on both sign-in pages |
   | Segmented-tab pill | 320 ms ease-out | spatial continuity between tabs |
   | Card lift | 2 px, mouse only | admin stat tiles |
   | Ambient aurora | 18–22 s alternate, transform only | dark sign-in backgrounds |
@@ -239,6 +290,14 @@ Automated, on the final code:
 - **Admin sweep:** all 16 admin pages at 1280, 768 and 390 px: no sideways scroll, an `<h1>` present and no console errors. This sweep found that the dashboard overflowed by 133 px at 1280 px. The cause was the "Recent orders" table forcing its grid column wider, and the same two-column layout existed before this work. It now stacks below 1536 px and the panel clips its own scroll.
 
 Screenshots were reviewed at each width: homepage sections, login (sign-in, register, phone, tablet), listing with card hover, product page, cart drawer, admin sign-in, dashboard (desktop, tablet, phone) and orders.
+
+**Sign-in pages (third version).** Customer sign-in, customer register and admin sign-in were each checked at
+1920 × 1080, 1440 × 900, 1366 × 657, 768 × 1024, 390 × 844 and 375 × 667 (18 screens):
+
+- **Sideways scroll:** none on any screen.
+- **Console errors:** none on any screen.
+- **Card width:** the same on both pages at every size (440 px; 358 / 343 px on phones).
+- **Buttons in view without scrolling:** the Sign in button on both pages on every screen; Create account on every screen except 375 × 667 (section 6).
 
 ## 10. Functional tests
 
