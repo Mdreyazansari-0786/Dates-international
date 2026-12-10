@@ -359,7 +359,7 @@ files changed. Run with the local emulators, the seeded catalogue and the Razorp
 | `npm run e2e:orders` | **23 / 23** |
 | `npm run e2e:shipping` | **6 / 6** |
 | `npm run e2e:extras` | **12 / 12** |
-| `npm run audit:site` | in progress at the time of writing |
+| `npm run audit:site` (390/768/1280, axe, links, images, overflow, console) | **No issues** — 79 public pages × 3 widths + 8 account pages × 2 widths |
 | Sign-in behaviour script (36 checks, both pages) | **36 / 36** |
 | Text contrast, both cards (418 text items, 5 widths, motion on and off) | all ≥ 4.5 : 1 (lowest 6.5 : 1) |
 | Sign-in screens, 3 views × 6 sizes | no sideways scroll, no console errors |
