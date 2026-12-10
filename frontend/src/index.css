@@ -362,7 +362,7 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
 /* ---------------------------------------------------------------------------------------------
  * Sign-in scenes (customer /login and the admin sign-in). Layers at different depths follow the mouse
  * (lib/useDepthScene.ts writes their transforms), the form sits on a smoked-glass panel that turns slightly in 3D
- * toward the pointer and settles flat while it is being used, and a 3D DATES crest floats behind the glass.
+ * toward the pointer and settles flat while it is being used, and a 3D DATES crest sits on the card's top edge as its emblem.
  * ------------------------------------------------------------------------------------------- */
 @layer components {
   /* Smoked glass for forms over photography and dark light. The tint is deep enough that white body text keeps
@@ -416,9 +416,9 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
    It sways slowly on its own, turns toward the pointer (desktop) and a light glints across its face now and then. */
 /* Position it with a utility (absolute); its layers are absolutely placed inside. */
 .crest3d { aspect-ratio: 1; perspective: 900px; }
-.crest3d-glow { position: absolute; inset: -22%; border-radius: 9999px; background: radial-gradient(closest-side, rgb(198 166 106 / 0.42), rgb(198 166 106 / 0.12) 55%, transparent); filter: blur(14px); }
+.crest3d-glow { position: absolute; inset: -18%; border-radius: 9999px; background: radial-gradient(closest-side, rgb(198 166 106 / 0.42), rgb(198 166 106 / 0.12) 55%, transparent); filter: blur(14px); }
 .crest3d-body, .crest3d-sway { position: absolute; inset: 0; transform-style: preserve-3d; }
-.crest3d-sway { transform: rotateY(-16deg) rotateX(7deg); }
+.crest3d-sway { transform: rotateY(-6deg) rotateX(3deg); }
 .crest3d-face, .crest3d-edge { position: absolute; border-radius: 9999px; backface-visibility: hidden; }
 .crest3d-face { inset: 0; overflow: hidden; background: url('/brand/dates-badge-256.webp') center / 100% 100% no-repeat; }
 /* Sharp on high-density screens (the coin is up to 188 px wide); 1x screens keep the 21 KB file. */
@@ -427,9 +427,13 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
 .crest3d-back { transform: translateZ(-8.5px) rotateY(180deg); }
 .crest3d-edge { inset: 1.2%; transform: translateZ(var(--z)); background: radial-gradient(circle, #6f5426 0 66%, #d8bb7c 90%, #8d6a2c 100%); }
 .crest3d-front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 38%, rgb(255 244 214 / 0.55) 50%, transparent 62%); transform: translateX(-130%); mix-blend-mode: screen; }
-@keyframes crest-sway { from { transform: rotateY(-20deg) rotateX(9deg) translateZ(0); } to { transform: rotateY(16deg) rotateX(-5deg) translateZ(18px); } }
+@keyframes crest-sway { from { transform: rotateY(-11deg) rotateX(4deg); } to { transform: rotateY(11deg) rotateX(-3deg); } }
 @keyframes crest-glint { 0%, 72% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
 @media (prefers-reduced-motion: no-preference) {
   .crest3d-sway { animation: crest-sway 9s ease-in-out infinite alternate; }
   .crest3d-front::after { animation: crest-glint 8s var(--ease-luxe) 1.5s infinite; }
 }
+/* The emblem settles onto the card just after the card appears (reduced motion: a plain fade). */
+@keyframes crest-in { from { opacity: 0; transform: translateY(10px) scale(0.9); } }
+.crest-in { animation: crest-in .55s var(--ease-luxe) .12s both; }
+@media (prefers-reduced-motion: reduce) { .crest-in { animation: fade-in .3s linear both; } }

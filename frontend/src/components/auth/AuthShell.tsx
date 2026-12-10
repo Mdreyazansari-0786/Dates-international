@@ -9,11 +9,11 @@ import { Crest3D } from './Crest3D';
 /**
  * The shared sign-in design used by BOTH the customer login (/login) and the admin sign-in (/admin/*): the campaign
  * photograph with a short story on the left (desktop), and on the right a smoked-glass card over warm dark light with
- * the 3D DATES crest behind its corner. On phones and tablets the photograph becomes a dimmed backdrop behind the card.
+ * the 3D DATES crest centred on its top edge. On phones and tablets the photograph becomes a dimmed backdrop.
  *
  * Presentation only. Each page keeps its own forms, Firebase calls, validation and redirects; this component only
  * lays them out. `standalone` is for a page shown outside the store layout (the admin sign-in): it fills the screen,
- * uses a <main> landmark and shows the logo itself, because there is no store header above it.
+ * uses a <main> landmark and shows the DATES logo in the photo panel, because there is no store header above it.
  */
 export function AuthShell({ photo, story, title, lead, badge, footer, standalone = false, children }: {
   photo: { src: string; position?: string };
@@ -53,23 +53,24 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
       </aside>
 
       {/* The card: warm dark light with slow drifting glows; over the photograph on smaller screens it lets some through */}
-      <Panel className="grain relative flex items-center justify-center overflow-hidden px-4 pb-10 pt-14 sm:px-10 lg:py-12">
+      <Panel className="grain relative flex items-center justify-center overflow-hidden px-4 pb-10 pt-14 sm:px-10 lg:pb-12 lg:pt-14">
         <div aria-hidden className="bg-lux-dark absolute inset-0 -z-10 opacity-[0.82] lg:opacity-100" />
         <div aria-hidden className="aurora -z-10" />
         <div className="tilt-stage relative w-full max-w-[440px]">
-          {standalone && <div className="rise-in mb-10 flex justify-center lg:hidden"><Logo light /></div>}
           <div className="relative">
-            <div aria-hidden className="pointer-events-none absolute -right-16 -top-12 h-72 w-72 rounded-full bg-champagne/15 blur-[90px]" />
-            <Crest3D className="absolute -right-2 -top-[44px] w-[84px] sm:-right-10 sm:-top-[52px] sm:w-[124px] lg:-right-8 xl:-right-12 xl:w-[136px]" />
+            <div aria-hidden className="pointer-events-none absolute -top-28 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-champagne/15 blur-[90px]" />
             <div data-tilt="3.5" data-calm className="relative">
-              <div data-sheen className="glass-smoke glass-in rounded-[24px] px-5 py-6 sm:px-9 sm:py-7">
-                <div key={title} className="auth-swap">
+              <div data-sheen className="glass-smoke glass-in rounded-[24px] px-5 pb-6 pt-[52px] sm:px-9 sm:pb-7 sm:pt-[60px]">
+                <div key={title} className="auth-swap text-center">
                   {badge}
                   <h1 className="display text-[28px] leading-[1.15] sm:text-[32px]">{title}</h1>
                   <p className="mt-1 text-[14px] text-white/75">{lead}</p>
                 </div>
                 {children}
               </div>
+              {/* The DATES crest as the card's emblem: centred on its top edge, in front of the glass, so it is always
+                  fully visible. It turns gently toward the mouse and moves with the card. */}
+              <Crest3D tilt={12} className="crest-in absolute inset-x-0 -top-10 z-10 mx-auto w-20 sm:-top-[46px] sm:w-[92px]" />
             </div>
           </div>
           <div className="rise-in mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-[12px] text-white/75" style={{ '--i': 2 } as CSSProperties}>

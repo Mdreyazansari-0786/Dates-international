@@ -122,9 +122,20 @@ they cannot drift apart.
   - **Desktop (1024 px and up):**
     - Left: the campaign photograph, with a kicker, a large headline, a gold rule and one line of copy at the bottom.
     - Right: warm espresso light with film grain and slow-drifting champagne and emerald glows.
-    - The 440 px smoked-glass card is centred on the right, with the 3D DATES crest behind its top-right corner and one line of links under it.
+    - The 440 px smoked-glass card is centred on the right, with the 3D DATES crest centred on its top edge and one line of links under it.
   - **Phones and tablets:** the same photograph becomes a dimmed backdrop behind the card. The photo band that
     used to push the customer form down has gone.
+- **The DATES crest is the card's emblem** (owner feedback: the logo was half hidden behind the card's top-right
+  corner):
+  - It is centred on the card's top edge, half above the card and half over it, and sits **in front of** the glass, so
+    it is always fully visible.
+  - Size: 92 px on desktop and tablet, 80 px on phones. The title, subtitle and admin badge are centred beneath it.
+  - It is the same 3D coin as before (front and back faces with a stacked gold edge). It now faces the viewer, with a
+    gentle sway of ±11° (was −20° to +16°) so the "DATES" lettering stays readable, and a light glint every 8 s.
+  - It moves with the card (it no longer drifts with the pointer on its own) and turns up to 12° toward the mouse.
+  - It settles onto the card 120 ms after the card appears. Under reduced motion it is still and faces front.
+  - Checked at all six sizes on both pages: exactly centred, never clipped, always on screen.
+  - The admin page no longer shows a second logo above the card on phones; the crest on the card replaces it.
 - **Shared look:**
   - Same glass (28 px blur, gold rim that follows the mouse, pointer light).
   - Same title size (32 px, 28 px on phones), labels, 48 px glass inputs, gold button, red error style, spacing and entrance.
@@ -132,8 +143,8 @@ they cannot drift apart.
 
   | | Customer `/login` | Admin `/admin` |
   | --- | --- | --- |
-  | Above the page | The store header. The route still sits inside the store layout, so routing is unchanged | Nothing: full screen, with the DATES logo in the photo panel (and above the card on phones) |
-  | Above the title | Nothing | An **"Admin portal"** badge |
+  | Above the page | The store header. The route still sits inside the store layout, so routing is unchanged | Nothing: full screen, with the DATES logo in the photo panel on desktop |
+  | Above the title | The DATES crest | The same crest, then an **"Admin portal"** badge |
   | Photograph and story | Model in the emerald suit; "Orders, returns and your wishlist, in one place." | Model in the hoodie; "The DATES studio." |
   | Under the card | Terms and privacy links, "Secure sign-in" | "← Back to store", "Secure connection" |
   | Forms | Sign in / Register / Mobile OTP tabs, Google, reset | Email and password, reset |
@@ -158,29 +169,29 @@ they cannot drift apart.
 
   | | Before | After |
   | --- | --- | --- |
-  | Sign-in card height (desktop) | 809 px | **577 px** (−29 %) |
-  | Register card height (desktop) | 972 px | **604 px** (−38 %) |
-  | Register card height (390 px phone) | 984 px | **693 px** (−30 %) |
-  | Scroll needed to reach **Sign in** | 0 at all six sizes | 0 at all six sizes; the button sits up to 192 px higher (12 px at 1920, 91 px at 1440, 150 px at 1366, 177–192 px on phones) |
+  | Sign-in card height (desktop) | 809 px | **609 px** (−25 %) |
+  | Register card height (desktop) | 972 px | **636 px** (−35 %) |
+  | Register card height (390 px phone) | 984 px | **721 px** (−27 %) |
+  | Scroll needed to reach **Sign in** | 0 at all six sizes | 0 at all six sizes; the button sits 71–164 px higher (71 px at 1440, 110 px at 1366, 129 px at 768, 163–164 px on phones; at 1920 both versions centre the card and it is 8 px lower) |
   | Scroll needed to reach **Create account**, 1366 × 657 laptop | 244 px | **0** |
   | Same, 390 × 844 phone (full screen height) | 135 px | **0** |
-  | Same, iPhone 13 in Safari (390 × 664 visible) | about 315 px | **about 53 px** |
-  | Same, 375 × 667 phone | 312 px | **50 px** |
+  | Same, iPhone 13 in Safari (390 × 664 visible) | about 315 px | **about 81 px** |
+  | Same, 375 × 667 phone | 312 px | **78 px** |
 
+  These figures include the centred crest, which adds 32 px to the top of the card (577 → 609 px for sign-in).
   On phones the store's announcement bar and header take about 122 px, and Register needs three fields and the
-  consent box. Its button still needs about a 50 px scroll on a 375 × 667 screen and in Safari's visible area on an
-  iPhone 13. The admin card (429 px) and the
-  customer sign-in card fit without scrolling at every size tested.
+  consent box. Its button still needs about an 80 px scroll on a 375 × 667 screen and in Safari's visible area on an
+  iPhone 13. The admin card (461 px) and the customer sign-in card fit without scrolling at every size tested.
 
 - **Motion (light, and all of it off or reduced to a fade under reduced motion):**
   - Card entrance: 450 ms rise.
-  - Two glows drift slowly in the background, and the crest sways and catches a glint.
+  - Two glows drift slowly in the background; the crest settles onto the card (550 ms), sways gently and catches a glint.
   - The card turns up to 3.5° toward the mouse and settles flat while the pointer is over it or a field has focus.
   - Inputs get a champagne focus ring; the gold button lifts 1 px with a soft glow on hover.
   - Switching Sign in / Register / Mobile OTP / Reset fades the new title and form up 6 px in 300 ms (`.auth-swap`); the tab pill slides.
 - **Contrast:**
-  - Every piece of text in both cards and under them was measured against the lightest pixel behind it: 418 items, at 375 / 390 / 768 / 1366 / 1920 px, with motion on and off.
-  - **All pass 4.5 : 1; the lowest is 6.5 : 1.**
+  - Every piece of text in both cards and under them was measured against the lightest pixel behind it: 400 items, at 375 / 390 / 768 / 1366 / 1920 px, with motion on and off. This was re-run with the centred crest and its glow in place.
+  - **All pass 4.5 : 1; the lowest is 6.8 : 1.**
   - The "Admin portal" badge first measured 3.7 : 1, so its fill was darkened.
 - **Unchanged:**
   - **Inputs and buttons:** every id (`#li-email`, `#li-pass`, `#rg-name`, `#rg-email`, `#rg-pass`, `#ph`, `#otp`, `#rs-email`, `#ad-reset-email`, `recaptcha-box`), the `role="tab"` buttons, the button names and the `autocomplete` values. Customer reset also gained `autocomplete="email"`.
@@ -193,8 +204,12 @@ they cannot drift apart.
   - `components/auth/AuthShell.tsx` (new);
   - `pages/Login.tsx`;
   - `admin/AdminSignIn.tsx`;
-  - `index.css`: added `.auth-swap`; removed `.fade-photo`, which is no longer used.
-  - The other sign-in styles in `index.css` (`.glass-smoke`, `.field-glass`, `.label-glass`, `.alert-glass`, `.note-glass`, `.crest3d*`, `.tilt-stage`), `lib/useDepthScene.ts` and `components/auth/Crest3D.tsx` are reused as they were.
+  - `components/auth/Crest3D.tsx`: the pointer drift (`depth`) is now optional and off by default.
+  - `index.css`:
+    - added `.auth-swap` and `.crest-in`;
+    - the crest faces front with a gentler sway and a slightly smaller glow;
+    - removed `.fade-photo`, which is no longer used.
+  - The other sign-in styles in `index.css` (`.glass-smoke`, `.field-glass`, `.label-glass`, `.alert-glass`, `.note-glass`, `.tilt-stage`) and `lib/useDepthScene.ts` are reused as they were.
 
 ## 7. Admin panel
 
@@ -299,7 +314,7 @@ Screenshots were reviewed at each width: homepage sections, login (sign-in, regi
 - **Sideways scroll:** none on any screen.
 - **Console errors:** none on any screen.
 - **Card width:** the same on both pages at every size (440 px; 358 / 343 px on phones).
-- **Buttons in view without scrolling:** the Sign in button on both pages on every screen; Create account on every screen except 375 × 667 and the iPhone 13 Safari view, where it needs about 50 px (section 6).
+- **Buttons in view without scrolling:** the Sign in button on both pages on every screen; Create account on every screen except 375 × 667 and the iPhone 13 Safari view, where it needs about 80 px (section 6).
 
 ## 10. Functional tests
 
