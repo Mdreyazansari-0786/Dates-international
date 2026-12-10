@@ -398,6 +398,24 @@ The behaviour script covered:
 
 `npm test` (backend) was not re-run: no backend, rules or functions file changed.
 
+**Re-run after the crest was centred on the card** (section 6). Frontend layout and CSS only:
+
+| Suite | Result |
+| --- | --- |
+| Typecheck + production build | pass |
+| `npm run e2e:auth` | **10 / 10** |
+| `npm run e2e:admin` | **24 / 24** |
+| `npm run e2e:journey` | **13 / 13** |
+| `npm run e2e:defects` (chat button vs `/login` controls at 390 / 768 / 1280) | **22 / 22** |
+| `npm run e2e:orders` | **23 / 23** |
+| `npm run e2e:extras` | **12 / 12** |
+| `npm run audit:site` | **No issues** — 79 public pages × 3 widths + 8 account pages × 2 widths |
+| Sign-in behaviour script | **36 / 36** |
+| Crest placement, 3 views × 6 sizes | exactly centred on the card, never clipped, always on screen |
+| Text contrast, both cards (400 items) | all ≥ 4.5 : 1 (lowest 6.8 : 1) |
+
+`e2e` (shopping), `e2e:shipping` and `npm test` were not re-run for this change: they do not use the sign-in pages' layout.
+
 ## 11. Performance
 
 **Lighthouse was not run this time.** Downloading Lighthouse from npm was blocked by this
