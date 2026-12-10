@@ -163,11 +163,13 @@ they cannot drift apart.
   | Register card height (390 px phone) | 984 px | **693 px** (−30 %) |
   | Scroll needed to reach **Sign in** | 0 at all six sizes | 0 at all six sizes; the button sits up to 192 px higher (12 px at 1920, 91 px at 1440, 150 px at 1366, 177–192 px on phones) |
   | Scroll needed to reach **Create account**, 1366 × 657 laptop | 244 px | **0** |
-  | Same, 390 × 844 phone | 135 px | **0** |
+  | Same, 390 × 844 phone (full screen height) | 135 px | **0** |
+  | Same, iPhone 13 in Safari (390 × 664 visible) | about 315 px | **about 53 px** |
   | Same, 375 × 667 phone | 312 px | **50 px** |
 
-  On a 375 × 667 phone the store's announcement bar and header take about 122 px, and Register needs three
-  fields and the consent box. Its button still needs a 50 px scroll there. The admin card (429 px) and the
+  On phones the store's announcement bar and header take about 122 px, and Register needs three fields and the
+  consent box. Its button still needs about a 50 px scroll on a 375 × 667 screen and in Safari's visible area on an
+  iPhone 13. The admin card (429 px) and the
   customer sign-in card fit without scrolling at every size tested.
 
 - **Motion (light, and all of it off or reduced to a fade under reduced motion):**
@@ -297,7 +299,7 @@ Screenshots were reviewed at each width: homepage sections, login (sign-in, regi
 - **Sideways scroll:** none on any screen.
 - **Console errors:** none on any screen.
 - **Card width:** the same on both pages at every size (440 px; 358 / 343 px on phones).
-- **Buttons in view without scrolling:** the Sign in button on both pages on every screen; Create account on every screen except 375 × 667 (section 6).
+- **Buttons in view without scrolling:** the Sign in button on both pages on every screen; Create account on every screen except 375 × 667 and the iPhone 13 Safari view, where it needs about 50 px (section 6).
 
 ## 10. Functional tests
 
@@ -342,6 +344,44 @@ suites were run again on the new code:
 | Reduced motion | no transforms, no coin sway, no glint |
 
 `npm test` (backend), `e2e:shipping` and `e2e:extras` were not re-run: they do not touch these pages.
+
+**Re-run after the third sign-in version** (one shared design, shorter customer card, section 6). Only frontend
+files changed. Run with the local emulators, the seeded catalogue and the Razorpay/Shiprocket mocks:
+
+| Suite | Result |
+| --- | --- |
+| Typecheck + production build (`tsc -b && vite build`) | pass |
+| `npm run e2e:auth` (sign-in, register, Google, OTP, reset, admin gate) | **10 / 10** |
+| `npm run e2e:admin` | **24 / 24** |
+| `npm run e2e:journey` (new customer registers and orders on a phone) | **13 / 13** |
+| `npm run e2e:defects` (includes the chat button never covering `/login` controls at 390 / 768 / 1280) | **22 / 22** |
+| `npm run e2e` (shopping, cart, checkout, payment) | **13 / 13** |
+| `npm run e2e:orders` | **23 / 23** |
+| `npm run e2e:shipping` | **6 / 6** |
+| `npm run e2e:extras` | **12 / 12** |
+| `npm run audit:site` | in progress at the time of writing |
+| Sign-in behaviour script (36 checks, both pages) | **36 / 36** |
+| Text contrast, both cards (418 text items, 5 widths, motion on and off) | all ≥ 4.5 : 1 (lowest 6.5 : 1) |
+| Sign-in screens, 3 views × 6 sizes | no sideways scroll, no console errors |
+
+The behaviour script covered:
+
+- **Customer:**
+  - Show/Hide password (type and `aria-pressed`).
+  - The wrong-password error and the required email field.
+  - All three register validation messages and the phone-number validation.
+  - Tab switching with its animation, and Forgot password through to "a reset link is on its way" and back.
+  - Sign-in leading to `/account`, `?next=/cart`, `?mode=register`, and the `/login?next=/admin` hand-off.
+- **Admin:**
+  - The "Admin portal" badge, Show/Hide password and the wrong-password error.
+  - Reset with an unknown email gives the same answer as a known one.
+  - The owner reaches the dashboard; a customer account gets "No admin access".
+- **Both pages:**
+  - One `<main>` and one `<h1>`.
+  - The card turns toward the mouse and settles flat once a field has focus.
+  - Under reduced motion: no turn, no crest sway and no drifting light.
+
+`npm test` (backend) was not re-run: no backend, rules or functions file changed.
 
 ## 11. Performance
 
