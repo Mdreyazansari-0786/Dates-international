@@ -46,7 +46,7 @@ export function Layout() {
       )}
       {LOCAL_BACKEND && (
         <div className="bg-champagne px-4 py-1 text-center text-[11px] font-medium tracking-wide text-ink no-print">
-          Test setup · checkout, payments and shipping run on this computer (npm run backend:local) · Razorpay test mode, no real money · dummy courier
+          Test setup · checkout, payments and shipping run on this computer (npm run backend:local) · Razorpay test mode, no real money · courier: dummy or your real Shiprocket account (the backend terminal says which)
         </div>
       )}
       {!firebaseConfigured && <div className="bg-sale px-4 py-2 text-center text-[12px] text-white">Firebase is not configured. Copy frontend/.env.example to frontend/.env.local.</div>}

@@ -103,7 +103,7 @@ Also check: Firestore `webhookEvents` docs show `status: done`; no order has an 
 
 ## Shiprocket (Phase 7 sign-off)
 
-Phase 7 is done only when these pass on the **real Shiprocket account** with the deployed functions (setup: [CONFIGURATION.md §5](CONFIGURATION.md#5-shiprocket)). Use a real test parcel; cancel shipments you don't send.
+Phase 7 is done only when these pass on the **real Shiprocket account** with the deployed functions (setup: [CONFIGURATION.md §5](CONFIGURATION.md#5-shiprocket)). On the Spark plan, checks 1–7 and 10 can be run with the backend on your computer ([backend/README.md, Phase 4](../backend/README.md#phase-4-your-real-shiprocket-account)); 8, 9 and 11 rely on the webhook, which needs a deployed backend. Use a real test parcel; cancel shipments you don't send.
 
 | # | Check | Expected |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ Phase 7 is done only when these pass on the **real Shiprocket account** with the
 | 2 | Product page PIN check for 141001 (Ludhiana), 400001 (Mumbai), a remote PIN (e.g. 744101) | Real couriers and day estimates; no next-day promise unless a courier shows 1 day |
 | 3 | Place a COD order and a prepaid order (500 g–1 kg) | Both accepted; a PIN Shiprocket doesn't serve is refused |
 | 4 | Admin → order → **See couriers & rates** | Same couriers and rates as Shiprocket's rate calculator for 141008 → that PIN |
-| 5 | **Create shipment & AWB**, then **Label**, **Request pickup**, **Manifest** | AWB shown; label and manifest PDFs open; pickup scheduled in the Shiprocket panel |
+| 5 | **Create shipment & AWB**, then **Label**, **Request pickup**, **Manifest** (in that order: Shiprocket builds the manifest from scheduled pickups) | AWB shown; label and manifest PDFs open; pickup scheduled in the Shiprocket panel |
 | 6 | In the Shiprocket panel, open the COD order | **COD amount to collect equals the order total** shown on our site (confirms the `sub_total` field mapping) |
 | 7 | Cancel one shipment, then create it again | Cancelled in Shiprocket; new AWB; reference `…-R2` |
 | 8 | After pickup, watch the order | Status moves Shipped → Out for delivery → Delivered by webhook; Shiprocket → Webhooks shows 2xx |

@@ -36,6 +36,23 @@ describe('Phase 7 · authentication and pickup address', () => {
     // the courier login token is cached server-side, never readable by browsers
     expect((await adb.doc('system/shiprocketToken').get()).exists).toBe(true);
   });
+
+  it('a cached token from another API address or user is not reused (switching dummy → real account logs in again)', async () => {
+    const ref = adb.doc('system/shiprocketToken');
+    await ref.set({ token: 'token-from-the-dummy-or-another-user', expiresAt: Date.now() + 86_400_000, account: 'another-account' });
+    const a = await admin();
+    expect(await a.call<any>('adminShippingSetup')).toMatchObject({ configured: true, found: true });
+    const d = (await ref.get()).data()!;
+    expect(d.token).toBe('mock-shiprocket-token');
+    expect(d.account).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.stringify(d)).not.toMatch(/@/); // only a hash of the API user is stored, never the email
+  });
+
+  it('backend:local connection check (emulator only) signs in and finds the pickup address, without contact details', async () => {
+    const r = await devJob('shiprocket');
+    expect(r).toMatchObject({ configured: true, dummy: true, signedIn: true, found: true, pinMatches: true, pickup: { name: 'Ludhiana Warehouse', pincode: '141008' } });
+    expect(r.locations[0]).toEqual({ name: expect.any(String), city: expect.any(String), pincode: expect.any(String) });
+  });
 });
 
 describe('Phase 7 · serviceability, couriers and rates', () => {

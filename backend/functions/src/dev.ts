@@ -1,23 +1,48 @@
 import { onRequest } from 'firebase-functions/v2/https';
-import { REGION, clearSettingsCache, db } from './lib/core';
+import { REGION, SHIPPING_SECRETS, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE, cfg, clearSettingsCache, db } from './lib/core';
+import { getShippingProvider } from './lib/shipping';
 import { expirePendingOrdersNow } from './checkout';
 import { runAbandonedCartRecovery } from './background';
 import { syncShipmentsNow } from './shipments';
 
 /**
  * Emulator-only helpers so integration tests can run scheduled jobs on demand, plus a database self-test (`job=ping`)
- * used by `npm run backend:local` and `npm run backend:doctor`. Refuses every request outside the Firebase emulator.
+ * and a courier connection check (`job=shiprocket`) used by `npm run backend:local` and `npm run backend:doctor`.
+ * Refuses every request outside the Firebase emulator.
  */
-export const devTools = onRequest({ region: REGION }, async (req, res) => {
+export const devTools = onRequest({ region: REGION, secrets: SHIPPING_SECRETS }, async (req, res) => {
   if (process.env.FUNCTIONS_EMULATOR !== 'true') { res.status(404).send('Not found'); return; }
   clearSettingsCache();
   const job = String(req.query.job || '');
   if (job === 'ping') { const r = await pingDatabase(); res.status(r.ok ? 200 : 503).json(r); return; }
+  if (job === 'shiprocket') { res.json(await checkShiprocket()); return; }
   if (job === 'expire') { res.json({ expired: await expirePendingOrdersNow(Number(req.query.maxAgeMs ?? 30 * 60 * 1000)) }); return; }
   if (job === 'abandoned') { res.json({ sent: await runAbandonedCartRecovery(Number(req.query.now ?? Date.now())) }); return; }
   if (job === 'syncShipments') { res.json(await syncShipmentsNow(Number(req.query.staleMs ?? 0))); return; }
   res.status(400).json({ error: 'unknown job' });
 });
+
+/**
+ * Signs in to Shiprocket (real account or the dummy API) and looks for the pickup address that every shipment uses.
+ * Returns names, cities and PIN codes only: no phone numbers, emails or tokens.
+ */
+async function checkShiprocket() {
+  const sp = getShippingProvider();
+  const dummy = Boolean(process.env.MOCK_SHIPROCKET_BASE);
+  const wanted = { name: cfg(SHIPROCKET_PICKUP_LOCATION), pincode: cfg(SHIPROCKET_PICKUP_PINCODE) || '141008' };
+  if (!sp.configured()) return { configured: false, dummy, pickup: wanted };
+  try {
+    const locations = await sp.pickupLocations();
+    const match = locations.find((l) => l.name === wanted.name);
+    return {
+      configured: true, dummy, signedIn: true, pickup: wanted,
+      found: Boolean(match), pinMatches: match?.pincode === wanted.pincode, active: match?.active ?? false,
+      locations: locations.map((l) => ({ name: l.name, city: l.city, pincode: l.pincode })),
+    };
+  } catch (e) {
+    return { configured: true, dummy, signedIn: false, pickup: wanted, error: String((e as Error)?.message ?? e).slice(0, 300) };
+  }
+}
 
 /** Which credentials this backend uses for Google APIs, as seen from inside the function runtime. */
 function credentialSource() {

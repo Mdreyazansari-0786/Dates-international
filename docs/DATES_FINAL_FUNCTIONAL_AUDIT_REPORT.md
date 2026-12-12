@@ -8,6 +8,8 @@ December 2026. Covers the order-flow repair and the full functional check of the
 
 This is not a claim that the store is ready for real customers: see sections 12–14.
 
+> **Update, 12 December 2026.** On the owner's computer the Spark backend's self-test now passes and a Razorpay **Test Mode** payment went through with the order shown as Paid (owner's report and screenshot). Every automated suite was re-run, and the backend was prepared for the owner's real Shiprocket account. See [Re-audit, 12 December 2026](#re-audit-12-december-2026).
+
 ## Summary
 
 | Acceptance criterion | Result |
@@ -266,3 +268,53 @@ Full list: [PENDING_CREDENTIALS.md](PENDING_CREDENTIALS.md).
 6. Business details (legal name, address, GSTIN, HSN codes, support phone and email), reviewed legal pages, real prices, sizes and stock.
 7. reCAPTCHA Enterprise key for App Check.
 8. Deploy following [DEPLOYMENT.md](DEPLOYMENT.md), then run the manual checklist in [TESTING.md](TESTING.md).
+
+## Re-audit, 12 December 2026
+
+After the owner connected Razorpay Test Mode and created a Shiprocket account.
+
+### What the owner confirmed on their computer
+- `npm run backend:local`: **✓ Self-test passed** against the owner's real Firebase project (screenshot).
+- Razorpay Test Mode: checkout → **Pay online** → Razorpay window → the order shows **Paid** (owner's report). Not observed from here: this environment cannot reach the owner's project or Razorpay.
+
+### Automated results (offline test environment, after the changes below)
+
+| Check | Result |
+| --- | --- |
+| Typecheck (frontend + functions) and production build | PASS |
+| Server and rules tests (`npm test`) | **83 / 83** (81 before, plus 2 new Shiprocket tests) |
+| `e2e:auth` | 10 / 10 |
+| `e2e:admin` | 24 / 24 |
+| `e2e:journey` | 13 / 13 |
+| `e2e:defects` | 22 / 22 |
+| `e2e` (shopping) | 13 / 13 |
+| `e2e:orders` | 23 / 23 |
+| `e2e:shipping` | 6 / 6 |
+| `e2e:extras` | 12 / 12 |
+| `audit:site` | No issues found (79 public pages on phone, tablet and desktop, plus 8 account pages) |
+
+Nothing was found broken.
+
+### Dependency check (`npm audit`)
+- Code that runs on the live site or the server: **0** known problems in the backend and the root scripts.
+- Frontend: 4 reports, all one advisory in `@grpc/grpc-js`, pulled in by the Firebase SDK (`firebase` 12). That package is used only when the SDK runs under Node; the browser build talks to Firestore over HTTPS without it, so the website is not exposed. The fix needs Firebase SDK 13, a major upgrade, so it is left for a planned upgrade rather than done blind.
+- Development tools only (Firebase CLI, test runners): 14 moderate/high reports in the root and 4 in the functions folder. These never ship to visitors.
+
+### Shiprocket: ready for the owner's real account
+Shiprocket shipping (couriers and rates, shipment and AWB, label, pickup, manifest, tracking, cancellation, returns) was already built and tested against the dummy API. Changes made so the real account works from the Spark setup:
+
+| Change | Why |
+| --- | --- |
+| The cached Shiprocket login token is tied to the API address and API user (a hash only) | The token from the dummy API was cached in the owner's real Firestore; after switching to the real account it would have been sent to Shiprocket once and rejected |
+| "AWB not assigned" now shows Shiprocket's reason (`awb_assign_error`), such as a low wallet balance | Before, the admin only saw "no AWB returned" |
+| `npm run backend:local` says which Shiprocket it uses, spots the dummy login left in `.secret.local`, and on start signs in to the real account and checks the pickup address nickname and PIN | A wrong login or nickname now shows at start-up instead of as a failed PIN check or shipment later |
+| `devTools?job=shiprocket` (emulator only): the check behind the line above; returns names, cities and PIN codes only | Used by `backend:local`; refuses requests outside the emulator |
+| `backend:doctor` hints mention the real account | They only described the dummy |
+| Admin order page: buttons in working order **Label → Request pickup → Manifest**, with a one-line hint | Shiprocket builds the manifest from scheduled pickups |
+| The gold "Test setup" bar no longer says "dummy courier" | It would be wrong once the real account is connected |
+| Owner guide: [backend/README.md, Phase 4](../backend/README.md#phase-4-your-real-shiprocket-account) | Step-by-step PowerShell setup, expected messages, fixes |
+
+**Not verified from here:** Shiprocket's API documentation and API could not be reached from this environment, so the request and response fields stay as implemented earlier and are checked on the first real shipment. In particular: the **COD amount** Shiprocket shows for a COD order must equal our order total (Phase 4.6 asks the owner to compare before shipping more COD orders), and the return-pickup fields (see [TESTING.md § Shiprocket](TESTING.md#shiprocket-phase-7-sign-off), check 10).
+
+**Limits on Spark with the real account:** tracking webhooks cannot reach the owner's computer, so tracking is fetched every 3 hours while `backend:local` runs (and by **Refresh tracking**); return pickups are marked *Picked up* / *Received* by hand; shipped and delivered emails need Blaze.
+

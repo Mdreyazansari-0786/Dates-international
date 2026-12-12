@@ -33,7 +33,7 @@ The Spark plan cannot deploy Cloud Functions. So with this setup:
 | Backend (all Cloud Functions) | **Your computer**, with `npm run backend:local` (the Firebase Functions emulator, connected to your real project) |
 | Storefront and admin | Your computer, with `npm run dev` → http://localhost:5173 |
 | Razorpay | The real Razorpay API, in **Test Mode** (no real money) |
-| Shiprocket | A **dummy API** on your computer (port 7072) |
+| Shiprocket | A **dummy API** on your computer (port 7072), or your **real Shiprocket account** once you finish Phase 4 |
 
 So sign-ups, products and orders are stored in your real Firebase project. Checkout, payments and shipping only work on your computer while `npm run backend:local` is running. A gold "Test setup" bar on the site reminds you of this.
 
@@ -45,6 +45,7 @@ So sign-ups, products and orders are stored in your real Firebase project. Check
 | Uploading photos and videos in the admin panel | Cloud Storage needs Blaze on projects created since October 2024 | The demo catalogue uses the photos in `frontend/public/images`. Banner fields accept a pasted image URL. |
 | Background jobs: order emails, sold counts, rating totals, product stock totals, abandoned-cart and low-stock emails | They are database triggers and schedules, which only run on deployed functions | Checkout still checks live stock on the server, so nobody can buy more than you have. Two jobs do run while `backend:local` is open: the 30-minute expiry of unpaid orders (every 10 minutes) and the shipment-status sync (every 3 hours). |
 | Razorpay webhooks | Razorpay cannot reach your computer | Not needed for normal payments: after paying, the site asks the backend to verify the payment with Razorpay. |
+| Shiprocket tracking webhooks (real account) | Shiprocket cannot reach your computer | The backend asks Shiprocket for tracking every 3 hours while `backend:local` runs, and **Refresh tracking** on an order does it at once. For a customer's return pickup, mark it *Picked up* / *Received* yourself in Admin → Returns. |
 | Phone OTP sign-in by real SMS | SMS needs Blaze | Add test phone numbers in the console (Authentication → Sign-in method → Phone). |
 
 ---
@@ -251,7 +252,7 @@ On any product page, enter a PIN code in the delivery check. The dummy answers l
 Admin → **Orders** → open a paid or COD-confirmed order:
 1. **See couriers & rates** → pick a courier.
 2. **Create shipment & AWB** → an AWB number appears on the order.
-3. **Label**, **Manifest** and **Request pickup** succeed against the dummy. The label and manifest links are placeholders: there is no real PDF behind them.
+3. **Label**, **Request pickup** and **Manifest** succeed against the dummy. The label and manifest links are placeholders: there is no real PDF behind them.
 
 ### 3.4 Simulate the courier's tracking updates
 Real Shiprocket sends tracking updates to the backend. With the dummy, you trigger them yourself, using the AWB from step 3.3:
@@ -267,8 +268,102 @@ Expected: the order moves to Shipped, then Out for delivery, then Delivered in t
 ### ✓ Phase 3 is done when
 A paid order goes all the way from **Create shipment & AWB** to **Delivered**, and both the admin panel and the customer's order page show the tracking history.
 
-### Later: a real Shiprocket account
-Create an API user in Shiprocket (Settings → API). Put `SHIPROCKET_EMAIL` and `SHIPROCKET_PASSWORD` in `backend/functions/.secret.local`, and delete the `MOCK_SHIPROCKET_BASE` line. Real tracking webhooks also need a public URL (Blaze). See [docs/CONFIGURATION.md §5](../docs/CONFIGURATION.md#5-shiprocket).
+When you have a Shiprocket account, go on to Phase 4.
+
+---
+
+## Phase 4: Your real Shiprocket account
+
+With this, real couriers collect your parcels and deliver them. It works on the Spark plan: the backend on your computer talks to Shiprocket directly.
+
+- **It costs real money.** Each **Create shipment & AWB** pays the courier charge from your Shiprocket wallet. To test without sending a parcel, cancel the shipment before pickup (**Cancel shipment**). Shiprocket's own rules decide when a cancelled charge returns to the wallet.
+- **Tracking is fetched, not pushed.** Shiprocket's automatic tracking messages (webhooks) cannot reach your computer. The backend asks Shiprocket every 3 hours while `npm run backend:local` is running, and **Refresh tracking** on an order asks at once.
+
+### 4.1 Prepare your account (on the Shiprocket website)
+1. Finish **KYC** (company and identity details). Shiprocket must approve it before you can ship.
+2. **Settings → Pickup Addresses → Add**: your Ludhiana warehouse with PIN **141008**. Verify its phone number with the OTP Shiprocket sends. Write down the address **nickname** exactly as you typed it (for example `Ludhiana Warehouse`).
+3. **Recharge the wallet**. Shipments are paid from it.
+4. **Settings → API → Configure → Create an API User**. Use a **different email** from your main Shiprocket login (Shiprocket requires this), and choose a password. Keep this email and password private: never put them in the frontend, a `VITE_` line, a commit or a chat.
+
+### 4.2 Put the API user on your computer
+Stop the backend first (**Ctrl+C** in its terminal; answer **Y** if it asks). Then open the secrets file:
+```powershell
+notepad backend\functions\.secret.local
+```
+Change these two lines to your API user's email and password, and save:
+```
+SHIPROCKET_EMAIL=your-api-user@example.com
+SHIPROCKET_PASSWORD=your-api-user-password
+```
+No spaces and no quotes. Leave the other lines as they are.
+
+### 4.3 Switch from the dummy to your real account
+Open your backend settings (use your real project id in the file name):
+```powershell
+notepad backend\functions\.env.your-project-id
+```
+1. Delete this line (or put `#` at its start):
+   ```
+   MOCK_SHIPROCKET_BASE=http://127.0.0.1:7072
+   ```
+2. Make these two lines match your pickup address in Shiprocket exactly (step 4.1.2), then save:
+   ```
+   SHIPROCKET_PICKUP_LOCATION=Ludhiana Warehouse
+   SHIPROCKET_PICKUP_PINCODE=141008
+   ```
+
+### 4.4 Restart and read the Shiprocket lines
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\dates-keys\dates-service-account.json"
+npm run backend:local
+```
+Near the top:
+```
+✓ Shiprocket: real account, API user your-api-user@example.com (password not shown). Pickup address: "Ludhiana Warehouse", PIN 141008
+```
+After `✓ Self-test passed`, the backend signs in to Shiprocket once:
+```
+✓ Shiprocket: signed in to your real account. Pickup address "Ludhiana Warehouse" (PIN 141008) found.
+```
+
+| You see instead | Do this |
+| --- | --- |
+| `! Shiprocket: real account selected, but … still has the dummy login` | Step 4.2: the email and password are still the placeholders. |
+| `✖ Shiprocket: sign-in failed: …` | Use the **API user** from step 4.1.4, not your main Shiprocket login. Check for spaces, then restart. |
+| `✖ Shiprocket: signed in, but there is no pickup address named …` | The line lists your real pickup addresses. Copy the nickname exactly into `SHIPROCKET_PICKUP_LOCATION` (step 4.3) and restart. |
+| `(Shiprocket does not mark it active …)` | Verify the pickup address's phone number in Shiprocket. |
+| `✓ Shiprocket: dummy API at …` | The `MOCK_SHIPROCKET_BASE` line is still there (step 4.3). |
+
+Then, on the site: **Admin → Settings → Check Shiprocket setup** should say **✓ Signed in. Pickup "…" found at PIN 141008.**
+
+### 4.5 PIN-code check
+On any product page, enter a PIN code (for example `110001`, `400001`, or a Ludhiana PIN such as `141001`). You now see real couriers and delivery days. The dummy's special test PIN codes (`97…`, `98…`, `99…`) no longer apply.
+
+### 4.6 Ship an order
+Admin → **Orders** → open an order that is **Paid** or **COD confirmed**:
+1. **See couriers & rates**: real couriers with their charge and delivery days. The suggested one is preselected.
+2. **Create shipment & AWB**: the courier charge is taken from your wallet and an AWB number appears. The order moves to *Processing*.
+3. **Label**: a PDF opens. Print it and stick it on the parcel.
+4. **Request pickup**: the courier is booked to collect the parcel.
+5. **Manifest**: a PDF opens. Hand it to the courier with the parcel.
+
+For your **first Cash on Delivery shipment**, open the same order in the Shiprocket panel and check that the **COD amount** equals the order total on our site. If it does not, stop and report it before shipping more COD orders.
+
+To test without sending anything: after step 2, press **Cancel shipment**.
+
+### 4.7 Tracking and returns
+- Tracking updates the order by itself: *Shipped → Out for delivery → Delivered* (every 3 hours while the backend runs, or press **Refresh tracking**). The customer sees the same on **My orders → the order**.
+- Returns: Admin → **Returns** → approve → **Book courier pickup** creates a reverse pickup in Shiprocket. Its tracking does not reach your computer, so when the parcel is back, set the return to **Received** yourself (this restocks the items) and refund.
+- Order emails (shipped, delivered) are background jobs, which need Blaze (see the limits at the top).
+
+### ✓ Phase 4 is done when
+- The backend shows `✓ Shiprocket: signed in to your real account`, and **Check Shiprocket setup** passes.
+- The PIN-code check shows real couriers.
+- One shipment gets an AWB and a label PDF (cancel it if you are not sending it).
+
+To go back to the dummy at any time, put the `MOCK_SHIPROCKET_BASE` line back and restart the backend.
+
+After you upgrade to Blaze, add the tracking webhook too ([docs/CONFIGURATION.md §5](../docs/CONFIGURATION.md#5-shiprocket)).
 
 ---
 
@@ -305,6 +400,8 @@ After a `git pull`, also run `npm run deploy:rules` once: new database indexes a
 | Port 5001 or 7072 already in use | Another backend or `npm run mocks` is still running: close that terminal. |
 | `auth/unauthorized-domain` | Authentication → Settings → Authorised domains: add the domain you are using. |
 | Admin photo upload fails | Cloud Storage needs Blaze (see the limits above). |
+| Shiprocket: "AWB not assigned: …" | Read the reason after the colon. Usually the wallet balance is too low (recharge it), KYC is not approved yet, or the courier does not serve that PIN code: try another courier in **See couriers & rates**. |
+| PIN check says "We could not check this PIN code right now" with the real account | Restart the backend and read its `Shiprocket:` lines (Phase 4.4). |
 
 ## Going live
 

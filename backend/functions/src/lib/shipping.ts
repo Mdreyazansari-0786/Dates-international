@@ -1,5 +1,6 @@
 // Logistics provider abstraction + Shiprocket implementation.
 // Add another carrier by implementing ShippingProvider and returning it from getShippingProvider().
+import { createHash } from 'node:crypto';
 import { cfg, db, SHIPROCKET_EMAIL, SHIPROCKET_PASSWORD, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE } from './core';
 import type { Order } from '../../../../shared';
 
@@ -51,11 +52,14 @@ const SR = process.env.FUNCTIONS_EMULATOR === 'true' && process.env.MOCK_SHIPROC
 const OUTBOUND_TIMEOUT_MS = 20_000;
 
 async function shiprocketToken(): Promise<string> {
-  // Tokens are valid for 10 days; cache in Firestore for 9 days.
+  // Tokens are valid for 10 days; cache in Firestore for 9 days. The cache belongs to one API address and one API user,
+  // so switching from the dummy API to the real account (or to another API user) logs in again instead of sending the
+  // old token. Only a hash is stored, never the email.
   const ref = db.doc('system/shiprocketToken');
+  const account = createHash('sha256').update(`${SR}\n${cfg(SHIPROCKET_EMAIL)}`).digest('hex').slice(0, 32);
   const snap = await ref.get();
-  const d = snap.data() as { token: string; expiresAt: number } | undefined;
-  if (d && d.expiresAt > Date.now()) return d.token;
+  const d = snap.data() as { token: string; expiresAt: number; account?: string } | undefined;
+  if (d && d.expiresAt > Date.now() && d.account === account) return d.token;
   const res = await fetch(`${SR}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,7 +68,7 @@ async function shiprocketToken(): Promise<string> {
   });
   const json = (await res.json().catch(() => ({}))) as { token?: string; message?: string };
   if (!res.ok || !json.token) throw new Error(`Shiprocket login failed: ${json.message || res.status}`);
-  await ref.set({ token: json.token, expiresAt: Date.now() + 9 * 24 * 3600 * 1000 });
+  await ref.set({ token: json.token, expiresAt: Date.now() + 9 * 24 * 3600 * 1000, account });
   return json.token;
 }
 
@@ -218,10 +222,11 @@ export const shiprocket: ShippingProvider = {
   },
 
   async assignAwb(shipmentId, courierId, isReturn) {
-    type R = { awb_assign_status?: number; response?: { data?: { awb_code?: string; courier_name?: string; courier_company_id?: number } }; message?: string };
+    type R = { awb_assign_status?: number; response?: { data?: { awb_code?: string; courier_name?: string; courier_company_id?: number; awb_assign_error?: string } }; message?: string };
     const r = await sr<R>('POST', '/courier/assign/awb', { shipment_id: shipmentId, ...(courierId ? { courier_id: courierId } : {}), ...(isReturn ? { is_return: 1 } : {}) });
     const d = r.response?.data;
-    if (!d?.awb_code) throw new Error(`AWB not assigned: ${r.message || 'no AWB returned'}`);
+    // Shiprocket puts the reason (for example a low wallet balance) in response.data.awb_assign_error.
+    if (!d?.awb_code) throw new Error(`AWB not assigned: ${d?.awb_assign_error || r.message || 'no AWB returned'}`);
     return { awb: d.awb_code, courierName: d.courier_name || '', courierId: d.courier_company_id ?? null };
   },
 

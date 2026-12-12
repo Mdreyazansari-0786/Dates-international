@@ -83,13 +83,14 @@ export default function OrderAdmin() {
               <div className="space-y-3 text-[14px]">
                 <p>{shipment?.courierName ?? order.shipment?.courierName} · AWB <strong>{shipment?.awb ?? order.shipment?.awb}</strong> · {shipment?.lastStatus ?? shipment?.status ?? order.shipment?.status}</p>
                 <div className="flex flex-wrap gap-2">
-                  {(['label', 'manifest', 'pickup', 'track'] as const).map((a) => (
+                  {(['label', 'pickup', 'manifest', 'track'] as const).map((a) => (
                     <button key={a} type="button" className={btnGhost} disabled={Boolean(busy)} onClick={() => void run(a, async () => { const r = await adminApi.shipmentAction({ orderId: order.id, action: a }); if (r.url) window.open(r.url, '_blank', 'noopener'); return r; }, a === 'track' ? 'Tracking refreshed' : `${a[0].toUpperCase()}${a.slice(1)} done`)}>
                       {a === 'label' ? 'Label' : a === 'manifest' ? 'Manifest' : a === 'pickup' ? 'Request pickup' : 'Refresh tracking'}
                     </button>
                   ))}
                   <button type="button" className={btnDanger} disabled={Boolean(busy)} onClick={() => { if (confirm('Cancel this shipment with the courier?')) void run('cancel', () => adminApi.shipmentAction({ orderId: order.id, action: 'cancel' }), 'Shipment cancelled'); }}>Cancel shipment</button>
                 </div>
+                <p className="text-[12px] text-smoke">Print the label and stick it on the parcel, request the pickup, then download the manifest and hand it to the courier with the parcel. Tracking updates arrive by themselves; Refresh tracking fetches the latest now.</p>
                 {shipment?.events && shipment.events.length > 0 && <ol className="max-h-56 space-y-1 overflow-y-auto border-l border-line pl-3 text-[12px]">{shipment.events.map((e, i) => <li key={i}>{formatDate(e.at, true)} · <strong>{e.status}</strong>{e.location ? ` · ${e.location}` : ''}</li>)}</ol>}
               </div>
             ) : canShip ? (

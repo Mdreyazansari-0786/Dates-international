@@ -59,6 +59,8 @@ For the emulator, `backend/functions/.secret.local` holds **fake** values that o
 4. Run [TESTING.md § Razorpay test mode](TESTING.md#razorpay-test-mode-phase-6-sign-off) in test mode, then switch to live keys.
 
 ## 5. Shiprocket
+On the Spark plan (backend on your computer), follow [backend/README.md, Phase 4](../backend/README.md#phase-4-your-real-shiprocket-account) instead: the login goes in `backend/functions/.secret.local` and there is no webhook.
+
 1. Create an **API user** (Settings → API → Configure → Create API user). It must be a different email from the main login. Set `SHIPROCKET_EMAIL` / `SHIPROCKET_PASSWORD` secrets. The server exchanges them for a token and caches it.
 2. Settings → Pickup addresses: add the Ludhiana warehouse (PIN **141008**) and verify its phone number. Use its **nickname** as `SHIPROCKET_PICKUP_LOCATION` (default `Ludhiana Warehouse`). Then Admin → Settings → **Check Shiprocket setup** confirms the login works and the address exists with PIN 141008.
 3. Settings → API → Webhooks: URL `https://asia-south1-<project-id>.cloudfunctions.net/courierWebhook`. Set the token to a random string and store it as `SHIPROCKET_WEBHOOK_TOKEN` (sent in the `x-api-key` header).

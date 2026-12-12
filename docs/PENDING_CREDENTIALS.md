@@ -7,10 +7,10 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 1 | Firebase project on the **Blaze** plan (region asia-south1) | Everything in production | `firebase use`, `frontend/.env.local` | ⏳ Pending |
 | 2 | Firebase web app config | Storefront connecting to the project | `frontend/.env.local` (`VITE_FIREBASE_*`) | ⏳ Pending |
 | 3 | Auth providers enabled: Email, Google, Phone; authorised domain | Sign-in | Firebase console | ⏳ Pending |
-| 4 | Razorpay **test** key id + secret | Test-mode payments — **blocks Phase 6 sign-off** ([TESTING.md](TESTING.md#razorpay-test-mode-phase-6-sign-off)) | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | ⏳ Pending |
+| 4 | Razorpay **test** key id + secret | Test-mode payments — **blocks Phase 6 sign-off** ([TESTING.md](TESTING.md#razorpay-test-mode-phase-6-sign-off)) | `RAZORPAY_KEY_ID` param, `RAZORPAY_KEY_SECRET` secret | 🟡 Test keys set on the owner's computer; the owner reports a successful test payment (order shown as Paid) on the Spark setup, 12 Dec 2026. Webhook cases 4–5 still need a deployed backend |
 | 5 | Razorpay webhook secret (test, later live) | Reliable payment confirmation and refunds | `RAZORPAY_WEBHOOK_SECRET` secret | ⏳ Pending |
 | 6 | Razorpay **live** keys (after KYC) | Real payments | same as 4–5 | ⏳ Pending |
-| 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup — **blocks Phase 7 sign-off** ([TESTING.md](TESTING.md#shiprocket-phase-7-sign-off)) | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets | ⏳ Pending |
+| 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup — **blocks Phase 7 sign-off** ([TESTING.md](TESTING.md#shiprocket-phase-7-sign-off)) | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets (Spark: `backend/functions/.secret.local`, [backend/README.md Phase 4](../backend/README.md#phase-4-your-real-shiprocket-account)) | 🟡 Account created by the owner; API user and first real shipment still to do |
 | 8 | Shiprocket pickup address nickname for the Ludhiana 141008 warehouse | Shipment creation | `SHIPROCKET_PICKUP_LOCATION` param | ⏳ Pending (default `Ludhiana Warehouse` must match exactly) |
 | 9 | Shiprocket webhook token | Tracking updates (webhook URL ends in `/courierWebhook`) | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
 | 10 | Email provider (Resend) API key + verified sending domain | Customer and admin emails | `EMAIL_API_KEY` secret, `EMAIL_PROVIDER=resend`, `EMAIL_FROM` | ⏳ Pending (emails are logged, not sent) |

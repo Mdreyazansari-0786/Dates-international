@@ -9,7 +9,8 @@
 //     at http://127.0.0.1:5001. Spark cannot deploy functions; the frontend calls them here when
 //     frontend/.env.local has VITE_LOCAL_BACKEND=true.
 //   - Razorpay: the real Razorpay API in Test Mode (rzp_test_ keys only; this script refuses live keys).
-//   - Shiprocket: the dummy API from backend/scripts/mock-gateways.mjs on http://127.0.0.1:7072.
+//   - Shiprocket: the dummy API from backend/scripts/mock-gateways.mjs on http://127.0.0.1:7072, or your real account
+//     once MOCK_SHIPROCKET_BASE is removed from backend/functions/.env.<project-id> (tracking is then polled, not pushed).
 //
 // Limits of this setup (see backend/README.md): Firestore triggers and scheduled jobs do not run, file uploads
 // need Cloud Storage (Blaze plan), and checkout only works on this computer while this script is running.
@@ -58,8 +59,7 @@ if (keyId.startsWith('rzp_live_')) fail(`${rel(envFile)} has a LIVE Razorpay key
 if (!keyId.startsWith('rzp_test_') || keyId === 'rzp_test_emulator') warn(`RAZORPAY_KEY_ID in ${rel(envFile)} is not a Razorpay Test Mode key yet. Prepaid checkout will be unavailable until you add it (Cash on Delivery still works if enabled).`);
 else ok(`Razorpay: Test Mode key ${keyId.slice(0, 13)}…`);
 const shiprocketDummy = Boolean(params.MOCK_SHIPROCKET_BASE);
-if (shiprocketDummy) ok(`Shiprocket: dummy API at ${params.MOCK_SHIPROCKET_BASE}`);
-else warn('MOCK_SHIPROCKET_BASE is not set, so shipping calls would go to the real Shiprocket API with the SHIPROCKET_* secrets.');
+if (shiprocketDummy) ok(`Shiprocket: dummy API at ${params.MOCK_SHIPROCKET_BASE} (no real couriers; remove that line from ${rel(envFile)} to use your real account)`);
 
 // 3. Secrets (never committed): backend/functions/.secret.local
 const secretsFile = path.join(functionsDir, '.secret.local');
@@ -68,6 +68,17 @@ if (!secrets) fail(`Missing ${rel(secretsFile)}. Run \`npm run setup\`, then put
 if (!secrets.RAZORPAY_KEY_SECRET || secrets.RAZORPAY_KEY_SECRET === 'emulator_key_secret') {
   if (keyId.startsWith('rzp_test_') && keyId !== 'rzp_test_emulator') warn(`RAZORPAY_KEY_SECRET in ${rel(secretsFile)} is still the placeholder. Razorpay will reject payments until you paste your Test Mode key secret there (in the file, never in chat or in the frontend).`);
 } else ok(`Razorpay key secret: set in ${rel(secretsFile)} (value not shown)`);
+
+// Real Shiprocket: the API user's login goes in .secret.local (the dummy accepts the placeholder values).
+const DUMMY_SR_EMAIL = 'mock@dates.example';
+const realShiprocket = !shiprocketDummy;
+if (realShiprocket) {
+  const srEmail = secrets.SHIPROCKET_EMAIL ?? '';
+  const srPass = secrets.SHIPROCKET_PASSWORD ?? '';
+  if (!srEmail || !srPass) warn(`Shiprocket: real account selected, but SHIPROCKET_EMAIL or SHIPROCKET_PASSWORD is empty in ${rel(secretsFile)}. The PIN-code check and shipments stay off until you add your API user's login there.`);
+  else if (srEmail === DUMMY_SR_EMAIL || srPass === 'mock-password') warn(`Shiprocket: real account selected, but ${rel(secretsFile)} still has the dummy login (${DUMMY_SR_EMAIL}). Put your Shiprocket API user's email and password there (backend/README.md, Phase 4).`);
+  else ok(`Shiprocket: real account, API user ${srEmail} (password not shown). Pickup address: "${params.SHIPROCKET_PICKUP_LOCATION || 'Ludhiana Warehouse'}", PIN ${params.SHIPROCKET_PICKUP_PINCODE || '141008'}`);
+}
 
 // 4. Google credentials for the functions to reach your Firestore and Auth
 const gac = process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -171,6 +182,7 @@ async function selfTest() {
       console.log('  Checkout, payments, shipping and the admin Dashboard can use it. Keep this terminal open.');
       console.log('  Scheduled jobs run from here as on the live site: unpaid online orders are cancelled 30 minutes after they were placed (checked every 10 minutes) and courier tracking is refreshed every 3 hours.\n');
       startScheduledJobs();
+      if (realShiprocket) await shiprocketCheck();
     } else {
       console.log(`\n✖ Self-test FAILED: the backend cannot use your Firestore (credentials: ${who}).`);
       console.log(`  ${r.error}`);
@@ -182,6 +194,33 @@ async function selfTest() {
   if (loadError) { explainLoadError(); return; }
   console.log('\n✖ Self-test FAILED: the backend\'s functions did not load within 4 minutes, so checkout and the admin Dashboard will fail ("internal [0]").');
   console.log('  Scroll up in this terminal to the first red line (often "Failed to load function definition from source") and send a screenshot of it and the lines around it.\n');
+}
+
+// Real Shiprocket account: sign in once and confirm the pickup address, so a wrong login or nickname shows up now
+// rather than as a failed PIN-code check or shipment later.
+async function shiprocketCheck() {
+  let r;
+  try {
+    const res = await fetch(`http://127.0.0.1:5001/${projectId}/asia-south1/devTools?job=shiprocket`, { signal: AbortSignal.timeout(60_000) });
+    r = await res.json();
+  } catch (e) {
+    console.log(`! Shiprocket check did not run: ${e?.message ?? e}\n`);
+    return;
+  }
+  const where = `"${r.pickup?.name}" (PIN ${r.pickup?.pincode})`;
+  if (!r.configured) console.log('! Shiprocket: no login in backend/functions/.secret.local, so the PIN-code check and shipments are off.\n');
+  else if (!r.signedIn) {
+    console.log(`✖ Shiprocket: sign-in failed: ${r.error}`);
+    console.log('  → Use the API user from Shiprocket → Settings → API (its own email, not your main Shiprocket login) in backend/functions/.secret.local, then restart.\n');
+  } else if (r.found && r.pinMatches) {
+    console.log(`✓ Shiprocket: signed in to your real account. Pickup address ${where} found${r.active ? '' : ' (Shiprocket does not mark it active: if shipments fail, verify its phone number in Shiprocket)'}.`);
+    console.log('  Tracking updates cannot reach this computer, so they are fetched every 3 hours while this runs (or press "Refresh tracking" on an order).\n');
+  } else {
+    const names = (r.locations ?? []).map((l) => `"${l.name}" (${l.city} ${l.pincode})`).join(', ') || 'none';
+    console.log(`✖ Shiprocket: signed in, but ${r.found ? `pickup ${where} has a different PIN code in Shiprocket` : `there is no pickup address named "${r.pickup?.name}"`}.`);
+    console.log(`  Your pickup addresses in Shiprocket: ${names}.`);
+    console.log(`  → Set SHIPROCKET_PICKUP_LOCATION (exact nickname) and SHIPROCKET_PICKUP_PINCODE in backend/functions/.env.${projectId}, then restart.\n`);
+  }
 }
 
 // Scheduled functions do not run in the emulator. Run the two the store relies on, on the production schedule.

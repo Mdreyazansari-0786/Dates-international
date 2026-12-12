@@ -141,8 +141,12 @@ async function main() {
     const result = s.json?.result;
     if (s.ok && s.status === 200 && result) {
       if (result.configured && result.serviceable) pass('Courier check for PIN 110001', `${result.couriers?.length ?? 0} courier(s) in ${s.ms} ms`);
-      else if (!result.configured) fail('Courier check for PIN 110001', 'shipping is not configured', 'Put dummy SHIPROCKET_EMAIL / SHIPROCKET_PASSWORD values in backend/functions/.secret.local (npm run setup creates them), then restart npm run backend:local.');
-      else fail('Courier check for PIN 110001', result.message || 'not serviceable', 'Look at the backend terminal for a warning about the serviceability check.');
+      else if (!result.configured) fail('Courier check for PIN 110001', 'shipping is not configured', be?.MOCK_SHIPROCKET_BASE
+        ? 'Put dummy SHIPROCKET_EMAIL / SHIPROCKET_PASSWORD values in backend/functions/.secret.local (npm run setup creates them), then restart npm run backend:local.'
+        : 'Put your Shiprocket API user\'s email and password in backend/functions/.secret.local (backend/README.md, Phase 4), then restart npm run backend:local.');
+      else fail('Courier check for PIN 110001', result.message || 'not serviceable', be?.MOCK_SHIPROCKET_BASE
+        ? 'Look at the backend terminal for a warning about the serviceability check.'
+        : 'Restart npm run backend:local and read its "Shiprocket:" line: it says whether the sign-in or the pickup address is the problem. Also check your Shiprocket KYC is approved.');
     } else fail('Courier check for PIN 110001', s.ok ? `HTTP ${s.status}: ${s.text.slice(0, 200)}` : s.error, s.ok ? 'Look at the backend terminal for a red error.' : 'The function did not answer: see the database check above and the backend terminal.');
   }
 
