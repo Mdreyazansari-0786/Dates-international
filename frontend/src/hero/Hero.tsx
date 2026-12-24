@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router';
 import { effectivePrice, formatINR, type Product } from '@shared';
-import { HERO_SLIDES, HERO_SLIDE_MS, HERO_TAGLINE, type HeroSlide } from '@/config/heroSlides';
+import { HERO_SLIDE_MS, HERO_TAGLINE } from '@/config/heroSlides';
+import { heroSlides, useHomeCampaigns, type HeroSlide } from '@/lib/campaigns';
 import { getProductsBySlugs } from '@/lib/catalog';
 import { finePointer, reducedMotion } from '@/lib/prefs';
 import { IconArrow, IconChevron } from '@/components/Icons';
@@ -9,7 +10,7 @@ import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { cx } from '@/lib/util';
 
 /**
- * Homepage hero: five DATES campaigns (config/heroSlides.ts), each a full-height spread of two on-model photos of real
+ * Homepage hero: the DATES campaigns (built in: config/heroSlides.ts; edited in Admin → Settings), each a full-height spread of two on-model photos of real
  * catalogue garments. Desktop: copy on the left (about a third), the photo spread on the right (about two thirds of the
  * hero, edge to edge). Tablet: the two photos side by side, copy below. Phone: the first photo, copy below. The copy
  * never sits on a photo, so it never covers a face or a garment.
@@ -28,21 +29,33 @@ import { cx } from '@/lib/util';
  * - every campaign's copy sits in the same grid cell, so the hero never changes height (no layout shift); hidden
  *   campaigns are inert and aria-hidden, and the change is announced politely only while it is paused
  * - "In this look" reads the garments from the live catalogue: current name and price, linked to the product page
+ * - one campaign only: no controls and no autoplay
+ *
+ * Until the store settings say which campaigns to show (see useHomeCampaigns), the hero keeps its exact size with the
+ * photos and copy hidden, so the old campaign is never shown and swapped, and nothing below it moves.
  */
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function Hero() {
-  const slides = HERO_SLIDES;
+  const { ready, campaigns } = useHomeCampaigns();
+  const slides = useMemo(() => heroSlides(campaigns), [campaigns]);
+  // a new set of campaigns (e.g. the admin changed them since this visitor's last visit) starts the carousel afresh
+  const key = useMemo(() => `${ready ? 'on' : 'wait'}:${JSON.stringify(slides)}`, [ready, slides]);
+  return <HeroCarousel key={key} slides={slides} pending={!ready} />;
+}
+
+function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boolean }) {
   const n = slides.length;
+  const many = n > 1;
   const [index, setIndex] = useState(0);
   const [prev, setPrev] = useState(-1);
   const [dir, setDir] = useState<1 | -1>(1);
   const [still] = useState(() => reducedMotion());
-  const [playing, setPlaying] = useState(() => !reducedMotion());
+  const [playing, setPlaying] = useState(() => !reducedMotion() && many);
   const [hover, setHover] = useState(false);
   const [focusIn, setFocusIn] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const running = playing && !hover && !focusIn && !hidden;
+  const running = playing && !hover && !focusIn && !hidden && !pending;
 
   const current = useRef(0);
   const dirRef = useRef<1 | -1>(1);
@@ -86,13 +99,15 @@ export function Hero() {
   const [products, setProducts] = useState<Map<string, Product> | null>(null);
   useEffect(() => {
     let live = true;
+    const slugs = [...new Set(slides.flatMap((s) => s.looks.map((l) => l.slug)).filter(Boolean))];
+    if (pending || !slugs.length) return;
     const t = window.setTimeout(() => {
-      getProductsBySlugs(slides.flatMap((s) => s.looks.map((l) => l.slug)))
+      getProductsBySlugs(slugs)
         .then((list) => { if (live) setProducts(new Map(list.map((p) => [p.slug, p]))); })
         .catch(() => { if (live) setProducts(new Map()); });
     }, 300);
     return () => { live = false; window.clearTimeout(t); };
-  }, [slides]);
+  }, [slides, pending]);
 
   // Only the first campaign's photos are in the page at load; the other four join once the page is idle (or as soon as
   // the visitor changes campaign), so the first photo is not competing with eight hidden ones for the network and CPU.
@@ -154,6 +169,7 @@ export function Hero() {
       ref={section}
       aria-roledescription="carousel"
       aria-label="DATES campaigns"
+      aria-busy={pending || undefined}
       data-dir={dir}
       className="hero-c bg-lux-beige relative overflow-hidden pt-[72px] text-ink"
       style={{ '--d': dir } as CSSProperties}
@@ -181,7 +197,7 @@ export function Hero() {
                       const look = s.looks[p];
                       return (
                         <div key={s.id} className="hs-img absolute inset-0" data-state={state(i)} aria-hidden={i !== index} style={{ '--p': p } as CSSProperties}>
-                          {(allPhotos || i === index) && (
+                          {!pending && (allPhotos || i === index) && (
                             // the second photo is lazy: on phones its panel is hidden, and hidden lazy images are never downloaded
                             <ResponsiveImage src={look.image.src} alt={i === index ? look.image.alt : ''} priority={i === 0 && p === 0}
                               width={864} height={1080}
@@ -194,7 +210,7 @@ export function Hero() {
                   </div>
                 </div>
                 {/* campaign number in the photo's top corner, away from faces and garments */}
-                {p === 1 && (
+                {p === 1 && many && !pending && (
                   <span aria-hidden key={slide.id} className="hs-worn pointer-events-none absolute right-4 top-4 text-[11px] font-semibold tabular-nums tracking-[0.3em] text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]">
                     {slide.number} / {pad(n)}
                   </span>
@@ -210,7 +226,7 @@ export function Hero() {
           <img aria-hidden src="/brand/dates-badge-512.webp" alt="" width={512} height={512} decoding="async"
             className="hero-depth-near pointer-events-none absolute -left-52 top-1/2 hidden w-[460px] -translate-y-1/2 select-none opacity-[0.035] lg:block" />
 
-          <div className="relative grid lg:my-auto">
+          <div className={cx('relative grid lg:my-auto', pending && 'invisible')}>
             {slides.map((s, i) => {
               const on = i === index;
               const words = s.headline.split(/\s+/);
@@ -221,7 +237,9 @@ export function Hero() {
                   <p className="hs-in flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-bronze" style={{ '--i': 0 } as CSSProperties}>
                     <span className="tabular-nums">{s.number}</span><span aria-hidden className="h-px w-8 bg-champagne" />{s.collection}
                   </p>
-                  <h2 className="hero-head mt-4 text-[clamp(36px,10vw,52px)] lg:mt-5 lg:text-[clamp(34px,3.4vw,60px)]">
+                  <h2 className={cx('hero-head mt-4 lg:mt-5', s.headline.length > 30
+                    ? 'text-[clamp(30px,8.4vw,44px)] lg:text-[clamp(30px,2.7vw,48px)]' // a longer headline (edited in admin) is set smaller
+                    : 'text-[clamp(36px,10vw,52px)] lg:text-[clamp(34px,3.4vw,60px)]')}>
                     {words.map((w, wi) => (
                       <span key={wi} className="inline-block overflow-hidden pb-[0.06em] align-bottom">
                         <span className="hs-word inline-block" style={{ '--i': wi } as CSSProperties}>{w}{wi < words.length - 1 ? '\u00a0' : ''}</span>
@@ -247,7 +265,7 @@ export function Hero() {
           </div>
 
           {/* Controls */}
-          <div className="relative flex items-center gap-2 sm:gap-3">
+          {many && <div className={cx('relative flex items-center gap-2 sm:gap-3', pending && 'invisible')}>
             <button type="button" onClick={back} aria-label="Previous campaign" className="hs-ctl"><IconChevron dir="left" size={18} /></button>
             <ol className="flex items-center" aria-label="Choose a campaign">
               {slides.map((s, i) => (
@@ -271,12 +289,12 @@ export function Hero() {
                 ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
                 : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7L8 5Z" /></svg>}
             </button>
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* announced only while paused (a moving carousel that talks over the page is worse than silence) */}
-      <p className="sr-only" aria-live={running ? 'off' : 'polite'} aria-atomic="true">{`Campaign ${index + 1} of ${n}: ${slide.collection}. ${slide.headline}`}</p>
+      {many && !pending && <p className="sr-only" aria-live={running ? 'off' : 'polite'} aria-atomic="true">{`Campaign ${index + 1} of ${n}: ${slide.collection}. ${slide.headline}`}</p>}
     </section>
   );
 }
@@ -284,14 +302,19 @@ export function Hero() {
 /** The garments in the spread, read from the catalogue: name and current price, linked to the product page. Until the
  *  catalogue answers (or if a product is no longer published) it shows the name only, linked to a catalogue search. */
 function InThisLook({ slide, products }: { slide: HeroSlide; products: Map<string, Product> | null }) {
+  // a photo without a named garment is left out, and a garment named on both photos is listed once
+  const looks = slide.looks.map((l, i) => ({ l, i })).filter(({ l }) => l.slug || l.name)
+    .filter(({ l, i }, _, all) => all.findIndex((x) => (x.l.slug || x.l.name) === (l.slug || l.name)) === all.findIndex((x) => x.i === i));
+  if (!looks.length) return null;
+  // phones show photo 1 only: if only photo 2 names a garment, the list is for larger screens too
   return (
-    <div className="hs-in mt-6 lg:mt-8" style={{ '--i': 5 } as CSSProperties}>
+    <div className={cx('hs-in mt-6 lg:mt-8', looks.every(({ i }) => i === 1) && 'hidden md:block')} style={{ '--i': 5 } as CSSProperties}>
       <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-smoke">In this look</p>
       <ul className="mt-2 grid gap-1 text-[13px]">
-        {slide.looks.map((l, i) => {
-          const p = products?.get(l.slug);
+        {looks.map(({ l, i }) => {
+          const p = l.slug ? products?.get(l.slug) : undefined;
           return (
-            <li key={l.slug} className={cx(i === 1 && 'hidden md:block')}>
+            <li key={i} className={cx(i === 1 && 'hidden md:block')}>
               <Link to={p ? `/product/${p.slug}` : `/search?q=${encodeURIComponent(l.name)}`} className="inline-flex min-h-6 items-center gap-2">
                 <span className="hover-line font-medium">{p?.name ?? l.name}</span>
                 {p && <span className="tabular-nums text-smoke">{formatINR(effectivePrice(p))}</span>}

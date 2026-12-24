@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
-import { DEFAULT_SETTINGS, type SiteSettings } from '@shared';
+import { DEFAULT_SETTINGS, type HomeCampaigns, type SiteSettings } from '@shared';
 import { db, errorMessage } from '@/lib/firebase';
 import { clearCatalogCache } from '@/lib/catalog';
 import { useAuth } from '@/context/Auth';
@@ -9,9 +9,9 @@ import { formatDate } from '@/lib/util';
 import { adminApi, type ShippingSetup } from './adminApi';
 import { ImageUploadField } from './ImageUpload';
 import { AdminPage, Field, Panel, Table, Td, btn, btnDanger, btnGhost, inputCls, toPaise, toRupees } from './ui';
-import { HERO_SLIDES } from '@/config/heroSlides';
+import { isBuiltIn, mergeCampaigns } from '@/lib/campaigns';
+import { CampaignsPanel, campaignProblem } from './CampaignEditor';
 import { InvoiceSettingsPanel } from './InvoiceSettings';
-import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 type MoneyKey = 'freeShippingThreshold' | 'standardShipping' | 'expressShipping' | 'codFee' | 'codMaxOrderValue';
 const MONEY: [MoneyKey, string, string?][] = [
@@ -28,6 +28,8 @@ export default function Settings() {
   const [s, setS] = useState<SiteSettings | null>(null);
   const [money, setMoney] = useState<Record<MoneyKey, string>>({} as Record<MoneyKey, string>);
   const [saving, setSaving] = useState(false);
+  const [campaigns, setCampaigns] = useState<HomeCampaigns | null>(null);
+  const [openCampaign, setOpenCampaign] = useState<string | null>(null);
 
   useEffect(() => {
     getDoc(doc(db, 'settings', 'site')).then((snap) => {
@@ -35,11 +37,12 @@ export default function Settings() {
       d.hero = { ...DEFAULT_SETTINGS.hero, ...d.hero }; d.promo = { ...DEFAULT_SETTINGS.promo, ...d.promo };
       d.seasonal = { ...DEFAULT_SETTINGS.seasonal, ...d.seasonal }; d.seo = { ...DEFAULT_SETTINGS.seo, ...d.seo }; d.social = { ...DEFAULT_SETTINGS.social, ...d.social };
       setS(d);
+      setCampaigns(mergeCampaigns(d.campaigns));
       setMoney(Object.fromEntries(MONEY.map(([k]) => [k, toRupees(d[k])])) as Record<MoneyKey, string>);
     }).catch((e) => toast(errorMessage(e), 'error'));
   }, [toast]);
 
-  if (!s) return <AdminPage title="Store settings"><p className="text-smoke">Loading…</p></AdminPage>;
+  if (!s || !campaigns) return <AdminPage title="Store settings"><p className="text-smoke">Loading…</p></AdminPage>;
   const set = <K extends keyof SiteSettings>(k: K, v: SiteSettings[K]) => setS({ ...s, [k]: v });
   const sub = <K extends 'hero' | 'promo' | 'seasonal' | 'seo'>(k: K, f: keyof SiteSettings[K], v: string | boolean) => setS({ ...s, [k]: { ...s[k], [f]: v } });
   const text = (k: 'hero' | 'promo' | 'seasonal' | 'seo', f: string, label: string, area = false): ReactNode => {
@@ -62,9 +65,14 @@ export default function Settings() {
     if (next.analyticsId && !/^G-[A-Z0-9]{4,20}$/.test(next.analyticsId)) return toast('The Google Analytics ID looks like G-XXXXXXXXXX.', 'error');
     if (next.returnWindowDays < 0 || next.returnWindowDays > 90) return toast('Return window must be 0–90 days.', 'error');
     if (next.abandonedCartMinutes < 30) return toast('Abandoned-cart delay must be at least 30 minutes.', 'error');
+    const problem = campaignProblem(campaigns);
+    if (problem) { setOpenCampaign(problem.open); return toast(problem.message, 'error'); }
+    // campaigns identical to the ones built into the site are not stored, so the site keeps using its own
+    const { campaigns: _stored, ...rest } = next;
+    const data = isBuiltIn(campaigns) ? rest : { ...rest, campaigns };
     setSaving(true);
     try {
-      await setDoc(doc(db, 'settings', 'site'), { ...next, updatedAt: Date.now(), updatedBy: user?.uid ?? null });
+      await setDoc(doc(db, 'settings', 'site'), { ...data, updatedAt: Date.now(), updatedBy: user?.uid ?? null });
       clearCatalogCache();
       toast('Settings saved. Prices and fees at checkout are recalculated on the server from these values.');
     } catch (e) { toast(errorMessage(e), 'error'); } finally { setSaving(false); }
@@ -80,7 +88,7 @@ export default function Settings() {
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Announcement bar"><input className={inputCls} value={s.announcement} onChange={(e) => set('announcement', e.target.value)} /></Field>
         </div>
-        <HeroSlidesInfo />
+        <CampaignsPanel value={campaigns} onChange={setCampaigns} open={openCampaign} setOpen={setOpenCampaign} />
       </Panel>
       <Panel title="Promotional banner">
         <div className="grid gap-4 md:grid-cols-2">
@@ -181,27 +189,5 @@ function ShippingSetupCheck() {
         </div>
       )}
     </Panel>
-  );
-}
-
-/** Read-only view of the homepage campaigns. They live in code (frontend/src/config/heroSlides.ts), so the copy and
- *  the DATES product photos stay exactly as approved. The old hero video/poster/text fields stay in the saved settings
- *  untouched (nothing is deleted), but the homepage no longer shows them. */
-function HeroSlidesInfo() {
-  return (
-    <div className="mt-6 border-t border-line pt-5">
-      <p className="text-[13px] font-medium">Homepage campaign carousel ({HERO_SLIDES.length} campaigns)</p>
-      <p className="mt-1 text-[13px] text-smoke">Each campaign shows two DATES product photos with its headline and two buttons; the garments' names and prices are read live from the catalogue. To change the copy, links or photos, edit <code className="rounded bg-cream px-1">frontend/src/config/heroSlides.ts</code>.</p>
-      <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {HERO_SLIDES.map((sl) => (
-          <li key={sl.id} className="overflow-hidden rounded-lg border border-line bg-paper">
-            <div className="grid aspect-[4/5] grid-cols-2 gap-px bg-bone">
-              {sl.looks.map((l) => <ResponsiveImage key={l.slug} src={l.image.src} alt="" sizes="100px" style={{ objectPosition: l.image.position }} className="h-full w-full object-cover" />)}
-            </div>
-            <div className="p-2.5 text-[12px]"><p className="text-smoke">{sl.number}. {sl.collection}</p><p className="mt-0.5 font-medium leading-snug">{sl.headline}</p><p className="mt-0.5 text-smoke">Worn: {sl.looks.map((l) => l.name).join(', ')}</p></div>
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }

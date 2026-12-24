@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Product } from '@shared';
 import { Hero } from '@/hero/Hero';
@@ -19,7 +19,7 @@ import { ClipReveal } from '@/components/motion/ClipReveal';
 import { SITE_IMAGES, categoryImage, type ImageAsset } from '@/config/imageAssets';
 import { formatINR } from '@/lib/util';
 import { effectivePrice } from '@shared';
-import { LAYERS_CAMPAIGN } from '@/config/homeCampaigns';
+import { layersBanner, useHomeCampaigns } from '@/lib/campaigns';
 
 function useProducts(f: ProductFilter, max = 10) {
   const [state, setState] = useState<{ products: Product[]; loading: boolean }>({ products: [], loading: true });
@@ -333,36 +333,43 @@ function FeaturedCollections({ edits: base, loading }: { edits: Edit[]; loading:
  * photo opens its product. On phones the photos scroll sideways instead of stacking three tall images.
  */
 function LayersCampaign() {
+  const { ready, campaigns } = useHomeCampaigns();
+  const banner = useMemo(() => layersBanner(campaigns), [campaigns]);
+  const slugs = (banner?.looks ?? []).map((l) => l.slug).filter(Boolean).join(',');
   const [live, setLive] = useState<Map<string, Product>>(new Map());
   useEffect(() => {
+    if (!slugs) return;
     let on = true;
-    getProductsBySlugs(LAYERS_CAMPAIGN.looks.map((l) => l.slug))
+    getProductsBySlugs(slugs.split(','))
       .then((ps) => on && setLive(new Map(ps.map((p) => [p.slug, p])))).catch(() => {});
     return () => { on = false; };
-  }, []);
+  }, [slugs]);
+  if (!ready) return <div aria-hidden className="min-h-[900px]" />;
+  if (!banner) return null;
   return (
-    <section className="bg-lux-beige overflow-hidden py-16 md:py-24" aria-label={LAYERS_CAMPAIGN.kicker}>
+    <section className="bg-lux-beige overflow-hidden py-16 md:py-24" aria-label={banner.kicker || banner.headline}>
       <Reveal className="container-x mb-10 grid items-end gap-6 md:mb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
         <div>
-          <p data-reveal className="kicker mb-4">{LAYERS_CAMPAIGN.kicker}</p>
-          <h2 data-reveal className="hero-head text-[clamp(34px,6vw,64px)]">{LAYERS_CAMPAIGN.headline}</h2>
+          {banner.kicker && <p data-reveal className="kicker mb-4">{banner.kicker}</p>}
+          <h2 data-reveal className="hero-head text-[clamp(34px,6vw,64px)]">{banner.headline}</h2>
         </div>
-        <p data-reveal className="max-w-md text-[15px] leading-relaxed text-smoke md:justify-self-end">{LAYERS_CAMPAIGN.text}</p>
+        {banner.text && <p data-reveal className="max-w-md text-[15px] leading-relaxed text-smoke md:justify-self-end">{banner.text}</p>}
       </Reveal>
       <ul className="hide-scrollbar flex snap-x snap-mandatory gap-[3px] overflow-x-auto scroll-px-4 px-4 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
-        {LAYERS_CAMPAIGN.looks.map((l) => {
-          const p = live.get(l.slug);
+        {banner.looks.map((l, i) => {
+          const p = l.slug ? live.get(l.slug) : undefined;
+          const name = p?.name ?? l.name;
           return (
-            <li key={l.slug} className="w-[78vw] shrink-0 snap-start md:w-auto">
+            <li key={i} className="w-[78vw] shrink-0 snap-start md:w-auto">
               <ClipReveal className="relative aspect-[4/5] overflow-hidden bg-bone">
-                <Link to={p ? `/product/${p.slug}` : l.shop.href} className="group block h-full" aria-label={p ? `${p.name}, ${formatINR(effectivePrice(p))}` : l.shop.label}>
+                <Link to={p ? `/product/${p.slug}` : l.shop.href} className="group block h-full" aria-label={p ? `${p.name}, ${formatINR(effectivePrice(p))}` : name || l.shop.label}>
                   <ResponsiveImage src={l.image.src} alt={l.image.alt} sizes="(min-width: 768px) 34vw, 78vw" style={{ objectPosition: l.image.position }}
                     className="h-full w-full object-cover transition-transform duration-[1400ms] ease-luxe group-hover:scale-[1.03]" />
                 </Link>
               </ClipReveal>
               <div className="flex items-start justify-between gap-4 px-1 pt-4 md:px-6">
                 <div>
-                  <p className="text-[13px] font-medium">{p?.name ?? l.name}</p>
+                  {name && <p className="text-[13px] font-medium">{name}</p>}
                   {p && <p className="mt-0.5 text-[13px] text-smoke">{formatINR(effectivePrice(p))}</p>}
                 </div>
                 <Link to={l.shop.href} className="link shrink-0 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]">{l.shop.label}</Link>

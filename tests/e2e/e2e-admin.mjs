@@ -105,6 +105,9 @@ async function teardown() {
     for (const c of ['users', 'carts']) await db.collection(c).doc(created.uid).delete().catch(() => {});
   }
   await bucket.file(ORPHAN).delete().catch(() => {});
+  // the campaign photo uploaded in Settings (kept on replace, so it is removed here)
+  const cp = created.campaignPhoto?.match(/\/o\/([^?]+)/)?.[1];
+  if (cp) await bucket.file(decodeURIComponent(cp)).delete().catch(() => {});
   if (created.category?.data) await db.doc(`categories/${created.category.id}`).set(created.category.data).catch(() => {});
   if (created.coupon) await db.doc(`coupons/${created.coupon}`).delete().catch(() => {});
   if (created.productId && created.uid) await db.doc(`reviews/${created.productId}_${created.uid}`).delete().catch(() => {});
@@ -449,7 +452,7 @@ async function main() {
     console.log('Homepage banners & media');
     await step('the homepage campaigns are listed (5 campaigns, each with its two DATES photos)', async () => {
       await page.goto(`${BASE}/admin/settings`);
-      await page.getByText('Homepage campaign carousel (5 campaigns)').waitFor();
+      await page.getByText('Homepage campaign carousel (5 campaigns, 5 shown)').waitFor();
       for (const h of ['Wear your freedom.', 'Define your own style.', 'Style without limits.', 'Small styles. Big personality.', 'Your next look starts here.'])
         await page.getByText(h, { exact: true }).waitFor();
     });
@@ -479,6 +482,57 @@ async function main() {
       await home.close();
       // put the promo back as it was, so later suites and screenshots see the store's own banner
       await db.doc('settings/site').set({ promo: before ?? {} }, { mergeFields: ['promo'] });
+    });
+
+    const hero = (p) => p.evaluate(() => {
+      const c = document.querySelector('.hero-c .hs-copy');
+      return { head: c?.querySelector('h2')?.textContent.replace(/\u00a0/g, ' '), cta: c?.querySelector('a.btn-dark')?.getAttribute('href'),
+        photos: [...document.querySelectorAll('.hero-c .hs-img[data-state="active"] img')].map((i) => i.currentSrc || i.src),
+        numbers: [...document.querySelectorAll('.hero-c ol button')].map((b) => b.getAttribute('aria-label')) };
+    });
+
+    await step('edit a campaign (text, link, photo) and hide another; the homepage shows exactly that', async () => {
+      await page.goto(`${BASE}/admin/settings`);
+      await page.getByText('Homepage campaign carousel (5 campaigns, 5 shown)').waitFor();
+      const ed = page.locator('#campaign-editor');
+      await page.getByRole('button', { name: /02\. Men/ }).click();
+      expectEq(await ed.getByRole('button', { name: 'Restore original' }).count(), 0, 'restore offered on an unchanged campaign');
+      await ed.getByRole('textbox', { name: /^Headline/ }).fill('Built for the city.');
+      await ed.getByRole('textbox', { name: /^Supporting text/ }).fill('Jackets made for every day in town.');
+      await ed.getByRole('textbox', { name: /^Main button link/ }).fill('javascript:alert(1)');
+      await page.getByRole('button', { name: 'Save settings' }).click();
+      await toast('Campaign “Men”: the main button link must start with / (a page on this site) or https://');
+      await ed.getByRole('textbox', { name: /^Main button link/ }).fill('/shop/men/jackets');
+      await ed.getByRole('group', { name: 'Photo 1' }).locator('input[type=file]').setInputFiles(PHOTO);
+      created.campaignPhoto = await poll(() => ed.getByLabel('Photo 1 URL').inputValue(), (v) => v.includes('/o/content'));
+      await page.getByRole('button', { name: /04\. Kids/ }).click();
+      await ed.getByLabel('Show this campaign on the homepage').uncheck();
+      await page.getByText('Homepage campaign carousel (5 campaigns, 4 shown)').waitFor();
+      await page.getByRole('button', { name: 'Save settings' }).click();
+      await toast(/Settings saved/);
+      const s = await poll(() => getDoc('settings/site'), (d) => d.campaigns?.hero?.[1]?.headline === 'Built for the city.');
+      expectEq(s.campaigns.hero[3].active, false, 'kids campaign shown');
+
+      const home = await context.newPage();
+      await home.goto(`${BASE}/`);
+      await home.getByRole('button', { name: '02 Men' }).waitFor();
+      expectEq(JSON.stringify((await hero(home)).numbers), JSON.stringify(['01 DATES Signature', '02 Men', '03 Women', '04 New Arrivals']), 'campaign numbers');
+      await home.getByRole('button', { name: '02 Men' }).click();
+      const h = await poll(() => hero(home), (x) => x.head === 'Built for the city.' && x.photos.some((u) => u.includes('content%2F')));
+      expectEq(h.cta, '/shop/men/jackets', 'campaign link');
+      await home.close();
+    });
+
+    await step('"Restore original" brings the built-in campaigns back and saving removes the stored copy', async () => {
+      const ed = page.locator('#campaign-editor');
+      await page.getByRole('button', { name: /02\. Men/ }).click();
+      await ed.getByRole('button', { name: 'Restore original' }).click();
+      expectEq(await ed.getByRole('textbox', { name: /^Headline/ }).inputValue(), 'Define your own style.', 'restored headline');
+      await page.getByRole('button', { name: /^Kids Hidden/ }).click(); // a hidden campaign has no number
+      await ed.getByLabel('Show this campaign on the homepage').check();
+      await page.getByRole('button', { name: 'Save settings' }).click();
+      await toast(/Settings saved/);
+      await poll(() => getDoc('settings/site'), (d) => d.campaigns === undefined);
     });
 
     await step('Media page: the product photo is listed with its product; photo problems are reported', async () => {

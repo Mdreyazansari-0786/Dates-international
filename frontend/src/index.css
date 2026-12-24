@@ -259,7 +259,8 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
  * ------------------------------------------------------------------------------------------- */
 .hero-c { touch-action: pan-y; }
 /* desktop: the hero fills the first screen below the navbar (and the announcement line), within 580–820 px */
-@media (min-width: 1024px) { .hero-grid { height: clamp(580px, calc(100svh - 72px - 40px), 820px); } }
+/* a minimum, not a fixed height: copy edited in admin that runs longer grows the hero instead of being cut off */
+@media (min-width: 1024px) { .hero-grid { min-height: clamp(580px, calc(100svh - 72px - 40px), 820px); } }
 /* campaign headline: bold, uppercase, tight (Inter is variable, so 800 needs no extra font file) */
 .hero-head { font-family: var(--font-sans); font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.95; text-wrap: balance; }
 /* editorial arch (homepage promo photo): a semi-elliptical top and softly rounded base */

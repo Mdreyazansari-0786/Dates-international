@@ -15,10 +15,12 @@ const isOwnUpload = (url: string) => url.includes('firebasestorage') || url.incl
 
 /**
  * Banner / campaign image field: upload to Firebase Storage (content/), preview, or paste a URL.
- * Uploading a replacement removes the previous uploaded file once the new one is in place.
+ * Uploading a replacement removes the previous uploaded file once the new one is in place, unless `keepPrevious` is set
+ * (for fields whose previous value may be another record's file, such as a product photo picked for a campaign; unused
+ * uploads are then cleared from Admin → Media).
  */
-export function ImageUploadField({ label, value, onChange, hint, aspect = '16/9', kind = 'image' }: {
-  label: string; value: string; onChange: (url: string) => void; hint?: string; aspect?: string; kind?: 'image' | 'video';
+export function ImageUploadField({ label, value, onChange, hint, aspect = '16/9', kind = 'image', keepPrevious = false }: {
+  label: string; value: string; onChange: (url: string) => void; hint?: string; aspect?: string; kind?: 'image' | 'video'; keepPrevious?: boolean;
 }) {
   const k = KINDS[kind];
   const noun = kind === 'video' ? 'video' : 'image';
@@ -35,7 +37,7 @@ export function ImageUploadField({ label, value, onChange, hint, aspect = '16/9'
       const url = await getDownloadURL(r);
       const previous = value;
       onChange(url);
-      if (previous && isOwnUpload(previous)) await deleteObject(ref(storage, previous)).catch(() => {});
+      if (!keepPrevious && previous && isOwnUpload(previous)) await deleteObject(ref(storage, previous)).catch(() => {});
       toast(`${kind === 'video' ? 'Video' : 'Image'} uploaded. Save settings to publish it.`, 'ok');
     } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
   };

@@ -262,7 +262,7 @@ The admin shell has the same identity as the store:
 - ivory pages with white cards;
 - beige sign-in gate.
 
-Settings lists the five carousel slides (read-only, with their photos), because the slides are set in code so that only approved photos and copy appear. The old hero video, poster and text fields are no longer shown, but nothing stored was deleted. The new invoice panel is described above.
+Settings lists the five carousel slides with their photos. (Update: the owner can now edit, hide and restore them there; see section 14 of `docs/DATES_HOMEPAGE_EXPERIENCE_REPORT.md`.) The old hero video, poster and text fields are no longer shown, but nothing stored was deleted. The new invoice panel is described above.
 
 ## Regression results
 
@@ -353,7 +353,7 @@ The e2e suites other than `e2e:admin` ran before three last presentation-only ch
 4. **No credit notes.** A cancelled, refunded or returned order keeps the invoice it was issued with. Partial refunds are not reflected on the invoice.
 5. **"Save as PDF" uses the browser's print dialog.** No PDF file is generated on the server, and invoices are not attached to order emails.
 6. **Validation catches typing mistakes only.** PAN and GSTIN checks catch typos; they cannot confirm with the GST portal that the GSTIN belongs to DATES.
-7. **The carousel is set in code.** Its photos and copy are in `heroSlides.ts`, not editable in admin. This is deliberate, so only approved photography appears. The old hero fields stay in the database, unused.
+7. **The carousel was set in code.** Its photos and copy were in `heroSlides.ts`, not editable in admin. (Update: they are now editable in Admin → Settings, with `heroSlides.ts` as the built-in version that "Restore original" returns to.) The old hero fields stay in the database, unused.
 8. **The old campaign film is unused.** It remains in `frontend/public/videos/` and can be deleted to save space if it will not be used again.
 9. **The checkpoint tag is local only.** `checkpoint-before-brand-refinement` exists only in this environment's copy; the commit `a2d4895` is on `main`.
 10. **Secondary text is a shade darker than requested:** `#6B6055` instead of `#74695D`, to meet WCAG AA contrast (section 2).

@@ -263,6 +263,48 @@ export interface SiteSettings {
   social: { instagram: string; facebook: string; youtube: string };
   /** Google Analytics 4 measurement id (G-XXXX). Public, not a secret. Empty = analytics off. Loaded only after visitor consent. */
   analyticsId: string;
+  /** Homepage campaigns edited in Admin → Settings. Absent = the campaigns built into the site
+   *  (frontend/src/config/heroSlides.ts and homeCampaigns.ts). */
+  campaigns?: HomeCampaigns;
+}
+
+/** One photo in a homepage campaign: a DATES photo of a real catalogue garment. */
+export interface CampaignLook {
+  /** Catalogue slug of the garment worn; the homepage shows its live name and price. Empty = no product named. */
+  slug: string;
+  /** The garment's name, shown only if the product cannot be read from the catalogue. */
+  name: string;
+  /** src: /images/… (a photo in the site) or a full URL (an upload). position: CSS object-position (the photo's focus). */
+  image: { src: string; alt: string; position: string };
+}
+
+/** A campaign in the homepage hero carousel. The five ids are fixed (signature, men, women, kids, new). */
+export interface HeroCampaign {
+  id: string;
+  /** Hidden campaigns stay saved but are left out of the carousel. */
+  active: boolean;
+  /** Label above the headline ("Men"); the number ("02") comes from the campaign's place in the carousel. */
+  collection: string;
+  headline: string;
+  text: string;
+  cta: { label: string; href: string };
+  secondary: { label: string; href: string };
+  /** Photo 1 is shown on every screen, photo 2 from tablet width up. */
+  looks: [CampaignLook, CampaignLook];
+}
+
+/** The "Winter Layers" banner further down the homepage: three photos, each linked to its product. */
+export interface LayersBanner {
+  active: boolean;
+  kicker: string;
+  headline: string;
+  text: string;
+  looks: (CampaignLook & { shop: { label: string; href: string } })[];
+}
+
+export interface HomeCampaigns {
+  hero: HeroCampaign[];
+  layers: LayersBanner;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {

@@ -1,44 +1,24 @@
 // The homepage campaign hero (hero/Hero.tsx): five DATES campaigns, each a two-photo spread.
 //
+// These are the campaigns built into the site. Admin → Settings → "Homepage campaigns" can change the copy, the
+// buttons, the photos and the garments named, or hide a campaign; the saved version (settings/site.campaigns)
+// replaces these, and "Restore original" in admin brings these back. See lib/campaigns.ts.
+//
 // Every photo is DATES's own product photography (frontend/public/images/, listed in docs/IMAGE_LICENSES.md) and shows
 // a real catalogue garment with the DATES crest: no stock photos, no generated or invented clothing. Each look names
 // the garment exactly as the catalogue does (backend/scripts/catalog.mjs) and gives its product slug: the hero reads
 // that product from the live catalogue and shows its current name and price with a link to it. If the product has been
 // removed or unpublished, the hero shows the name only, linked to a catalogue search, and never a made-up price.
-//
-// To change a campaign, edit it here: the copy, the links (a page on this site, starting with /) and the photos
-// (any /images/<folder>/<name>.jpg produced by `npm run images:optimise`, or a full https:// URL).
 // On phones only the first look of each spread is shown, so put the strongest photo first.
-
-export interface HeroLook {
-  /** Product slug in the catalogue (the hero reads its live name and price). */
-  slug: string;
-  /** The catalogue name of the garment in the photo (used if the product cannot be read). */
-  name: string;
-  image: { src: string; alt: string; position: string };
-}
-
-export interface HeroSlide {
-  id: string;
-  /** Campaign number and label, shown above the headline ("01 — DATES Signature"). */
-  number: string;
-  collection: string;
-  headline: string;
-  text: string;
-  /** The campaign's own call to action (primary button). */
-  cta: { label: string; href: string };
-  /** The second button: "Shop Now" or "Explore Collection". */
-  secondary: { label: string; href: string };
-  looks: [HeroLook, HeroLook];
-}
+import type { HeroCampaign } from '@shared';
 
 /** Brand line shared by every campaign. */
 export const HERO_TAGLINE = 'DATES — Feel Free';
 
-export const HERO_SLIDES: HeroSlide[] = [
+export const HERO_SLIDES: HeroCampaign[] = [
   {
     id: 'signature',
-    number: '01',
+    active: true,
     collection: 'DATES Signature',
     headline: 'Wear your freedom.',
     text: 'Discover a new expression of everyday style with DATES.',
@@ -53,7 +33,7 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'men',
-    number: '02',
+    active: true,
     collection: 'Men',
     headline: 'Define your own style.',
     text: 'Contemporary everyday essentials designed for confidence and individuality.',
@@ -68,7 +48,7 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'women',
-    number: '03',
+    active: true,
     collection: 'Women',
     headline: 'Style without limits.',
     text: 'Express yourself with effortless fashion and modern silhouettes.',
@@ -83,7 +63,7 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'kids',
-    number: '04',
+    active: true,
     collection: 'Kids',
     headline: 'Small styles. Big personality.',
     text: 'Comfort, confidence and playful everyday fashion.',
@@ -98,7 +78,7 @@ export const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 'new',
-    number: '05',
+    active: true,
     collection: 'New Arrivals',
     headline: 'Your next look starts here.',
     text: 'Explore the latest DATES collection.',

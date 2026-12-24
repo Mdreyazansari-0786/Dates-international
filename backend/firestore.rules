@@ -51,6 +51,22 @@ service cloud.firestore {
     // Links shown on the homepage must stay on this site or use https (no javascript: or protocol-relative URLs).
     function safeLink(v) { return v == null || v == '' || v.matches('^/([^/].*)?$') || v.matches('^https://.+'); }
     function httpsLink(v) { return v == null || v == '' || v.matches('^https://[^/]+.*'); }
+    // Homepage campaigns (settings/site.campaigns): every button link is a page on this site or an https:// address.
+    // At most five hero campaigns (their ids are fixed) and three Winter Layers photos.
+    function campaignOk(c) { return safeLink(c.get('cta', {}).get('href', '')) && safeLink(c.get('secondary', {}).get('href', '')); }
+    function heroCampaignsOk(h) {
+      return h is list && h.size() <= 5
+        && (h.size() < 1 || campaignOk(h[0])) && (h.size() < 2 || campaignOk(h[1])) && (h.size() < 3 || campaignOk(h[2]))
+        && (h.size() < 4 || campaignOk(h[3])) && (h.size() < 5 || campaignOk(h[4]));
+    }
+    function shopOk(l) { return safeLink(l.get('shop', {}).get('href', '')); }
+    function layersOk(l) {
+      return l is map && l.get('looks', []) is list && l.get('looks', []).size() <= 3
+        && (l.get('looks', []).size() < 1 || shopOk(l.get('looks', [])[0]))
+        && (l.get('looks', []).size() < 2 || shopOk(l.get('looks', [])[1]))
+        && (l.get('looks', []).size() < 3 || shopOk(l.get('looks', [])[2]));
+    }
+    function campaignsOk(c) { return c is map && heroCampaignsOk(c.get('hero', [])) && layersOk(c.get('layers', {})); }
     match /settings/{id} {
       allow read: if true;
       allow write: if isAdmin() && (id != 'site' || (
@@ -60,7 +76,8 @@ service cloud.firestore {
         && httpsLink(request.resource.data.get('social', {}).get('instagram', ''))
         && httpsLink(request.resource.data.get('social', {}).get('facebook', ''))
         && httpsLink(request.resource.data.get('social', {}).get('youtube', ''))
-        && request.resource.data.get('analyticsId', '').matches('^(G-[A-Z0-9]{4,20})?$')));
+        && request.resource.data.get('analyticsId', '').matches('^(G-[A-Z0-9]{4,20})?$')
+        && campaignsOk(request.resource.data.get('campaigns', {}))));
     }
 
     match /coupons/{code} {

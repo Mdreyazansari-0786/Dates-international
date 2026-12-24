@@ -3,7 +3,9 @@
 This is a frontend-only change. Firebase configuration, the Firestore structure, sign-in and registration,
 the catalogue, prices, variants, inventory, cart, wishlist, search, filters, coupons, checkout, orders,
 Razorpay, Shiprocket, admin permissions, routes and every backend function are unchanged. No backend file was
-edited.
+edited. (A later update, section 14, lets the owner edit the campaigns in Admin → Settings. It adds one optional
+field to the existing settings document, Firestore rules that check its links, and campaign photos to the media
+library's in-use list.)
 
 The git tag `checkpoint-before-homepage-experience` marks the commit before this work (`a01cfe2`). It exists in the
 local checkout only, because tag pushes are refused here; `git checkout a01cfe2` restores the previous homepage.
@@ -122,8 +124,9 @@ product photos. The hero would be stronger with:
 4. Photos at least 1600 px wide for the on-model product shots (the current 1080 px height limits sharpness on
    large, high-density screens).
 
-When these exist, put them in `frontend/public/images`, run the image script to make AVIF / WebP sizes, and change
-the paths in `frontend/src/config/heroSlides.ts` and `frontend/src/config/homeCampaigns.ts`.
+When these exist, upload them in Admin → Settings (section 14), or put them in `frontend/public/images`, run the
+image script to make AVIF / WebP sizes, and change the built-in paths in `frontend/src/config/heroSlides.ts` and
+`frontend/src/config/homeCampaigns.ts`.
 
 ## 5. Navbar wordmark animation
 
@@ -236,8 +239,9 @@ has a `prefers-reduced-motion` version.
 | Hero | `frontend/src/hero/Hero.tsx`, `frontend/src/config/heroSlides.ts`, `frontend/src/lib/catalog.ts` |
 | Homepage | `frontend/src/pages/Home.tsx`, `frontend/src/config/homeCampaigns.ts` (new), `frontend/src/components/ProductCard.tsx` |
 | Theme-aware shadows (class names only) | `frontend/src/components/auth/AuthShell.tsx`, `frontend/src/pages/Login.tsx`, `frontend/src/admin/ui.tsx`, `frontend/src/stage/CampaignStage.tsx` |
-| Admin | `frontend/src/admin/Settings.tsx` (read-only campaign list) |
-| Tests | `tests/e2e/e2e-admin.mjs`, `tests/e2e/e2e-defects.mjs` (new campaign copy and photo list) |
+| Admin | `frontend/src/admin/Settings.tsx`, `frontend/src/admin/CampaignEditor.tsx` (new), `frontend/src/admin/ImageUpload.tsx` (campaign editor, section 14) |
+| Campaign settings | `shared/types.ts`, `frontend/src/lib/campaigns.ts` (new), `backend/firestore.rules`, `backend/functions/src/media.ts` (section 14) |
+| Tests | `tests/e2e/e2e-admin.mjs`, `tests/e2e/e2e-defects.mjs` (new campaign copy and photo list), `backend/functions/test/integration/admin.test.ts` (campaign rules and photos) |
 | Docs | this report, `docs/TESTING.md`, `frontend/public/images/README.md` |
 
 ## 10. Mobile and responsive testing
@@ -370,9 +374,8 @@ The admin, shopping and journey suites were run again after the last hero change
    campaign shoot (section 4) would make the hero far stronger, especially on large screens.
 2. **Trending stays hidden on a new store.** It needs real sales on at least four products. This is deliberate: a
    "Trending" row of products nobody has bought would be invented.
-3. **Campaign copy and photos are edited in code**, in `frontend/src/config/heroSlides.ts` and
-   `frontend/src/config/homeCampaigns.ts`. Admin → Settings only lists them. Moving them into the store settings
-   (with photo upload) would let the owner change campaigns without a developer.
+3. **Done: campaign copy and photos are edited in Admin → Settings** (section 14). Campaigns can be edited, hidden
+   and restored, but not added, removed or reordered: the homepage has room for five, in a fixed order.
 4. **Sizes on product cards are the sizes a piece is made in**, not the sizes currently in stock: per-size stock
    lives in the variants and is shown on the product page. "Only N left" uses the product's total stock against the
    store's low-stock threshold.
@@ -388,3 +391,89 @@ The admin, shopping and journey suites were run again after the last hero change
    later, the hero and wordmark keyframes map directly onto GSAP timelines.
 8. **The checkpoint tag is local only** (tag pushes are refused in this environment). The commit `a01cfe2` is on
    `main` and can be restored from there.
+
+## 14. Update: campaigns edited in Admin → Settings
+
+The five hero campaigns and the Winter Layers banner can now be changed by the owner, without a developer.
+
+**Where:** Admin → Content, SEO & team (Settings) → **Announcement & homepage**. The campaigns are shown as five
+cards (photos, label, headline, products worn). Choosing one opens its editor below the cards; **Save settings**
+publishes every change on the page at once.
+
+**What can be changed, per campaign:**
+
+| Field | Notes |
+| --- | --- |
+| Show on the homepage | Hidden campaigns are left out and the others are renumbered 01, 02 … At least one stays shown. With one shown, the arrows, numbers and auto-play are not shown |
+| Label, headline, text | Up to 24, 40 and 120 characters, sized so the longest still fits beside the photos (checked at 390, 1024, 1280 and 1440 px). A headline over 30 characters is set a little smaller |
+| Main and second button | Text (up to 22 characters) and link. A link must be a page on this site (`/shop/men`) or an `https://` address |
+| Photo 1 and photo 2 | The product worn (names and prices are read live from the catalogue), the photo, which part of it stays in view when cropped, and a description for screen readers. A product's own photos are offered as one-click choices; a photo can also be uploaded or pasted as a URL |
+
+The Winter Layers banner has the same controls: show / hide, label, headline, text, and three photos, each with
+its product, link text and link (used when the product is not published).
+
+**Restore original** (per campaign, and for the banner) brings back the built-in version, which lives in
+`frontend/src/config/heroSlides.ts` and `frontend/src/config/homeCampaigns.ts`. When everything matches the
+built-in versions, nothing is stored.
+
+**How it is stored.** One optional field, `campaigns`, in the existing `settings/site` document, written by the
+existing admin-only Settings save. No collection, existing field, sign-in, permission or other rule changed.
+When `campaigns` is absent the built-in versions are shown, so a store that never edits them behaves as before.
+
+**Safeguards:**
+
+- Settings refuses to save, naming the campaign and the field, if a shown campaign has no label, headline, button
+  text, photo or photo description, if no campaign is shown, or if any link is not `/…` or `https://…`.
+- The Firestore rules refuse the same unsafe links (`javascript:`, `//host`, `http://`), more than five campaigns or
+  more than three banner photos, even if someone bypasses the admin page. Only admins can write, as before.
+- The homepage checks again: an unsafe link or photo address falls back to the built-in one.
+- If the photo chosen is not one of the named product's photos, the editor warns that the price shown with it may
+  belong to a different garment.
+- The Media page lists campaign photos as in use ("Homepage campaigns · Men photo 1"), so they cannot be deleted
+  as unused. Replacing a campaign photo keeps the previous file, because it may be a product's own photo; unused
+  uploads can be removed on the Media page.
+
+**No flash of the old campaign.** The hero waits for the store settings before showing a campaign, keeping its
+space so nothing moves. Returning visitors see the campaigns from their last visit at once (kept in the browser),
+and a first visit waits at most 2 seconds before using the built-in versions. A test recorded every frame of a
+first visit after the headline was changed: the old headline never appeared.
+
+**On the Spark plan** (backend on your computer), photo uploads need Cloud Storage, which needs Blaze. Use the
+product photo buttons, or paste a site path such as `/images/men/men-parka-model.jpg`. Text, links, products,
+photos from the catalogue, show / hide and restore all work on Spark. Run `npm run deploy:rules` once after
+pulling, so the new link checks are active in your project.
+
+**Problems found while testing, and fixed:**
+
+1. Saving Settings with untouched campaigns would have stored a full copy of them, because the built-in and the
+   saved versions list their fields in a different order. The comparison now ignores field order; the e2e test
+   checks that **Restore original** followed by **Save settings** removes the stored copy, and that an unchanged
+   campaign offers no **Restore original**.
+2. At the original limits (48 / 140 characters) a long headline and text pushed the carousel controls below the
+   desktop hero. The limits were lowered, long headlines are set smaller, and the desktop hero now has a minimum
+   height instead of a fixed one, so text is never cut off.
+3. The thumbnail grid in the card list placed photos in the wrong cells (a `<picture>` element's sources became
+   grid cells); each thumbnail now has its own box.
+4. A product named on both photos was listed twice under "In this look"; it is now listed once. When only photo 2
+   names a product, the list is not shown on phones, where photo 2 is hidden.
+
+**Files:** `shared/types.ts` (campaign types, optional `campaigns` field), `frontend/src/lib/campaigns.ts` (new:
+merge, checks, loading), `frontend/src/admin/CampaignEditor.tsx` (new), `frontend/src/admin/Settings.tsx`,
+`frontend/src/admin/ImageUpload.tsx` (option to keep the previous file), `frontend/src/hero/Hero.tsx`,
+`frontend/src/pages/Home.tsx`, `frontend/src/config/heroSlides.ts`, `frontend/src/config/homeCampaigns.ts`,
+`frontend/src/index.css`, `backend/firestore.rules`, `backend/functions/src/media.ts`, tests and docs.
+
+**Testing (emulators, fresh seed, Chromium):**
+
+| Check | Result |
+| --- | --- |
+| `npm test` (backend integration) | 95 / 95, including 2 new: campaign links checked by the rules (admin may save site and `https://` links; `javascript:`, `//host` and `http://` refused in both buttons and the banner links; over 5 campaigns or 3 banner photos refused; customers cannot write), and a campaign photo listed as in use and refused by the media delete |
+| `e2e:admin` | 31 checks, including 2 new: edit a campaign's headline, text, link and photo (a `javascript:` link refused first) and hide another, then the homepage shows exactly that, renumbered; **Restore original** and save removes the stored copy |
+| `e2e:auth`, `e2e`, `e2e:journey`, `e2e:orders`, `e2e:shipping`, `e2e:extras` | 10, 13, 13, 23, 6, 12 checks: all passed |
+| `e2e:defects` | 22 passed, 0 failed |
+| `audit:site` | 79 public pages (phone, tablet, desktop) and 8 account pages: no issues |
+| Browser checks (scripted, screenshots reviewed) | Editor at 1280 and 390 px in both themes, no sideways scroll; product-photo picker; upload; mismatch warning; one shown campaign (no arrows, numbers or live region); hidden banner absent; longest allowed copy at 390, 1024, 1280 and 1440 px (no overflow, controls in view); default homepage unchanged (1280×760 hero, both themes, no console errors) |
+| Lighthouse, homepage, first visit (3 runs each, same session, previous commit vs this one) | Mobile median 62 → 61, LCP 6.26 → 6.35 s, TBT 454 → 455 ms, CLS 0 → 0. Desktop 97 → 97, LCP 1.18 → 1.22 s. The differences are within run-to-run spread. This machine was slower than for section 11, so compare within this row only. Measured against the local emulator, where the settings arrive quickly; on a slow real connection a first visit can wait up to 2 seconds for them |
+
+**Still to check on the real site:** editing a campaign in your own project and viewing it on a phone (checklist
+in `docs/TESTING.md`). Campaigns cannot be added, removed or reordered.

@@ -91,3 +91,49 @@ describe('Phase 8 · media library', () => {
     await bucket().file(usedPath).delete();
   });
 });
+
+describe('Homepage campaigns edited in Settings', () => {
+  const look = (src: string) => ({ slug: 'x', name: 'X', image: { src, alt: 'Model in a jacket', position: '50% 28%' } });
+  const campaign = (id: string, href = '/shop/men') => ({
+    id, active: true, collection: 'Men', headline: 'Built for the city.', text: 'x',
+    cta: { label: 'Shop', href }, secondary: { label: 'More', href: '/collections/new' }, looks: [look('/images/a.jpg'), look('/images/b.jpg')],
+  });
+  const layers = (href = '/collections/winter') => ({ active: true, kicker: 'Winter', headline: 'Layer up.', text: '', looks: [{ ...look('/images/c.jpg'), shop: { label: 'Shop', href } }] });
+
+  it('the rules accept site and https links in campaigns and refuse javascript:, protocol-relative and http ones', async () => {
+    const a = await newClient({ admin: true });
+    const ref = doc(a.db, 'settings', 'site');
+    const current = (await adb.doc('settings/site').get()).data() ?? {};
+    await setDoc(ref, { ...current, campaigns: { hero: [campaign('signature'), campaign('men', 'https://dates.example/men')], layers: layers() } });
+    for (const bad of ['javascript:alert(1)', '//evil.example', 'http://insecure.example']) {
+      await expect(updateDoc(ref, { campaigns: { hero: [campaign('men', bad)], layers: layers() } })).rejects.toMatchObject({ code: 'permission-denied' });
+      const second = { ...campaign('men'), secondary: { label: 'More', href: bad } };
+      await expect(updateDoc(ref, { campaigns: { hero: [campaign('signature'), second], layers: layers() } })).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(updateDoc(ref, { campaigns: { hero: [], layers: layers(bad) } })).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    // no more campaigns or banner photos than the homepage has room for, and the right shapes
+    const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => campaign(id));
+    await expect(updateDoc(ref, { campaigns: { hero: six, layers: layers() } })).rejects.toMatchObject({ code: 'permission-denied' });
+    const four = { ...layers(), looks: [1, 2, 3, 4].map(() => layers().looks[0]) };
+    await expect(updateDoc(ref, { campaigns: { hero: [], layers: four } })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(ref, { campaigns: 'none' })).rejects.toMatchObject({ code: 'permission-denied' });
+    // customers cannot change them at all
+    const c = await newClient();
+    await expect(updateDoc(doc(c.db, 'settings', 'site'), { campaigns: { hero: [campaign('men')], layers: layers() } })).rejects.toMatchObject({ code: 'permission-denied' });
+    await setDoc(ref, current);
+  });
+
+  it('a photo used by a campaign is listed as in use and cannot be deleted', async () => {
+    const a = await newClient({ admin: true });
+    const path = `content/campaign-${Date.now()}.jpg`;
+    await bucket().file(path).save(Buffer.from([0xff, 0xd8, 0xff, 0xd9]), { contentType: 'image/jpeg' });
+    const current = (await adb.doc('settings/site').get()).data() ?? {};
+    const banner = { ...layers(), looks: [{ ...layers().looks[0], image: { src: urlOf(path), alt: 'Coat', position: '50% 50%' } }] };
+    await adb.doc('settings/site').set({ ...current, campaigns: { hero: [campaign('men')], layers: banner } });
+    const r = await a.call<any>('adminMediaAudit');
+    expect(r.files.find((f: any) => f.path === path).usedBy[0]).toMatchObject({ type: 'settings', label: 'Homepage campaigns', field: 'Winter Layers photo 1' });
+    await expect(a.call('adminMediaDelete', { paths: [path] })).rejects.toThrow(/Still in use/);
+    await adb.doc('settings/site').set(current); // back to the built-in campaigns: the photo is no longer used
+    expect((await a.call<any>('adminMediaDelete', { paths: [path] })).deleted).toBe(1);
+  });
+});

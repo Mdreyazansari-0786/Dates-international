@@ -48,6 +48,13 @@ async function references() {
   const st = (field: string, url?: string) => add(url, { type: 'settings', id: 'site', label: 'Homepage & SEO', field });
   st('hero video', s.hero?.videoUrl); st('hero video (phones)', s.hero?.mobileVideoUrl); st('hero poster', s.hero?.posterUrl);
   st('promo banner', s.promo?.image); st('seasonal image', s.seasonal?.image); st('social sharing image', s.seo?.ogImage);
+  // homepage campaigns edited in Settings: a photo they show must never be deleted as "unused"
+  type Look = { image?: { src?: string } };
+  const camp = (field: string, url?: string) => add(url, { type: 'settings', id: 'site', label: 'Homepage campaigns', field });
+  const hero = Array.isArray(s.campaigns?.hero) ? (s.campaigns.hero as { collection?: string; looks?: Look[] }[]) : [];
+  hero.forEach((c, i) => (c?.looks ?? []).forEach((l, j) => camp(`${c?.collection || `campaign ${i + 1}`} photo ${j + 1}`, l?.image?.src)));
+  const layers = (Array.isArray(s.campaigns?.layers?.looks) ? s.campaigns.layers.looks : []) as Look[];
+  layers.forEach((l, j) => camp(`Winter Layers photo ${j + 1}`, l?.image?.src));
   return { refs, issues };
 }
 

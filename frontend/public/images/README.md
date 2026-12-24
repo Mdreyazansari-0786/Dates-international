@@ -19,7 +19,7 @@ All photographs on the storefront are **DATES's own photos**, supplied by the ow
 - `<name>-480.webp` … `-1600.webp`: WebP for the others
 - `<name>.jpg`: JPEG fallback, 1600 px wide
 
-The site never links these by hand: `ResponsiveImage` (`frontend/src/components/media/ResponsiveImage.tsx`) builds a `<picture>` with the AVIF and WebP sizes from the `.jpg` path, so each phone or screen downloads only the size it needs. Fixed page slots (category tiles, campaign banners, promo photo) are set in `frontend/src/config/imageAssets.ts`; the homepage carousel's five photos are set in `frontend/src/config/heroSlides.ts`.
+The site never links these by hand: `ResponsiveImage` (`frontend/src/components/media/ResponsiveImage.tsx`) builds a `<picture>` with the AVIF and WebP sizes from the `.jpg` path, so each phone or screen downloads only the size it needs. Fixed page slots (category tiles, campaign banners, promo photo) are set in `frontend/src/config/imageAssets.ts`; the homepage carousel's built-in photos are set in `frontend/src/config/heroSlides.ts`, and the owner can change them in Admin → Settings.
 
 ## Where product photos live
 
@@ -27,7 +27,7 @@ The demo catalogue points at the photos in these folders. Photos added later in 
 
 ## Homepage carousel
 
-The homepage opens with a carousel of five DATES campaigns (`frontend/src/config/heroSlides.ts`). Each campaign is a spread of two on-model photos from these folders (on phones only the first one is shown), and the hero reads each garment's current name and price from the catalogue:
+The homepage opens with a carousel of five DATES campaigns. The built-in campaigns below are in `frontend/src/config/heroSlides.ts`; the owner can edit, hide or restore each one in Admin → Settings → Announcement & homepage, and photos uploaded there are stored in Firebase Storage (`content/`), not in this folder. Each campaign is a spread of two on-model photos from these folders (on phones only the first one is shown), and the hero reads each garment's current name and price from the catalogue:
 
 | Campaign | Photo | Product worn |
 | --- | --- | --- |

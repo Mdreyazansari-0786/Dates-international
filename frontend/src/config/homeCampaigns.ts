@@ -1,17 +1,14 @@
+import type { LayersBanner } from '@shared';
+
 /**
- * Homepage campaign banner ("Winter Layers"). Every photo is an on-model photo of a real DATES product in the
+ * Homepage campaign banner ("Winter Layers"), as built into the site. Admin → Settings can edit it or hide it (saved in
+ * settings/site.campaigns.layers; see lib/campaigns.ts). Every photo is an on-model photo of a real DATES product in the
  * catalogue; the homepage reads each product's current name and price by slug, and the photo links to its product
  * page. If a product is unpublished, its photo links to the matching jackets page instead and no price is shown.
  * Photos: frontend/public/images (AVIF/WebP sizes are generated next to each .jpg).
  */
-export interface EditLook {
-  slug: string; // product slug in Firestore
-  name: string; // shown only until the live name arrives
-  shop: { label: string; href: string };
-  image: { src: string; alt: string; position?: string };
-}
-
-export const LAYERS_CAMPAIGN = {
+export const LAYERS_CAMPAIGN: LayersBanner = {
+  active: true,
   kicker: 'Winter Layers',
   headline: 'Layer up. Feel free.',
   text: 'Puffers, windcheaters and sherpa denim for women, men and kids, each finished with the gold DATES crest.',
@@ -31,5 +28,5 @@ export const LAYERS_CAMPAIGN = {
       shop: { label: "Kids' jackets", href: '/shop/kids/jackets' },
       image: { src: '/images/kids/kids-denim-sherpa-model.jpg', alt: 'Boy wearing the DATES Kids Denim Sherpa Jacket in a park', position: '50% 28%' },
     },
-  ] satisfies EditLook[],
+  ],
 };
