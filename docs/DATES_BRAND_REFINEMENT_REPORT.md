@@ -20,6 +20,7 @@ Sign-in, the catalogue, cart, checkout, payments (Razorpay), shipping (Shiprocke
 | Palette and motion | `frontend/src/index.css` |
 | Homepage | `frontend/src/hero/Hero.tsx` (rewritten), `frontend/src/config/heroSlides.ts` (new), `frontend/src/pages/Home.tsx`, `frontend/src/config/imageAssets.ts`, `shared/types.ts` (promo default photo), `frontend/src/stage/CampaignStage.tsx`, `frontend/src/stage/scene.ts` |
 | Header, footer | `frontend/src/components/Header.tsx` (wordmark), `frontend/src/components/Footer.tsx` |
+| Logo | `frontend/public/brand/dates-badge-*.png` / `.webp`, `frontend/public/favicon.png`, `frontend/public/apple-touch-icon.png` (regenerated from the new gold logo) |
 | Sign-in pages | `frontend/src/components/auth/AuthShell.tsx`, `frontend/src/pages/Login.tsx`, `frontend/src/admin/AdminSignIn.tsx` (classes only, no logic) |
 | Admin | `frontend/src/admin/AdminApp.tsx`, `frontend/src/admin/Settings.tsx`, `frontend/src/admin/InvoiceSettings.tsx` (new), `frontend/src/admin/OrderAdmin.tsx` (Invoice link) |
 | Invoice | `shared/invoice.ts` (new), `shared/index.ts`, `shared/types.ts` (`Order.invoice`), `backend/functions/src/invoice.ts` (new), `backend/functions/src/index.ts`, `backend/firestore.rules`, `frontend/src/components/InvoiceView.tsx` (new), `frontend/src/pages/account/Invoice.tsx` (rewritten) |
@@ -132,7 +133,7 @@ The promo banner's default photo is now `images/men/men-denim-sherpa-model.jpg` 
 
 ## 5. Header wordmark
 
-The `Logo` in `frontend/src/components/Header.tsx` renders the existing round DATES crest unchanged. Next to it, the word DATES is drawn as five letters, and screen readers still hear "DATES".
+The `Logo` in `frontend/src/components/Header.tsx` renders the round DATES crest (the new gold coin, see [Logo](#logo)). Next to it, the word DATES is drawn as five letters, and screen readers still hear "DATES".
 
 **Animation.** On the first page of a visit (once per browser session, using `sessionStorage`):
 
@@ -147,6 +148,23 @@ The animation lasts about 1.6 s, after which the wordmark stays still. Later pag
 Only `transform` and `opacity` animate. Every letter already holds its final place, so the logo's box never changes: it measured the same at 150, 450, 900 and 1700 ms. The home link works from the first frame. A faint champagne edge under each letter gives depth.
 
 On hover, the letters turn bronze in a short wave. With reduced motion on, the letters simply fade in.
+
+### Logo
+
+The owner supplied a new logo: a gold coin on cream with the D-and-palm monogram, "DATES" and "Feel Free". It replaces the earlier green badge everywhere the site shows the logo, because every one of those places loads the same files. They were regenerated from the supplied artwork under the same names, so no code had to change:
+
+| File | Used by |
+| --- | --- |
+| `frontend/public/brand/dates-badge-64.png`, `-128.webp` | Header, footer, admin sidebar, chat |
+| `frontend/public/brand/dates-badge-128.png` | Admin gate, order emails |
+| `frontend/public/brand/dates-badge-256.png` / `.webp` | Invoice header, Razorpay checkout, 3D sign-in coin |
+| `frontend/public/brand/dates-badge-512.png` / `.webp` | Large faint crest on the homepage, 3D campaign stage, search-engine logo, fallback product image |
+| `frontend/public/favicon.png` (64 px) | Browser tab |
+| `frontend/public/apple-touch-icon.png` (180 px) | Phone home-screen icon, on the site's beige because iOS shows transparency as black |
+
+The coin is cropped edge to edge with a transparent background, like the old badge. The small sizes are lightly sharpened so the monogram stays legible at 34 px in the header.
+
+**Garments are unchanged.** Garments in the product and campaign photos that carry the older green or embroidered crest are product photography and were not changed.
 
 ## 6. Tax invoice
 
