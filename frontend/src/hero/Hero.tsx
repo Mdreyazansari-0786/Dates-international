@@ -10,32 +10,34 @@ import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { cx } from '@/lib/util';
 
 /**
- * Homepage hero: the DATES campaigns (built in: config/heroSlides.ts; edited in Admin → Settings), each a full-height spread of two on-model photos of real
- * catalogue garments. Desktop: copy on the left (about a third), the photo spread on the right (about two thirds of the
- * hero, edge to edge). Tablet: the two photos side by side, copy below. Phone: the first photo, copy below. The copy
- * never sits on a photo, so it never covers a face or a garment.
+ * Homepage hero: the DATES campaigns (built in: config/heroSlides.ts; edited in Admin → Settings) as a full-width
+ * banner carousel on a dark stage, below the navbar.
  *
- * Motion (CSS in index.css, section "Hero carousel"): the incoming photos slide in from the side they come from while
- * their frames open and the images settle from a slight zoom (≈0.95 s, the second photo 90 ms after the first); the
- * outgoing photos fade and drift the other way; the copy enters in a short stagger (label, headline words, text,
- * buttons). Depth: on a mouse the spread drifts a few pixels with the pointer; it also drifts slowly as the page scrolls.
+ * Desktop: the campaign's two on-model photos fill the right of the banner, edge to edge, fading into a dark backdrop
+ * made from the first photo (blurred and darkened, so the banner reads as one picture). On the left, in widely spaced
+ * capitals: the headline as a small line and the campaign label large ("THE FINER SIDE OF / WINTER"), then the text,
+ * the two buttons and the garments worn. Tablet: the two photos side by side; phone: the first photo. On both, the copy
+ * starts over the faded bottom of the photos and continues on the dark stage, so it never covers a face.
+ * Small square indicators, previous / next and pause sit at the bottom right.
+ *
+ * Motion (CSS in index.css, section "Hero campaigns"): the incoming campaign wipes in from the side it comes from while
+ * its photos settle from a slight zoom; the copy enters in a short stagger (headline, label words, text, buttons).
+ * Reduced motion: a plain cross-fade, nothing moves.
  *
  * Behaviour:
- * - plays automatically, HERO_SLIDE_MS (6 s) per campaign, with a progress line in the active indicator
- * - pauses while the mouse is over it, while keyboard focus is inside it and while the tab is hidden; the Pause button
- *   stops it until Play is pressed (WCAG 2.2.2)
- * - previous / next buttons, one numbered indicator per campaign, ← / → keys, and swipe on touch screens
- * - reduced motion: it starts paused and campaigns change with a plain cross-fade (no movement)
- * - every campaign's copy sits in the same grid cell, so the hero never changes height (no layout shift); hidden
+ * - changes campaign automatically every HERO_SLIDE_MS (5.5 s)
+ * - pauses only while keyboard focus is inside it, while the tab is hidden, or after Pause is pressed (WCAG 2.2.2);
+ *   hovering with the mouse or clicking an indicator does not stop it
+ * - previous / next buttons, one indicator per campaign, ← / → keys, and swipe on touch screens
+ * - reduced motion: it starts paused (Play starts it) and campaigns change with a plain cross-fade (no movement)
+ * - every campaign's copy sits in the same grid cell, so the banner never changes height (no layout shift); hidden
  *   campaigns are inert and aria-hidden, and the change is announced politely only while it is paused
  * - "In this look" reads the garments from the live catalogue: current name and price, linked to the product page
  * - one campaign only: no controls and no autoplay
  *
- * Until the store settings say which campaigns to show (see useHomeCampaigns), the hero keeps its exact size with the
+ * Until the store settings say which campaigns to show (see useHomeCampaigns), the banner keeps its exact size with the
  * photos and copy hidden, so the old campaign is never shown and swapped, and nothing below it moves.
  */
-const pad = (n: number) => String(n).padStart(2, '0');
-
 export function Hero() {
   const { ready, campaigns } = useHomeCampaigns();
   const slides = useMemo(() => heroSlides(campaigns), [campaigns]);
@@ -52,27 +54,37 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
   const [dir, setDir] = useState<1 | -1>(1);
   const [still] = useState(() => reducedMotion());
   const [playing, setPlaying] = useState(() => !reducedMotion() && many);
-  const [hover, setHover] = useState(false);
   const [focusIn, setFocusIn] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const running = playing && !hover && !focusIn && !hidden && !pending;
+  const running = playing && !focusIn && !hidden && !pending;
 
-  const current = useRef(0);
+  const current = useRef(0); // the campaign asked for last
+  const shown = useRef(0); // the campaign on screen
   const dirRef = useRef<1 | -1>(1);
+  const raf = useRef(0);
   const go = useCallback((to: number, d: 1 | -1) => {
     const next = ((to % n) + n) % n;
     if (next === current.current) return;
-    const from = current.current;
     current.current = next;
-    const commit = () => { setPrev(from); setIndex(next); };
+    // a change still waiting for its frames is replaced by this one (fast key presses end on the last one asked for)
+    cancelAnimationFrame(raf.current);
+    const commit = () => {
+      raf.current = 0;
+      const from = shown.current;
+      if (from === next) return;
+      shown.current = next;
+      setPrev(from);
+      setIndex(next);
+    };
     if (d !== dirRef.current) {
-      // Direction changed: let the waiting photos move to their new side first (two frames), so the incoming ones
-      // slide in from the correct edge.
+      // Direction changed: let the waiting campaigns move to their new side first (two frames), so the incoming one
+      // wipes in from the correct edge.
       dirRef.current = d;
       setDir(d);
-      requestAnimationFrame(() => requestAnimationFrame(commit));
+      raf.current = requestAnimationFrame(() => { raf.current = requestAnimationFrame(commit); });
     } else commit();
   }, [n]);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const next = useCallback(() => go(current.current + 1, 1), [go]);
   const back = useCallback(() => go(current.current - 1, -1), [go]);
 
@@ -95,7 +107,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
 
-  // The garments in the photos, from the live catalogue (one query for all ten, just after the first paint).
+  // The garments in the photos, from the live catalogue (one query for all of them, just after the first paint).
   const [products, setProducts] = useState<Map<string, Product> | null>(null);
   useEffect(() => {
     let live = true;
@@ -109,8 +121,8 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
     return () => { live = false; window.clearTimeout(t); };
   }, [slides, pending]);
 
-  // Only the first campaign's photos are in the page at load; the other four join once the page is idle (or as soon as
-  // the visitor changes campaign), so the first photo is not competing with eight hidden ones for the network and CPU.
+  // Only the first campaign's photos are in the page at load; the others join once the page is idle (or as soon as
+  // the visitor changes campaign), so the first photo is not competing with hidden ones for the network and CPU.
   const [allPhotos, setAllPhotos] = useState(false);
   useEffect(() => {
     if (allPhotos) return;
@@ -135,8 +147,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => { el.style.setProperty('--hx', x.toFixed(3)); el.style.setProperty('--hy', y.toFixed(3)); });
   };
-  const onLeave = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType === 'mouse') setHover(false);
+  const onLeave = () => {
     cancelAnimationFrame(frame.current);
     section.current?.style.setProperty('--hx', '0');
     section.current?.style.setProperty('--hy', '0');
@@ -158,11 +169,14 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
     if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
   };
-  const onFocus = () => setFocusIn(true);
+  // Keyboard focus pauses it (someone tabbing to a button must not have it change under them). Focus from a click or
+  // tap (an indicator, an arrow) does not: the carousel keeps changing on its own.
+  const onFocus = (e: FocusEvent<HTMLElement>) => { if ((e.target as HTMLElement).matches?.(':focus-visible')) setFocusIn(true); };
   const onBlur = (e: FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusIn(false); };
 
   const slide = slides[index];
   const state = (i: number) => (i === index ? 'active' : i === prev ? 'leaving' : 'waiting');
+  const sizes = (p: number) => (p === 0 ? '(min-width: 1024px) 30vw, (min-width: 768px) 50vw, 100vw' : '(min-width: 1024px) 30vw, 50vw');
 
   return (
     <section
@@ -171,9 +185,8 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
       aria-label="DATES campaigns"
       aria-busy={pending || undefined}
       data-dir={dir}
-      className="hero-c bg-lux-beige relative overflow-hidden pt-[72px] text-ink"
+      className="hero-c relative pt-[72px]"
       style={{ '--d': dir } as CSSProperties}
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(true); }}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       onPointerDown={onDown}
@@ -185,12 +198,25 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
     >
       <h1 className="sr-only">DATES. Feel free: premium fashion for men, women and kids.</h1>
 
-      <div className="hero-grid relative grid lg:grid-cols-[clamp(360px,34vw,540px)_minmax(0,1fr)]">
-        {/* The photo spread: first on phones and tablets, the right-hand two thirds on desktop */}
-        <div className="relative lg:order-2 lg:h-full">
-          <div className="hero-spread grid grid-cols-1 gap-[3px] md:grid-cols-2 lg:h-full">
+      <div className="hero-banner relative isolate flex flex-col overflow-hidden text-white lg:block">
+        {/* Desktop backdrop: the first photo, blurred and darkened across the whole banner (decorative) */}
+        <div aria-hidden className="absolute inset-0 -z-10 hidden lg:block">
+          {slides.map((s, i) => (
+            <div key={s.id} className="hs-img absolute inset-0" data-state={state(i)}>
+              {!pending && (allPhotos || i === index) && (
+                <ResponsiveImage src={s.looks[0].image.src} alt="" width={864} height={1080} sizes={sizes(0)}
+                  style={{ objectPosition: s.looks[0].image.position }} className="hb-blur h-full w-full object-cover" />
+              )}
+            </div>
+          ))}
+          <div className="hb-shade absolute inset-0" />
+        </div>
+
+        {/* The photo spread: on top on phones and tablets, the right of the banner on desktop */}
+        <div className="hb-photos relative aspect-[4/5] md:aspect-[8/5] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto">
+          <div className="hb-spread grid h-full grid-cols-1 gap-[2px] md:grid-cols-2">
             {[0, 1].map((p) => (
-              <div key={p} className={cx('relative aspect-[4/5] overflow-hidden bg-bone lg:aspect-auto lg:h-full', p === 1 && 'hidden md:block')}>
+              <div key={p} className={cx('relative h-full overflow-hidden', p === 1 && 'hidden md:block')}>
                 <div className="hero-depth-far absolute inset-0">
                   <div className="hs-drift absolute">
                     {slides.map((s, i) => {
@@ -200,8 +226,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
                           {!pending && (allPhotos || i === index) && (
                             // the second photo is lazy: on phones its panel is hidden, and hidden lazy images are never downloaded
                             <ResponsiveImage src={look.image.src} alt={i === index ? look.image.alt : ''} priority={i === 0 && p === 0}
-                              width={864} height={1080}
-                              sizes={p === 0 ? '(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw' : '(min-width: 1024px) 33vw, 50vw'}
+                              width={864} height={1080} sizes={sizes(p)}
                               style={{ objectPosition: look.image.position }} className="h-full w-full object-cover" />
                           )}
                         </div>
@@ -209,88 +234,81 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
                     })}
                   </div>
                 </div>
-                {/* campaign number in the photo's top corner, away from faces and garments */}
-                {p === 1 && many && !pending && (
-                  <span aria-hidden key={slide.id} className="hs-worn pointer-events-none absolute right-4 top-4 text-[11px] font-semibold tabular-nums tracking-[0.3em] text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]">
-                    {slide.number} / {pad(n)}
-                  </span>
-                )}
               </div>
             ))}
           </div>
+          {/* phones and tablets: the bottom of the photos fades into the dark stage, under the start of the copy */}
+          <div aria-hidden className="hb-fade pointer-events-none absolute inset-0 lg:hidden" />
         </div>
 
-        {/* Copy and controls */}
-        <div className="relative flex flex-col justify-between gap-8 px-4 pb-8 pt-7 sm:px-6 md:pb-10 md:pt-9 lg:order-1 lg:py-10 lg:pl-10 lg:pr-8 xl:pl-14 xl:pr-12 2xl:pl-20">
-          {/* the DATES crest, very faint, behind the copy */}
-          <img aria-hidden src="/brand/dates-badge-512.webp" alt="" width={512} height={512} decoding="async"
-            className="hero-depth-near pointer-events-none absolute -left-52 top-1/2 hidden w-[460px] -translate-y-1/2 select-none opacity-[0.035] lg:block" />
-
-          <div className={cx('relative grid lg:my-auto', pending && 'invisible')}>
+        {/* Copy */}
+        <div className="hb-copy relative z-10 -mt-20 px-5 pb-6 sm:px-8 md:-mt-24 md:px-10 md:pb-8 lg:mt-0 lg:flex lg:flex-col lg:justify-center lg:py-16 lg:pl-12 lg:pr-10 xl:pl-16 2xl:pl-24">
+          <div className={cx('hb-copy-in relative grid', pending && 'invisible')}>
             {slides.map((s, i) => {
               const on = i === index;
-              const words = s.headline.split(/\s+/);
+              const words = s.collection.split(/\s+/).filter(Boolean);
+              const chars = Math.max(3, ...words.map((w) => w.length));
               return (
                 <div key={on ? `${s.id}-on` : `${s.id}-off`} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.collection}`}
                   aria-hidden={!on} inert={!on}
                   className={cx('[grid-area:1/1]', on ? 'hs-copy' : i === prev ? 'hs-copy-out' : 'invisible opacity-0')}>
-                  <p className="hs-in flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-bronze" style={{ '--i': 0 } as CSSProperties}>
-                    <span className="tabular-nums">{s.number}</span><span aria-hidden className="h-px w-8 bg-champagne" />{s.collection}
-                  </p>
-                  <h2 className={cx('hero-head mt-4 lg:mt-5', s.headline.length > 30
-                    ? 'text-[clamp(30px,8.4vw,44px)] lg:text-[clamp(30px,2.7vw,48px)]' // a longer headline (edited in admin) is set smaller
-                    : 'text-[clamp(36px,10vw,52px)] lg:text-[clamp(34px,3.4vw,60px)]')}>
-                    {words.map((w, wi) => (
-                      <span key={wi} className="inline-block overflow-hidden pb-[0.06em] align-bottom">
-                        <span className="hs-word inline-block" style={{ '--i': wi } as CSSProperties}>{w}{wi < words.length - 1 ? '\u00a0' : ''}</span>
+                  <h2>
+                    <span className="hb-kicker hs-in block" style={{ '--i': 0 } as CSSProperties}>{s.headline}</span>
+                    {words.length > 0 && (
+                      <span className="hb-title mt-3 block lg:mt-5" style={{ '--chars': chars } as CSSProperties}>
+                        {words.map((w, wi) => (
+                          <span key={wi} className="inline-block overflow-hidden pb-[0.04em] align-bottom">
+                            <span className="hs-word inline-block" style={{ '--i': wi + 1 } as CSSProperties}>{w}{wi < words.length - 1 ? '\u00a0' : ''}</span>
+                          </span>
+                        ))}
                       </span>
-                    ))}
+                    )}
                   </h2>
-                  <p className="hs-in mt-4 max-w-md text-[15px] leading-relaxed text-smoke sm:text-[16px] lg:mt-5 lg:text-[17px]" style={{ '--i': 2 } as CSSProperties}>{s.text}</p>
-                  <p className="hs-in mt-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-ink" style={{ '--i': 3 } as CSSProperties}>
-                    <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={22} height={22} className="h-[22px] w-[22px]" />
-                    {HERO_TAGLINE}
-                  </p>
-                  <div className="hs-in mt-6 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:gap-3 lg:mt-7 lg:grid lg:max-w-[300px] lg:grid-cols-1" style={{ '--i': 4 } as CSSProperties}>
-                    <Link to={s.cta.href} className="btn-dark group !px-5 sm:!px-7">
+                  {s.text && <p className="hs-in mt-5 max-w-md text-[14px] leading-relaxed text-white/75 sm:text-[15px] lg:mt-6 lg:text-[16px]" style={{ '--i': 2 } as CSSProperties}>{s.text}</p>}
+                  <div className="hs-in mt-6 flex flex-wrap gap-2.5 sm:gap-3 lg:mt-8" style={{ '--i': 3 } as CSSProperties}>
+                    <Link to={s.cta.href} data-cta="main" className="btn-light group !px-6 sm:!px-8">
                       {s.cta.label}
                       <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
                     </Link>
-                    <Link to={s.secondary.href} className="btn-outline !px-5 sm:!px-7">{s.secondary.label}</Link>
+                    <Link to={s.secondary.href} data-cta="second" className="btn-ghost-light !px-6 sm:!px-8">{s.secondary.label}</Link>
                   </div>
                   <InThisLook slide={s} products={products} />
                 </div>
               );
             })}
           </div>
-
-          {/* Controls */}
-          {many && <div className={cx('relative flex items-center gap-2 sm:gap-3', pending && 'invisible')}>
-            <button type="button" onClick={back} aria-label="Previous campaign" className="hs-ctl"><IconChevron dir="left" size={18} /></button>
-            <ol className="flex items-center" aria-label="Choose a campaign">
-              {slides.map((s, i) => (
-                <li key={s.id}>
-                  <button type="button" onClick={() => go(i, i > current.current ? 1 : -1)} aria-label={`${s.number} ${s.collection}`} aria-current={i === index ? 'true' : undefined}
-                    className="group flex h-11 w-9 flex-col items-center justify-center gap-1.5 px-1 sm:w-11">
-                    <span className={cx('text-[10px] font-semibold tabular-nums tracking-[0.12em] transition-colors duration-300', i === index ? 'text-ink' : 'text-smoke group-hover:text-ink')}>{s.number}</span>
-                    <span className="relative block h-[2px] w-full overflow-hidden bg-ink/15">
-                      {i === index && (
-                        <span key={`${s.id}-${index}`} className="hs-progress absolute inset-0 origin-left bg-ink"
-                          style={{ animationDuration: `${HERO_SLIDE_MS}ms`, animationPlayState: running ? 'running' : 'paused' }} data-playing={playing ? '' : undefined} />
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <button type="button" onClick={next} aria-label="Next campaign" className="hs-ctl"><IconChevron dir="right" size={18} /></button>
-            <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause campaigns' : 'Play campaigns'} aria-pressed={!playing} className="hs-ctl ml-auto">
-              {playing
-                ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-                : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7L8 5Z" /></svg>}
-            </button>
-          </div>}
         </div>
+
+        {/* the DATES crest and tagline, bottom left on desktop */}
+        <p className={cx('pointer-events-none absolute bottom-7 left-12 z-10 hidden items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.34em] text-white/60 lg:flex xl:left-16 2xl:left-24', pending && 'invisible')}>
+          <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={20} height={20} className="h-5 w-5" />
+          {HERO_TAGLINE}
+        </p>
+
+        {/* Controls: bottom right */}
+        {many && (
+          <div className={cx('relative z-10 flex justify-end px-5 pb-5 sm:px-8 md:px-10 lg:absolute lg:bottom-6 lg:right-6 lg:p-0', pending && 'invisible')}>
+            <div className="flex items-center gap-0.5 rounded-full bg-black/40 p-1 backdrop-blur-md">
+              <button type="button" onClick={back} aria-label="Previous campaign" className="hb-btn"><IconChevron dir="left" size={16} /></button>
+              <ol className="flex items-center" aria-label="Choose a campaign">
+                {slides.map((s, i) => (
+                  <li key={s.id}>
+                    <button type="button" onClick={() => go(i, i > current.current ? 1 : -1)} aria-label={`${s.number} ${s.collection}`} aria-current={i === index ? 'true' : undefined}
+                      className="hb-dot group grid h-9 w-6 place-items-center">
+                      <span aria-hidden className={cx('block h-2 w-2 transition-[background-color,transform] duration-300', i === index ? 'scale-110 bg-white' : 'bg-white/40 group-hover:bg-white/80')} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <button type="button" onClick={next} aria-label="Next campaign" className="hb-btn"><IconChevron dir="right" size={16} /></button>
+              <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause campaigns' : 'Play campaigns'} aria-pressed={!playing} className="hb-btn">
+                {playing
+                  ? <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                  : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7L8 5Z" /></svg>}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* announced only while paused (a moving carousel that talks over the page is worse than silence) */}
@@ -299,7 +317,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
   );
 }
 
-/** The garments in the spread, read from the catalogue: name and current price, linked to the product page. Until the
+/** The garments in the photos, read from the catalogue: name and current price, linked to the product page. Until the
  *  catalogue answers (or if a product is no longer published) it shows the name only, linked to a catalogue search. */
 function InThisLook({ slide, products }: { slide: HeroSlide; products: Map<string, Product> | null }) {
   // a photo without a named garment is left out, and a garment named on both photos is listed once
@@ -308,16 +326,16 @@ function InThisLook({ slide, products }: { slide: HeroSlide; products: Map<strin
   if (!looks.length) return null;
   // phones show photo 1 only: if only photo 2 names a garment, the list is for larger screens too
   return (
-    <div className={cx('hs-in mt-6 lg:mt-8', looks.every(({ i }) => i === 1) && 'hidden md:block')} style={{ '--i': 5 } as CSSProperties}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-smoke">In this look</p>
-      <ul className="mt-2 grid gap-1 text-[13px]">
+    <div className={cx('hs-in mt-6 lg:mt-9', looks.every(({ i }) => i === 1) && 'hidden md:block')} style={{ '--i': 4 } as CSSProperties}>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-white/55">In this look</p>
+      <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
         {looks.map(({ l, i }) => {
           const p = l.slug ? products?.get(l.slug) : undefined;
           return (
             <li key={i} className={cx(i === 1 && 'hidden md:block')}>
               <Link to={p ? `/product/${p.slug}` : `/search?q=${encodeURIComponent(l.name)}`} className="inline-flex min-h-6 items-center gap-2">
-                <span className="hover-line font-medium">{p?.name ?? l.name}</span>
-                {p && <span className="tabular-nums text-smoke">{formatINR(effectivePrice(p))}</span>}
+                <span className="hover-line font-medium text-white">{p?.name ?? l.name}</span>
+                {p && <span className="tabular-nums text-white/60">{formatINR(effectivePrice(p))}</span>}
               </Link>
             </li>
           );

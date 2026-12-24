@@ -486,8 +486,9 @@ async function main() {
 
     const hero = (p) => p.evaluate(() => {
       const c = document.querySelector('.hero-c .hs-copy');
-      return { head: c?.querySelector('h2')?.textContent.replace(/\u00a0/g, ' '), cta: c?.querySelector('a.btn-dark')?.getAttribute('href'),
-        photos: [...document.querySelectorAll('.hero-c .hs-img[data-state="active"] img')].map((i) => i.currentSrc || i.src),
+      return { head: c?.querySelector('.hb-kicker')?.textContent, label: c?.querySelector('.hb-title')?.textContent.replace(/\u00a0/g, ' '),
+        cta: c?.querySelector('a[data-cta="main"]')?.getAttribute('href'),
+        photos: [...document.querySelectorAll('.hero-c .hs-img[data-state="active"] img[alt]:not([alt=""])')].map((i) => i.currentSrc || i.src),
         numbers: [...document.querySelectorAll('.hero-c ol button')].map((b) => b.getAttribute('aria-label')) };
     });
 
@@ -517,8 +518,11 @@ async function main() {
       await home.goto(`${BASE}/`);
       await home.getByRole('button', { name: '02 Men' }).waitFor();
       expectEq(JSON.stringify((await hero(home)).numbers), JSON.stringify(['01 DATES Signature', '02 Men', '03 Women', '04 New Arrivals']), 'campaign numbers');
+      // the banner keeps changing on its own (every 5.5 s), so pause it before checking one campaign
+      await home.getByRole('button', { name: 'Pause campaigns' }).click();
       await home.getByRole('button', { name: '02 Men' }).click();
       const h = await poll(() => hero(home), (x) => x.head === 'Built for the city.' && x.photos.some((u) => u.includes('content%2F')));
+      expectEq(h.label, 'Men', 'campaign label');
       expectEq(h.cta, '/shop/men/jackets', 'campaign link');
       await home.close();
     });

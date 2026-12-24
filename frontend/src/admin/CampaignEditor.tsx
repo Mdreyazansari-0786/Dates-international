@@ -89,7 +89,7 @@ export function CampaignsPanel({ value, onChange, open, setOpen }: {
     <div className="mt-6 border-t border-line pt-5">
       <p className="text-[13px] font-medium">Homepage campaign carousel ({value.hero.length} campaigns, {shown.length} shown)</p>
       <p className="mt-1 text-[13px] text-smoke">
-        The homepage opens with these campaigns, one every 6 seconds, in this order. Each shows two photos with its headline and two buttons;
+        The homepage opens with these campaigns as a wide banner, changing every 5.5 seconds, in this order. Each shows two photos, its label in large capitals with the headline as a small line above it, and two buttons;
         the garments' names and prices are read live from the catalogue. Choose a campaign to edit it, then <strong>Save settings</strong>.
       </p>
       <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -159,8 +159,8 @@ function HeroCampaignEditor({ c, catalog, number, onChange, onClose }: {
         <input type="checkbox" checked={c.active} onChange={(e) => set('active', e.target.checked)} /> Show this campaign on the homepage
       </label>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {text('Campaign label', c.collection, (v) => set('collection', v), LIMITS.collection, 'Shown above the headline, for example “Men”. The number (01, 02 …) comes from the campaign’s place.')}
-        {text('Headline', c.headline, (v) => set('headline', v), LIMITS.headline, `Shown in capitals. Up to ${LIMITS.headline} characters.`)}
+        {text('Campaign label', c.collection, (v) => set('collection', v), LIMITS.collection, 'Shown large on the banner, for example “Men”. Short words read best; the size adjusts to the longest word.')}
+        {text('Headline', c.headline, (v) => set('headline', v), LIMITS.headline, `The small line above the label, in spaced capitals. Up to ${LIMITS.headline} characters.`)}
         <div className="md:col-span-2">
           <Field label="Supporting text" hint={`One or two short sentences. Up to ${LIMITS.text} characters.`}>
             <textarea className="field-area text-[14px]" rows={2} maxLength={LIMITS.text} value={c.text} onChange={(e) => set('text', e.target.value)} />

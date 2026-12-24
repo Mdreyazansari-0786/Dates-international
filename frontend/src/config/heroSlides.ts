@@ -93,5 +93,5 @@ export const HERO_SLIDES: HeroCampaign[] = [
   },
 ];
 
-/** Time each campaign stays on screen while the hero plays (ms): 6 s. */
-export const HERO_SLIDE_MS = 6000;
+/** Time each campaign stays on screen while the hero plays (ms): 5.5 s. */
+export const HERO_SLIDE_MS = 5500;

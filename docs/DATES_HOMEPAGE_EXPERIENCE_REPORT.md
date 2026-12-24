@@ -44,6 +44,10 @@ headline only in campaign moments.
 
 ## 3. Hero implementation
 
+> **Update:** the hero has since become a dark, full-width banner carousel that changes every 5.5 seconds (the
+> campaigns and their copy are unchanged). Layout, behaviour and test results are in section 15; the description
+> below is the earlier version.
+
 Files: `frontend/src/hero/Hero.tsx` (rewritten), `frontend/src/config/heroSlides.ts` (rewritten),
 `frontend/src/index.css` ("Hero campaign carousel"), `frontend/src/lib/catalog.ts` (`getProductsBySlugs`, new).
 
@@ -477,3 +481,62 @@ merge, checks, loading), `frontend/src/admin/CampaignEditor.tsx` (new), `fronten
 
 **Still to check on the real site:** editing a campaign in your own project and viewing it on a phone (checklist
 in `docs/TESTING.md`). Campaigns cannot be added, removed or reordered.
+
+## 15. Update: banner-style hero carousel
+
+The hero is now a dark, full-width banner carousel in the style of the reference the owner supplied (a wide
+cinematic photo with the text on its dark side, a small line in spaced capitals above one large word, and small
+square indicators at the bottom right). Only the layout and style were taken from the reference; every photo,
+product and word comes from the DATES campaigns, which are still edited in Admin → Settings (section 14).
+
+**Layout**
+- **Desktop (1024 px and up):** the banner sits under the navbar, about 2.5 : 1 (500–760 px tall). The campaign's two
+  on-model photos fill the right 60% edge to edge; their left edge fades into a backdrop made from the first photo,
+  blurred and darkened, so the banner reads as one picture. The backdrop reuses the first photo's file (same
+  `sizes`), so it costs no extra download. The text sits on the dark left side.
+- **Text:** the campaign headline is the small line in spaced capitals ("WEAR YOUR FREEDOM."), and the campaign label
+  is the large word under it ("MEN", "WOMEN", "KIDS"). The label's size follows its longest word, so a long label
+  edited in admin still fits its column. Then the supporting text, the two buttons (a light one and an outlined one),
+  and "In this look" with live names and prices. "DATES — Feel Free" with the crest sits bottom left.
+- **Tablet:** the two photos side by side; **phone:** the first photo. On both, the photos fade into the dark panel
+  where the text starts, so the text never covers a face.
+- The banner is dark in both themes, like a photograph. The navbar above it keeps its theme colours.
+- **Controls:** bottom right, in a small dark pill: previous, five square indicators (named "01 DATES Signature",
+  "02 Men" … for screen readers and voice control), next, and pause / play. The visible "01 / 05" counter and the
+  progress line were removed with the old layout.
+
+**Behaviour**
+- Changes campaign every **5.5 seconds** (`HERO_SLIDE_MS`), including while the mouse rests on it. The old
+  carousel paused on hover; this one keeps going, as asked.
+- Still pauses while keyboard focus is inside it (only focus from the keyboard: clicking an indicator does not stop
+  it), while the tab is hidden, and after **Pause** (WCAG 2.2.2). With "reduce motion" it starts paused and
+  campaigns crossfade.
+- Transition: the new campaign wipes in from the side it comes from while its photos settle from a slight zoom; the
+  label's words rise one after another.
+- Unchanged: ← / → keys, swipe on phones, hidden campaigns inert and hidden from screen readers, a polite
+  announcement only while paused, the same height on every campaign, and an empty banner of the final size while the
+  store settings load (no flash of the built-in campaigns).
+- **Fixed on the way:** pressing ← and → quickly across a change of direction could leave the carousel on the wrong
+  campaign (a delayed change overwrote a newer one). This was also in the old hero. The last key pressed now wins.
+
+**Files:** `frontend/src/hero/Hero.tsx`, `frontend/src/index.css` ("Hero campaigns"),
+`frontend/src/config/heroSlides.ts` (5.5 s), `frontend/src/admin/CampaignEditor.tsx` (field hints describe where
+each text appears), `tests/e2e/e2e-admin.mjs` (reads the new markup, pauses before checking one campaign),
+`docs/TESTING.md`.
+
+**Testing (emulators, fresh seed, Chromium):**
+
+| Check | Result |
+| --- | --- |
+| `npm test` (backend integration) | 95 / 95 |
+| `e2e:admin` | 31 checks passed, including the campaign edit shown on the homepage (headline, large label, link, photo) |
+| `e2e:auth`, `e2e`, `e2e:journey`, `e2e:orders`, `e2e:shipping`, `e2e:extras` | 10, 13, 13, 23, 6, 12 checks: all passed |
+| `e2e:defects` | 22 passed, 0 failed (including the help-chat button never covering the hero controls at 390, 768 and 1280 px) |
+| `audit:site` | 79 public pages (phone, tablet, desktop) and 8 account pages: no issues |
+| Browser checks (scripted, screenshots reviewed) | All five campaigns at 390, 768 and 1280 px; 360, 1024, 1440 and 1920 px; both themes; the longest copy the editor allows, including one 24-letter word (no overflow, no sideways scroll); no console errors |
+| Timing and pausing | The campaign timer fired after 5.50 s on a phone-size page. On a 1280 px desktop page, with the mouse resting on the banner, it kept changing, 5.7–5.8 s apart: in this headless browser the 3D campaign stage under the hero (now partly on screen at load) renders in software and delays the timer; on a machine with a graphics card it renders in a few milliseconds. Keyboard focus inside: no change in 8 s. Paused: no change in 7 s. Reduced motion: starts paused, **Play** starts it |
+| Keys, swipe, loading | → ← ← and other fast sequences end on the right campaign; a left swipe on an emulated iPhone moves on; with the settings held back 1.5 s the banner keeps its size (no photos, text hidden, `aria-busy`) and nothing below it moves |
+| Lighthouse, homepage, first visit (3 runs each, same session, previous commit vs this one) | Mobile median 63 → 67, LCP 6.32 → 6.06 s, TBT 412 → 303 ms, CLS 0 → 0. Desktop 97 → 97, LCP 1.23 → 1.18 s, TBT 12 → 26 ms (the 3D stage now starts at load on a tall desktop screen), CLS 0 → 0. Compare within this row only |
+
+**Still to check on the real site:** the banner on a real phone and laptop (checklist in `docs/TESTING.md`), and
+whether 5.5 seconds feels right; it is one number, `HERO_SLIDE_MS` in `frontend/src/config/heroSlides.ts`.

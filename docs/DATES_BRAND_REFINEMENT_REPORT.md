@@ -96,7 +96,7 @@ There is no layout shift and no sideways scroll at any width.
 
 **Controls and behaviour:**
 
-- The carousel autoplays at 6 s per slide.
+- The carousel autoplays at 6 s per slide. (Update: it is now a dark full-width banner that changes every 5.5 s, including while the mouse is over it; see section 15 of `docs/DATES_HOMEPAGE_EXPERIENCE_REPORT.md`.)
 - The active indicator fills as a progress line, and a counter shows the slide number (01 / 05).
 - Previous and next buttons are provided.
 - The carousel pauses while the mouse is over it, while keyboard focus is inside it, and while the tab is hidden.
