@@ -75,10 +75,23 @@ async function callFn(name, data, token) {
 }
 const mock = (port, path, body) => fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
 
-const created = { productId: null, variants: [], orders: [], uid: null, settings: null };
+const created = { productId: null, variants: [], orders: [], uid: null, settings: null, invoiceConfig: undefined };
+
+// A made-up GSTIN in a valid format for these tests (check digit computed), never the store's real one.
+const B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const gstinFor = (first14) => {
+  let sum = 0;
+  for (let i = 0; i < 14; i++) { const p = B36.indexOf(first14[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + (p % 36); }
+  return first14 + B36[(36 - (sum % 36)) % 36];
+};
+const TEST_GSTIN = gstinFor('03ABCDE1234F1Z');
 
 async function teardown() {
   if (created.settings) await db.doc('settings/site').set(created.settings).catch(() => {});
+  if (created.invoiceConfig !== undefined) {
+    if (created.invoiceConfig) await db.doc('adminConfig/invoice').set(created.invoiceConfig).catch(() => {});
+    else await db.doc('adminConfig/invoice').delete().catch(() => {});
+  }
   if (created.productId) {
     await db.collection('products').doc(created.productId).delete().catch(() => {});
     await bucket.deleteFiles({ prefix: `products/${created.productId}/` }).catch(() => {});
@@ -283,6 +296,81 @@ async function main() {
       await page.getByText(/Called the customer, address confirmed/).waitFor();
     });
 
+    console.log('Invoices');
+    await step('before the business details are confirmed: a draft lists what is missing, and no invoice is issued', async () => {
+      created.invoiceConfig = (await getDoc('adminConfig/invoice')) ?? null;
+      await db.doc('adminConfig/invoice').delete();
+      await page.goto(`${BASE}/account/orders/${pre.orderId}/invoice`);
+      await page.getByText('Not issued yet: these details are missing or unconfirmed').waitFor();
+      await page.getByText(/Legal name · Registered address/).waitFor();
+      if ((await getDoc(`orders/${pre.orderId}`)).invoice) throw new Error('an invoice was issued without business details');
+    });
+
+    await step('the owner enters the business details; a mistyped GSTIN is caught', async () => {
+      await page.goto(`${BASE}/admin/settings`);
+      const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Invoice & business details' }) }).last();
+      await panel.getByText('Tax invoices are not being issued yet').waitFor();
+      await panel.getByLabel('Legal name (as on the GST certificate)').fill('Test Proprietor');
+      await panel.getByLabel('Trade name (optional)').fill('Test Traders');
+      await panel.getByLabel('Registered address (principal place of business)').fill('1 Test Street\nLudhiana, Punjab 141001');
+      await panel.getByLabel(/^State/).selectOption('Punjab');
+      await panel.getByLabel('PAN', { exact: true }).fill('ABCDE1234F');
+      await panel.getByLabel(/^GSTIN/).fill(TEST_GSTIN.slice(0, 14) + (TEST_GSTIN[14] === 'A' ? 'B' : 'A'));
+      await panel.getByText('This GSTIN is not valid: check each character.').waitFor();
+      await panel.getByLabel(/^GSTIN/).fill(TEST_GSTIN);
+      await panel.getByLabel('Authorised signatory (optional)').fill('Proprietor');
+      await panel.getByLabel('Default HSN code').fill('6201');
+      await panel.getByLabel(/I have checked these details/).check();
+      await panel.getByRole('button', { name: 'Save invoice details' }).click();
+      await toast('Saved. New invoices use these details.');
+      await panel.getByText('Tax invoices are being issued with these details.').waitFor();
+      const cfg = await getDoc('adminConfig/invoice');
+      expectEq(cfg.stateCode, '03', 'state code');
+      expectEq(cfg.confirmed, true, 'confirmed');
+    });
+
+    await step('the tax invoice: numbered, seller and buyer details, IGST for another state, totals match the order, prints to PDF', async () => {
+      await page.goto(`${BASE}/account/orders/${pre.orderId}/invoice`);
+      await page.getByRole('heading', { name: 'Tax Invoice' }).waitFor();
+      const o = await poll(() => getDoc(`orders/${pre.orderId}`), (d) => Boolean(d.invoice));
+      if (!/^DI\/\d\d-\d\d\/\d{5}$/.test(o.invoice.number)) throw new Error(`invoice number ${o.invoice.number}`);
+      expectEq(o.invoice.totals.total, o.pricing.total, 'invoice total');
+      expectEq(o.invoice.interState, true, 'Maharashtra is inter-state');
+      const inv = page.locator('article.invoice');
+      for (const t of [o.invoice.number, 'Test Proprietor', TEST_GSTIN, 'ABCDE1234F', 'Riya Kapoor', 'Maharashtra (27)', '6201', 'IGST', 'Authorised signatory', 'Proprietor'])
+        await inv.getByText(t).filter({ visible: true }).first().waitFor();
+      await inv.getByText(/^Rupees .* Only$/).waitFor();
+      const total = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: o.pricing.total % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(o.pricing.total / 100);
+      await inv.getByText(total).filter({ visible: true }).first().waitFor();
+      await page.emulateMedia({ media: 'print' });
+      if (await page.getByRole('button', { name: 'Print / save as PDF' }).isVisible()) throw new Error('print button shows on paper');
+      const pdf = await page.pdf({ format: 'A4', printBackground: true });
+      if (pdf.length < 20000) throw new Error(`PDF only ${pdf.length} bytes`);
+      await page.emulateMedia({ media: 'screen' });
+      // opening it again shows the same invoice (issued once)
+      await page.reload();
+      await page.getByText(o.invoice.number).filter({ visible: true }).first().waitFor();
+      expectEq((await getDoc(`orders/${pre.orderId}`)).invoice.number, o.invoice.number, 'number unchanged');
+    });
+
+    await step('the customer gets their own invoice, next in the series', async () => {
+      const cctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const cp = await cctx.newPage();
+      cp.setDefaultTimeout(20000);
+      await cp.goto(`${BASE}/login?next=/account/orders/${cod.orderId}/invoice`);
+      await cp.fill('#li-email', EMAIL);
+      await cp.fill('#li-pass', PASSWORD);
+      await cp.getByRole('button', { name: /sign in/i }).first().click();
+      await cp.getByRole('heading', { name: 'Tax Invoice' }).waitFor();
+      const a = (await getDoc(`orders/${pre.orderId}`)).invoice.number;
+      const b = (await poll(() => getDoc(`orders/${cod.orderId}`), (d) => Boolean(d.invoice))).invoice.number;
+      expectEq(Number(b.split('/')[2]), Number(a.split('/')[2]) + 1, 'next invoice number');
+      await cp.getByText(b).first().waitFor();
+      const overflow = await cp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 1) throw new Error(`invoice scrolls sideways on a phone by ${overflow}px`);
+      await cctx.close();
+    });
+
     console.log('Returns');
     await step('process a return: approve, receive (restock), record the COD refund', async () => {
       expectEq((await mock(7072, '/simulate/track', { awb, status: 'DELIVERED' })).webhookStatus, 200, 'delivered webhook');
@@ -359,29 +447,38 @@ async function main() {
     });
 
     console.log('Homepage banners & media');
-    await step('a javascript: link is refused for the hero button', async () => {
+    await step('the homepage carousel is listed (5 slides, each with its DATES photo)', async () => {
       await page.goto(`${BASE}/admin/settings`);
-      await page.getByLabel('Hero button link (e.g. /collections/new)').fill('javascript:alert(1)');
-      await page.getByRole('button', { name: 'Save settings' }).click();
-      await toast('Hero button link must start with / (a page on this site) or https://');
+      await page.getByText('Homepage carousel (5 slides)').waitFor();
+      for (const h of ['Express Your Everyday.', 'Confidence in Every Detail.', 'Style Without Limits.', 'Little Styles. Big Personalities.', 'Your Style. Your Freedom.'])
+        await page.getByText(h, { exact: true }).waitFor();
     });
 
-    await step('edit the hero button and upload a poster; the homepage shows them', async () => {
-      await page.getByLabel('Hero button text').fill('Shop the edit');
-      await page.getByLabel('Hero button link (e.g. /collections/new)').fill('/collections/women');
-      await page.locator('label', { hasText: 'Hero poster image' }).locator('input[type=file]').setInputFiles(POSTER);
-      await poll(() => page.getByLabel('Hero poster image URL').inputValue(), (v) => v.includes('/o/content'));
+    await step('a javascript: link is refused for the promo button', async () => {
+      await page.getByLabel('Button link (e.g. /collections/sale)').fill('javascript:alert(1)');
+      await page.getByRole('button', { name: 'Save settings' }).click();
+      await toast('Promo button link must start with / (a page on this site) or https://');
+    });
+
+    await step('edit the promo banner and upload its photo; the homepage shows them', async () => {
+      const before = (await getDoc('settings/site'))?.promo ?? null;
+      await page.getByLabel('Button text').fill('Shop the edit');
+      await page.getByLabel('Button link (e.g. /collections/sale)').fill('/collections/women');
+      await page.locator('label', { hasText: 'Banner image' }).locator('input[type=file]').setInputFiles(POSTER);
+      await poll(() => page.getByLabel('Banner image URL').inputValue(), (v) => v.includes('/o/content'));
       await page.getByRole('button', { name: 'Save settings' }).click();
       await toast(/Settings saved/);
-      const s = await poll(() => getDoc('settings/site'), (d) => d.hero?.ctaLabel === 'Shop the edit');
-      if (!s.hero.posterUrl.includes('/o/content')) throw new Error(`poster ${s.hero.posterUrl}`);
+      const s = await poll(() => getDoc('settings/site'), (d) => d.promo?.cta === 'Shop the edit');
+      if (!s.promo.image.includes('/o/content')) throw new Error(`promo image ${s.promo.image}`);
       const home = await context.newPage();
       await home.goto(`${BASE}/`);
       const cta = home.getByRole('link', { name: /Shop the edit/ }).first();
       await cta.waitFor();
-      expectEq(await cta.getAttribute('href'), '/collections/women', 'CTA href');
-      await home.locator(`video[poster*="content%2F"], img[src*="content%2F"]`).first().waitFor({ state: 'attached' });
+      expectEq(await cta.getAttribute('href'), '/collections/women', 'promo href');
+      await home.locator('img[src*="content%2F"]').first().waitFor({ state: 'attached' });
       await home.close();
+      // put the promo back as it was, so later suites and screenshots see the store's own banner
+      await db.doc('settings/site').set({ promo: before ?? {} }, { mergeFields: ['promo'] });
     });
 
     await step('Media page: the product photo is listed with its product; photo problems are reported', async () => {

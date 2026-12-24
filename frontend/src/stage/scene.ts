@@ -96,12 +96,12 @@ export async function createStage(o: StageOptions): Promise<StageHandle> {
 
   const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 60);
 
-  // Lights: soft fill, a warm key that follows the pointer, an emerald rim from behind (the campaign's two colours).
+  // Lights: soft fill, a warm key that follows the pointer, a soft champagne rim from behind.
   scene.add(new AmbientLight(0xffffff, 0.35));
   const key = new DirectionalLight(0xfff3df, 2.4);
   key.position.set(2, 3, 6);
   scene.add(key);
-  const rim = new PointLight(0x2fa37f, 30, 30, 2);
+  const rim = new PointLight(0xf0d6a0, 24, 30, 2);
   rim.position.set(-5, 2, -5);
   scene.add(rim);
 

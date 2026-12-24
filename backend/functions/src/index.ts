@@ -6,4 +6,5 @@ export { adminUpdateOrderStatus, adminResolveAttention, adminAdjustStock, adminR
 export { ensureProfile, subscribeNewsletter, submitReview, contactSupport, supportChat, unsubscribe } from './customer';
 export { onOrderWritten, onRefundWritten, onReviewWritten, onVariantWritten, abandonedCartRecovery, lowStockDigest } from './background';
 export { seoProduct, sitemap, robots } from './seo';
+export { adminGetInvoiceSettings, adminSaveInvoiceSettings, issueInvoice } from './invoice';
 export { devTools } from './dev';

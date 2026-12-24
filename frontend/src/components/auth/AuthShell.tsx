@@ -8,8 +8,8 @@ import { Crest3D } from './Crest3D';
 
 /**
  * The shared sign-in design used by BOTH the customer login (/login) and the admin sign-in (/admin/*): the campaign
- * photograph with a short story on the left (desktop), and on the right a smoked-glass card over warm dark light with
- * the 3D DATES crest centred on its top edge. On phones and tablets the photograph becomes a dimmed backdrop.
+ * photograph with a short story on the left (desktop), and on the right an ivory glass card over warm beige light with
+ * the 3D DATES crest centred on its top edge. On phones and tablets the photograph becomes a soft backdrop under a beige wash.
  *
  * Presentation only. Each page keeps its own forms, Firebase calls, validation and redirects; this component only
  * lays them out. `standalone` is for a page shown outside the store layout (the admin sign-in): it fills the screen,
@@ -31,17 +31,18 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
   useDepthScene(scene);
   const Panel = standalone ? 'main' : 'div';
   return (
-    <div ref={scene} className={cx('relative isolate grid bg-ink text-white lg:grid-cols-[1.1fr_1fr]', standalone ? 'min-h-[100svh]' : 'min-h-[calc(100svh-72px)]')}>
-      {/* Campaign photograph: the left column on desktop, a dimmed full-bleed backdrop behind the glass below that */}
+    <div ref={scene} className={cx('relative isolate grid bg-beige text-ink lg:grid-cols-[1.1fr_1fr]', standalone ? 'min-h-[100svh]' : 'min-h-[calc(100svh-72px)]')}>
+      {/* DATES photograph: the left column on desktop, a soft full-bleed backdrop behind the glass below that */}
       <aside aria-hidden className="absolute inset-0 -z-10 overflow-hidden lg:relative lg:z-auto">
         <div data-depth="-10" className="absolute -inset-5">
           <div className="portal-img h-full w-full">
             <ResponsiveImage src={photo.src} alt="" sizes="(min-width: 1024px) 55vw, 100vw" priority style={{ objectPosition: photo.position }} className="h-full w-full object-cover" />
           </div>
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/40" />
-        <div className="absolute inset-0 bg-gradient-to-r from-emerald-dark/50 to-transparent" />
-        <div className="relative hidden h-full flex-col justify-between p-12 lg:flex xl:p-16">
+        {/* phones/tablets: a beige wash so the glass card reads as part of the beige scene; desktop: espresso shade at the
+            top (logo) and bottom (story) only, so the photograph stays warm and clear */}
+        <div className="absolute inset-0 bg-beige/80 lg:bg-transparent lg:bg-[linear-gradient(to_bottom,rgb(48_39_31/0.45),transparent_22%,transparent_45%,rgb(48_39_31/0.88))]" />
+        <div className="relative hidden h-full flex-col justify-between p-12 text-white lg:flex xl:p-16">
           {standalone ? <Logo light /> : <span />}
           <div className="max-w-md">
             <p className="rise-in kicker kicker-light" style={{ '--i': 1 } as CSSProperties}>{story.kicker}</p>
@@ -52,9 +53,9 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
         </div>
       </aside>
 
-      {/* The card: warm dark light with slow drifting glows; over the photograph on smaller screens it lets some through */}
+      {/* The card: warm beige light with slow drifting glows; over the photograph on smaller screens it lets some through */}
       <Panel className="grain relative flex items-center justify-center overflow-hidden px-4 pb-10 pt-14 sm:px-10 lg:pb-12 lg:pt-14">
-        <div aria-hidden className="bg-lux-dark absolute inset-0 -z-10 opacity-[0.82] lg:opacity-100" />
+        <div aria-hidden className="bg-lux-beige absolute inset-0 -z-10 opacity-[0.7] lg:opacity-100" />
         <div aria-hidden className="aurora -z-10" />
         <div className="tilt-stage relative w-full max-w-[440px]">
           <div className="relative">
@@ -64,7 +65,7 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
                 <div key={title} className="auth-swap text-center">
                   {badge}
                   <h1 className="display text-[28px] leading-[1.15] sm:text-[32px]">{title}</h1>
-                  <p className="mt-1 text-[14px] text-white/75">{lead}</p>
+                  <p className="mt-1 text-[14px] text-smoke">{lead}</p>
                 </div>
                 {children}
               </div>
@@ -73,7 +74,7 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
               <Crest3D tilt={12} className="crest-in absolute inset-x-0 -top-10 z-10 mx-auto w-20 sm:-top-[46px] sm:w-[92px]" />
             </div>
           </div>
-          <div className="rise-in mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-[12px] text-white/75" style={{ '--i': 2 } as CSSProperties}>
+          <div className="rise-in mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 text-[12px] text-smoke" style={{ '--i': 2 } as CSSProperties}>
             {footer}
           </div>
         </div>
@@ -85,14 +86,14 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
 /** Small champagne label above the card title (the admin sign-in uses it for "Admin portal"). */
 export function AuthBadge({ children }: { children: ReactNode }) {
   return (
-    <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-champagne/40 bg-black/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-champagne">
+    <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-champagne/60 bg-white/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-bronze">
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 3 5 6v5c0 4.4 3 8.4 7 10 4-1.6 7-5.6 7-10V6l-7-3Z" /></svg>
       {children}
     </p>
   );
 }
 
-/** Error message under a form: a red rule and tint that read on the dark glass, announced by screen readers. */
+/** Error message under a form: a red rule and tint that read on the ivory glass, announced by screen readers. */
 export function FormError({ children, className }: { children: ReactNode; className?: string }) {
   return <p role="alert" className={cx('alert-glass', className)}>{children}</p>;
 }
@@ -106,7 +107,7 @@ export function PasswordInput({ id, value, onChange, autoComplete, required, des
     <div className="relative">
       <input id={id} type={show ? 'text' : 'password'} autoComplete={autoComplete} className="field-glass pr-20" value={value} onChange={(e) => onChange(e.target.value)} required={required} aria-describedby={describedBy} />
       <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls={id} aria-label={show ? 'Hide password' : 'Show password'}
-        className="absolute inset-y-1 right-1 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75 transition-colors hover:text-champagne">
+        className="absolute inset-y-1 right-1 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-smoke transition-colors hover:text-bronze">
         {show ? 'Hide' : 'Show'}
       </button>
     </div>

@@ -100,10 +100,10 @@ export function CampaignStage() {
       id="campaign"
       aria-labelledby="campaign-title"
       onPointerMove={mode === '3d' ? onMove : undefined}
-      className={`stage relative overflow-hidden bg-emerald-dark text-white ${mode === '3d' ? 'h-[100svh] min-h-[680px] max-h-[1000px]' : 'py-16 md:py-24'}`}
+      className={`stage relative overflow-hidden bg-beige text-ink ${mode === '3d' ? 'h-[100svh] min-h-[680px] max-h-[1000px]' : 'py-16 md:py-24'}`}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgb(15_74_59/0.9),transparent_70%)]" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgb(255_255_255/0.6),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-beige-deep/80 to-transparent" />
 
       {/* CSS wordmark: the design on phones and reduced motion, and the placeholder until the 3D scene is ready */}
       <p aria-hidden className={`stage-word pointer-events-none absolute inset-x-0 select-none text-center ${mode === '3d' ? 'top-[24%]' : 'bottom-[-0.14em] md:bottom-auto md:top-[18%]'} ${ready ? 'opacity-0' : mode === '3d' ? 'opacity-100' : 'opacity-30'}`}>DATES</p>
@@ -112,10 +112,10 @@ export function CampaignStage() {
 
       <div ref={head} className={`card-in container-x relative z-10 flex flex-col gap-4 ${mode === '3d' ? 'pt-14' : 'md:flex-row md:items-end md:justify-between'}`}>
         <div>
-          <p className="eyebrow flex items-center gap-2.5 !text-champagne"><span aria-hidden className="inline-block h-1 w-1 rotate-45 bg-champagne" />The DATES collections</p>
-          <h2 id="campaign-title" className="display mt-3 text-4xl leading-[1.05] md:text-6xl">One brand. <em className="text-champagne">Every generation.</em></h2>
+          <p className="eyebrow flex items-center gap-2.5 !text-bronze"><span aria-hidden className="inline-block h-1 w-1 rotate-45 bg-champagne" />The DATES collections</p>
+          <h2 id="campaign-title" className="display mt-3 text-4xl leading-[1.05] md:text-6xl">One brand. <em className="text-bronze">Every generation.</em></h2>
         </div>
-        <p className="max-w-sm text-[14px] leading-relaxed text-white/70">
+        <p className="max-w-sm text-[14px] leading-relaxed text-smoke">
           {mode === '3d' ? 'Move your mouse to look around the set. Choose a frame to shop.' : 'Women, men and kids. Choose a collection to step inside.'}
         </p>
       </div>
@@ -130,10 +130,10 @@ export function CampaignStage() {
                   to={it.href}
                   onPointerEnter={() => highlight(it.id)} onPointerLeave={() => highlight(null)}
                   onFocus={() => highlight(it.id)} onBlur={() => highlight(null)}
-                  className={`group inline-flex flex-col items-center gap-1.5 transition-colors duration-300 ${hover === it.id ? 'text-champagne' : 'text-white'}`}
+                  className={`group inline-flex flex-col items-center gap-1.5 transition-colors duration-300 ${hover === it.id ? 'text-bronze' : 'text-ink'}`}
                 >
                   <span className="display text-2xl">{it.label}</span>
-                  <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70 group-hover:text-white">
+                  <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-smoke group-hover:text-ink">
                     Shop {it.label} <IconArrow size={14} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
                   </span>
                 </Link>
@@ -141,7 +141,7 @@ export function CampaignStage() {
             ))}
           </ul>
           <div ref={cursor} aria-hidden className="pointer-events-none absolute left-0 top-0 z-20">
-            <div className={`stage-cursor -ml-11 -mt-11 grid h-[88px] w-[88px] place-items-center rounded-full border border-champagne bg-black/35 text-center text-[10px] font-semibold uppercase leading-tight tracking-[0.2em] text-white backdrop-blur-sm ${current ? 'is-on' : ''}`}>
+            <div className={`stage-cursor -ml-11 -mt-11 grid h-[88px] w-[88px] place-items-center rounded-full border border-champagne bg-espresso/75 text-center text-[10px] font-semibold uppercase leading-tight tracking-[0.2em] text-white backdrop-blur-sm ${current ? 'is-on' : ''}`}>
               {current ? <span>View<br />{current.label}</span> : null}
             </div>
           </div>
@@ -160,7 +160,7 @@ function StageCard({ item, index }: { item: (typeof ITEMS)[number]; index: numbe
   return (
     <li ref={ref} className="card-in stage-card w-[78%] shrink-0 snap-center md:w-auto" style={{ '--tilt': index - 1 } as CSSProperties}>
       <Tilt max={6}>
-        <Link to={item.href} className="group relative block aspect-[3/4] overflow-hidden bg-ink ring-1 ring-champagne/60">
+        <Link to={item.href} className="group relative block aspect-[3/4] overflow-hidden bg-ink text-white ring-1 ring-champagne/60 shadow-[0_30px_60px_-40px_rgb(48_39_31/0.6)]">
           <ResponsiveImage src={item.image.src} alt={item.image.alt} sizes="(min-width: 768px) 60vw, 150vw" style={{ objectPosition: item.image.position }} className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-[1.04]" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
           <div className="absolute bottom-0 p-6 [transform:translateZ(30px)]">

@@ -28,7 +28,7 @@ export function AdminSignIn() {
         title={mode === 'signin' ? 'Admin sign-in' : 'Reset password'}
         lead={mode === 'signin' ? 'For approved DATES staff only.' : 'We will email you a link to choose a new password.'}
         footer={<>
-          <Link to="/" className="hover-line hover:text-white">← Back to store</Link>
+          <Link to="/" className="hover-line hover:text-ink">← Back to store</Link>
           <span className="flex items-center gap-1.5"><LockIcon />Secure connection</span>
         </>}
       >
@@ -53,13 +53,13 @@ function SignInForm({ onForgot }: { onForgot: () => void }) {
       <div>
         <div className="flex items-baseline justify-between gap-3">
           <label className="label-glass" htmlFor="li-pass">Password</label>
-          <button type="button" onClick={onForgot} className="hover-line mb-1.5 text-[12px] text-white/75 hover:text-white">Forgot password?</button>
+          <button type="button" onClick={onForgot} className="hover-line mb-1.5 text-[12px] text-smoke hover:text-ink">Forgot password?</button>
         </div>
         <PasswordInput id="li-pass" autoComplete="current-password" value={password} onChange={setPassword} required />
       </div>
       {s.err && <FormError>{s.err}</FormError>}
       <button className="btn-gold w-full rounded-xl" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Signing in…' : 'Sign in'}</button>
-      {USE_EMULATORS && <p className="text-[12px] text-white/70">Emulator demo owner: owner@dates.test / dates-owner-123</p>}
+      {USE_EMULATORS && <p className="text-[12px] text-smoke">Emulator demo owner: owner@dates.test / dates-owner-123</p>}
     </form>
   );
 }
@@ -72,7 +72,7 @@ function ResetForm({ onBack }: { onBack: () => void }) {
     return (
       <div className="space-y-3.5">
         <p role="status" className="note-glass">If an account exists for <strong>{email}</strong>, a reset link is on its way.</p>
-        <button type="button" className="btn-ghost-light w-full rounded-xl" onClick={onBack}>Back to sign in</button>
+        <button type="button" className="btn-outline w-full rounded-xl" onClick={onBack}>Back to sign in</button>
       </div>
     );
   }
@@ -81,7 +81,7 @@ function ResetForm({ onBack }: { onBack: () => void }) {
       <div><label className="label-glass" htmlFor="ad-reset-email">Email</label><input id="ad-reset-email" type="email" autoComplete="username" className="field-glass" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
       {s.err && <FormError>{s.err}</FormError>}
       <button className="btn-gold w-full rounded-xl" disabled={s.busy} aria-busy={s.busy}>{s.busy ? 'Sending…' : 'Send reset link'}</button>
-      <button type="button" className="hover-line text-[13px] text-white/75 hover:text-white" onClick={onBack}>← Back to sign in</button>
+      <button type="button" className="hover-line text-[13px] text-smoke hover:text-ink" onClick={onBack}>← Back to sign in</button>
     </form>
   );
 }

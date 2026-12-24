@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useCart } from '@/context/Cart';
 import { useAuth } from '@/context/Auth';
@@ -16,13 +16,34 @@ const GENDERS = [
   { id: 'kids', label: 'Kids' },
 ] as const;
 
-export function Logo({ light }: { light?: boolean }) {
+const WORDMARK = [['D', 'left'], ['A', 'right'], ['T', 'below'], ['E', 'below'], ['S', 'below']] as const;
+const WORDMARK_KEY = 'dates:wordmark-played';
+
+/**
+ * The DATES crest and wordmark. With `animate` (the store header, once per browser session) the letters assemble in
+ * 3D: D swings in from the left, A from the right, T, E and S rise from below, and the crest turns in like a coin
+ * (index.css, "Navbar wordmark"). Transform and opacity only: every letter already holds its final place, so nothing
+ * shifts and the link works from the first frame. Reduced motion: the letters simply appear.
+ */
+export function Logo({ light, animate }: { light?: boolean; animate?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />
-      <span className={cx('text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>DATES</span>
+    <span className={cx('wordmark flex items-center gap-2.5', light && 'wordmark-light', animate && 'wm-play')}>
+      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="wm-crest h-[34px] w-[34px]" />
+      <span className={cx('text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>
+        <span className="sr-only">DATES</span>
+        <span aria-hidden className="wm-letters">
+          {WORDMARK.map(([l, from], i) => <span key={l} className="wm-l" data-from={from} style={{ '--i': i } as CSSProperties}>{l}</span>)}
+        </span>
+      </span>
     </span>
   );
+}
+
+/** True the first time in this browser session (the header wordmark animation plays once, not on every page). */
+function useFirstVisit() {
+  const [first] = useState(() => { try { return !sessionStorage.getItem(WORDMARK_KEY); } catch { return false; } });
+  useEffect(() => { try { sessionStorage.setItem(WORDMARK_KEY, '1'); } catch { /* storage blocked: it just plays again */ } }, []);
+  return first;
 }
 
 export function Header() {
@@ -47,7 +68,9 @@ export function Header() {
   useEffect(() => { setMega(null); setMobile(false); setSearch(false); }, [pathname]);
 
   const transparent = overHero && !scrolled && !mega;
-  const tone = transparent ? 'text-white' : 'text-ink';
+  // The hero is light beige, so the header keeps dark text even while it is transparent over it.
+  const tone = 'text-ink';
+  const playMark = useFirstVisit();
 
   return (
     <>
@@ -74,7 +97,7 @@ export function Header() {
               </ul>
             </nav>
           </div>
-          <Link to="/" aria-label="DATES home" className="shrink-0"><Logo light={transparent} /></Link>
+          <Link to="/" aria-label="DATES home" className="shrink-0"><Logo animate={playMark} /></Link>
           <div className="flex flex-1 items-center justify-end gap-0.5 sm:gap-2">
             <button type="button" className="icon-btn p-2" onClick={() => setSearch(true)} aria-label="Search"><IconSearch /></button>
             <Link to={user ? '/account' : '/login'} className="icon-btn hidden p-2 sm:block" aria-label={user ? 'My account' : 'Sign in'}><IconUser /></Link>
@@ -84,7 +107,7 @@ export function Header() {
             </Link>
             <button type="button" className="icon-btn relative p-2" onClick={() => cart.setDrawerOpen(true)} aria-label={`Bag, ${cart.count} items`}>
               <IconBag />
-              {cart.count > 0 && <span key={cart.count} className={cx('badge-pop absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold', transparent ? 'bg-white text-ink' : 'bg-ink text-white')}>{cart.count}</span>}
+              {cart.count > 0 && <span key={cart.count} className={cx('badge-pop absolute -right-0.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold', 'bg-ink text-white')}>{cart.count}</span>}
             </button>
           </div>
         </div>

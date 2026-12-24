@@ -31,6 +31,11 @@ function useProducts(f: ProductFilter, max = 10) {
   return state;
 }
 
+/** The old bundled promo photo (emerald satin) is replaced by a DATES on-model photo, including in settings saved with it. */
+const LEGACY_PROMO = '/images/banners/campaign-satin.jpg';
+const isLegacyPromo = (src: string) => src === LEGACY_PROMO;
+const promoImage = (src: string) => (!src || isLegacyPromo(src) ? SITE_IMAGES.promoBanner.src : src);
+
 export default function Home() {
   const { settings } = useSite();
   const newIn = useProducts({ kind: 'flag', flag: 'newArrival' });
@@ -46,11 +51,11 @@ export default function Home() {
         { '@context': 'https://schema.org', '@type': 'Organization', name: 'DATES', url: SITE_URL, logo: `${SITE_URL}/brand/dates-badge-512.png`, address: { '@type': 'PostalAddress', addressLocality: 'Ludhiana', addressRegion: 'Punjab', postalCode: '141008', addressCountry: 'IN' } },
         { '@context': 'https://schema.org', '@type': 'WebSite', name: 'DATES', url: SITE_URL, potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/search?q={query}`, 'query-input': 'required name=query' } },
       ]} />
-      {/* 1. Cinematic hero (campaign film) */}
+      {/* 1. Hero: the five-slide DATES campaign carousel */}
       <Hero />
       <Ticker items={[`Free shipping over ${formatINR(settings.freeShippingThreshold)}`, `${settings.returnWindowDays}-day easy returns`, 'Designed in Ludhiana', 'Cash on delivery available', 'Feel free']} />
 
-      {/* 1b. The campaign stage: Women, Men and Kids campaign stills in 3D (CSS version on phones / reduced motion) */}
+      {/* 1b. The campaign stage: Women, Men and Kids collection posters in 3D (CSS version on phones / reduced motion) */}
       <CampaignStage />
 
       {/* 2. New arrivals */}
@@ -69,19 +74,21 @@ export default function Home() {
         <ProductRail eyebrow="Editor's picks" title="Featured" products={featured.products} loading={featured.loading} href="/collections/featured" />
       </div>
 
-      {/* 8. Promotional campaign banner */}
+      {/* 8. Promotional campaign: an editorial split on warm beige (copy left, DATES photo right) */}
       {settings.promo.active && (
-        <section aria-label={settings.promo.title} className="relative overflow-hidden bg-emerald-dark text-white">
-          <Parallax amount={16}>
-            <ResponsiveImage src={settings.promo.image || SITE_IMAGES.promoBanner.src} alt="" sizes="100vw" className="h-full w-full object-cover opacity-70" />
-          </Parallax>
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />
-          <Reveal className="container-x relative flex min-h-[440px] flex-col items-start justify-center py-20 md:min-h-[560px]">
-            <p data-reveal className="kicker kicker-light">Limited time</p>
-            <h2 data-reveal className="display mt-4 max-w-2xl text-5xl md:text-7xl">{settings.promo.title}</h2>
-            <p data-reveal className="mt-5 max-w-md text-[16px] text-white/85">{settings.promo.subtitle}</p>
-            <Link data-reveal to={settings.promo.href} className="btn-gold group mt-9">{settings.promo.cta}<IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" /></Link>
-          </Reveal>
+        <section aria-label={settings.promo.title} className="bg-lux-beige overflow-hidden">
+          <div className="container-x grid items-center gap-10 py-16 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-16 md:py-24">
+            <Reveal>
+              <p data-reveal className="kicker">Limited time</p>
+              <h2 data-reveal className="display mt-4 max-w-2xl text-5xl leading-[1.04] md:text-7xl">{settings.promo.title}</h2>
+              <p data-reveal className="mt-5 max-w-md text-[16px] leading-relaxed text-smoke">{settings.promo.subtitle}</p>
+              <Link data-reveal to={settings.promo.href} className="btn-dark group mt-9">{settings.promo.cta}<IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" /></Link>
+            </Reveal>
+            <ClipReveal className="hs-arch relative aspect-[4/5] overflow-hidden bg-bone shadow-[0_50px_90px_-50px_rgb(48_39_31/0.65)] md:aspect-[5/6]">
+              <ResponsiveImage src={promoImage(settings.promo.image)} alt={settings.promo.image && !isLegacyPromo(settings.promo.image) ? '' : SITE_IMAGES.promoBanner.alt} sizes="(min-width: 768px) 42vw, 92vw"
+                style={{ objectPosition: settings.promo.image && !isLegacyPromo(settings.promo.image) ? undefined : SITE_IMAGES.promoBanner.position }} className="h-full w-full object-cover" />
+            </ClipReveal>
+          </div>
         </section>
       )}
 
@@ -136,7 +143,7 @@ function Ticker({ items }: { items: string[] }) {
     </ul>
   );
   return (
-    <div className="marquee overflow-hidden border-b border-white/10 bg-emerald-dark py-4 text-white/90" role="region" aria-label="Store promises">
+    <div className="marquee overflow-hidden border-y border-line bg-ivory py-4 text-ink/80" role="region" aria-label="Store promises">
       <div className="marquee-track flex w-max">{row()}{row(true)}{row(true)}{row(true)}</div>
     </div>
   );

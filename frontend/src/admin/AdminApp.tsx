@@ -73,8 +73,8 @@ export default function AdminApp() {
   if (!user) return <AdminSignIn />;
   if (!isAdmin || !registered) return (
     <Gate title="No admin access" body="This account does not have admin access. If access was just granted, refresh your session.">
-      <button type="button" className="btn-ghost-light" onClick={() => void refreshClaims()}>Refresh session</button>
-      <button type="button" className="btn-ghost-light" onClick={() => void signOut()}>Use another account</button>
+      <button type="button" className="btn-outline" onClick={() => void refreshClaims()}>Refresh session</button>
+      <button type="button" className="btn-outline" onClick={() => void signOut()}>Use another account</button>
       <Link className="btn-gold" to="/">Back to store</Link>
     </Gate>
   );
@@ -111,8 +111,8 @@ export default function AdminApp() {
     <div className="min-h-screen bg-ivory">
       <Seo title="Admin" noindex />
       <div className="flex">
-        {/* Sidebar: deep black with champagne accents; slides in over the page on small screens */}
-        <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-ink text-white transition-transform duration-300 ease-luxe lg:sticky lg:top-0 lg:h-screen lg:translate-x-0', menu ? 'translate-x-0 shadow-2xl' : '-translate-x-full')}>
+        {/* Sidebar: deep espresso with champagne accents; slides in over the page on small screens */}
+        <aside className={cx('fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-espresso text-white transition-transform duration-300 ease-luxe lg:sticky lg:top-0 lg:h-screen lg:translate-x-0', menu ? 'translate-x-0 shadow-2xl' : '-translate-x-full')}>
           <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-5">
             <Link to="/admin" className="flex items-center gap-2.5"><img src="/brand/dates-badge-64.png" alt="" className="h-8 w-8" /><span className="font-semibold tracking-[0.28em]">DATES</span></Link>
             <span className="rounded-full border border-champagne/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-champagne">Admin</span>
@@ -166,14 +166,14 @@ export default function AdminApp() {
 
 function Gate({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return (
-    <div className="bg-lux-dark relative grid min-h-screen place-items-center overflow-hidden p-6 text-center text-white">
+    <div className="bg-lux-beige relative grid min-h-screen place-items-center overflow-hidden p-6 text-center text-ink">
       <Seo title="Admin" noindex />
       <div aria-hidden className="aurora" />
-      <div className="glass-dark glass-in relative w-full max-w-lg px-8 py-12">
+      <div className="glass glass-in relative w-full max-w-lg rounded-[24px] px-8 py-12">
         <img src="/brand/dates-badge-128.png" alt="" className="mx-auto h-16 w-16" />
-        <p className="kicker kicker-light mt-6">DATES Admin</p>
+        <p className="kicker mt-6">DATES Admin</p>
         <h1 className="display mt-3 text-3xl">{title}</h1>
-        <p className="mt-3 text-white/70">{body}</p>
+        <p className="mt-3 text-smoke">{body}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">{children}</div>
       </div>
     </div>

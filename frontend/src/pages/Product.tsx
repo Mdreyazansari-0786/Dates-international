@@ -74,7 +74,7 @@ function ProductView({ p, variants: loaded }: { p: P; variants: ProductVariant[]
   const viewed = useRef('');
   useEffect(() => { if (viewed.current !== p.id) { viewed.current = p.id; trackViewItem(p); } }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Visual confirmation on the button itself (emerald + tick for 1.6 s); the label and click handling stay the same.
+  // Visual confirmation on the button itself (success green + tick for 1.6 s); the label and click handling stay the same.
   const [added, setAdded] = useState(false);
   const addedTimer = useRef(0);
   const flashAdded = () => { setAdded(true); clearTimeout(addedTimer.current); addedTimer.current = window.setTimeout(() => setAdded(false), 1600); };

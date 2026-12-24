@@ -9,6 +9,9 @@ import { formatDate } from '@/lib/util';
 import { adminApi, type ShippingSetup } from './adminApi';
 import { ImageUploadField } from './ImageUpload';
 import { AdminPage, Field, Panel, Table, Td, btn, btnDanger, btnGhost, inputCls, toPaise, toRupees } from './ui';
+import { HERO_SLIDES } from '@/config/heroSlides';
+import { InvoiceSettingsPanel } from './InvoiceSettings';
+import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 
 type MoneyKey = 'freeShippingThreshold' | 'standardShipping' | 'expressShipping' | 'codFee' | 'codMaxOrderValue';
 const MONEY: [MoneyKey, string, string?][] = [
@@ -76,21 +79,14 @@ export default function Settings() {
       <Panel title="Announcement & homepage">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Announcement bar"><input className={inputCls} value={s.announcement} onChange={(e) => set('announcement', e.target.value)} /></Field>
-          {text('hero', 'eyebrow', 'Hero eyebrow')}
-          {text('hero', 'title', 'Hero headline')}
-          {text('hero', 'subtitle', 'Hero sub-headline', true)}
-          {text('hero', 'ctaLabel', 'Hero button text')}
-          {text('hero', 'ctaHref', 'Hero button link (e.g. /collections/new)')}
-          <ImageUploadField label="Hero video (desktop)" kind="video" aspect="16/9" value={s.hero.videoUrl} onChange={(v) => sub('hero', 'videoUrl', v)} hint="MP4 or WebM under 60 MB, 1080p, muted, 10–20 s loop. Leave empty to use the DATES campaign film." />
-          <ImageUploadField label="Hero video (phones, optional)" kind="video" aspect="9/16" value={s.hero.mobileVideoUrl} onChange={(v) => sub('hero', 'mobileVideoUrl', v)} hint="A smaller 540p encode saves mobile data. Empty uses the desktop video." />
-          <ImageUploadField label="Hero poster image" aspect="16/9" value={s.hero.posterUrl} onChange={(v) => sub('hero', 'posterUrl', v)} hint="Shown while the video loads and for visitors who prefer reduced motion. Use a still from the video. Empty uses the campaign still." />
         </div>
+        <HeroSlidesInfo />
       </Panel>
       <Panel title="Promotional banner">
         <div className="grid gap-4 md:grid-cols-2">
           {text('promo', 'title', 'Title')}{text('promo', 'subtitle', 'Subtitle')}
           {text('promo', 'cta', 'Button text')}{text('promo', 'href', 'Button link (e.g. /collections/sale)')}
-          <div className="md:col-span-2"><ImageUploadField label="Banner image" aspect="21/9" value={s.promo.image} onChange={(v) => sub('promo', 'image', v)} hint="Wide campaign photo (at least 2000 × 860 px). Text sits on the left, so keep the subject centre or right." /></div>
+          <div className="md:col-span-2"><ImageUploadField label="Banner image" aspect="21/9" value={s.promo.image} onChange={(v) => sub('promo', 'image', v)} hint="Portrait photo (4:5, at least 1200 × 1500 px), shown in an arched frame beside the text. Empty uses the DATES denim sherpa photo." /></div>
           <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={s.promo.active} onChange={(e) => sub('promo', 'active', e.target.checked)} /> Show promo banner</label>
         </div>
       </Panel>
@@ -106,6 +102,7 @@ export default function Settings() {
         </div>
       </Panel>
       <ShippingSetupCheck />
+      <InvoiceSettingsPanel />
       <Panel title="Support & SEO">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Support email"><input type="email" className={inputCls} value={s.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} /></Field>
@@ -184,5 +181,25 @@ function ShippingSetupCheck() {
         </div>
       )}
     </Panel>
+  );
+}
+
+/** Read-only view of the homepage carousel. Its slides live in code (frontend/src/config/heroSlides.ts), so the copy
+ *  and the DATES product photos stay exactly as approved. The old hero video/poster/text fields stay in the saved
+ *  settings untouched (nothing is deleted), but the homepage no longer shows them. */
+function HeroSlidesInfo() {
+  return (
+    <div className="mt-6 border-t border-line pt-5">
+      <p className="text-[13px] font-medium">Homepage carousel ({HERO_SLIDES.length} slides)</p>
+      <p className="mt-1 text-[13px] text-smoke">Each slide shows a DATES product photo with its headline and two buttons. To change the copy, links or photos, edit <code className="rounded bg-cream px-1">frontend/src/config/heroSlides.ts</code>.</p>
+      <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {HERO_SLIDES.map((sl, i) => (
+          <li key={sl.id} className="overflow-hidden rounded-lg border border-line bg-paper">
+            <div className="aspect-[4/5] bg-bone"><ResponsiveImage src={sl.image.src} alt="" sizes="200px" style={{ objectPosition: sl.image.position }} className="h-full w-full object-cover" /></div>
+            <div className="p-2.5 text-[12px]"><p className="text-smoke">{i + 1}. {sl.collection}</p><p className="mt-0.5 font-medium leading-snug">{sl.headline}</p><p className="mt-0.5 text-smoke">Worn: {sl.worn}</p></div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

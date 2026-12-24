@@ -1,42 +1,79 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { formatINR } from '@shared';
+import { DEFAULT_INVOICE_SETTINGS, buildInvoice, type Invoice as InvoiceDoc } from '@shared';
 import { useOrder } from '@/lib/useOrder';
 import { PageLoader } from '@/components/Layout';
-import { formatAddress } from '@/components/AddressForm';
-import { PAYMENT_LABEL } from '@/components/OrderBits';
-import { formatDate } from '@/lib/util';
+import { InvoiceView } from '@/components/InvoiceView';
+import { useAuth } from '@/context/Auth';
 import { useSite } from '@/context/Settings';
+import { callable, errorMessage } from '@/lib/firebase';
+import { Seo } from '@/components/Seo';
 
-/** Printable order invoice (browser "Save as PDF"). GST registration details are added once provided. */
+type IssueResult = { status: 'issued'; invoice: InvoiceDoc } | { status: 'pending'; missing: string[]; preview: InvoiceDoc | null };
+const issueInvoice = callable<{ orderId: string }, IssueResult>('issueInvoice');
+
+/** Statuses that never become a sale: no invoice (one already issued is still shown). */
+const NO_INVOICE = ['placed', 'payment_failed', 'cancelled', 'rto'];
+
+/**
+ * The order's GST tax invoice: print it or save it as PDF from the browser's print dialog (print styles in index.css).
+ * The server issues it the first time it is opened (issueInvoice) once the store's business details are complete and
+ * confirmed; the invoice is then stored on the order and never changes. Until then customers see an order summary and
+ * admins a draft with the missing details marked "Pending".
+ */
 export default function Invoice() {
   const { id } = useParams();
   const { order } = useOrder(id);
+  const { isAdmin } = useAuth();
   const { settings } = useSite();
+  const [result, setResult] = useState<IssueResult | null>(null);
+  const [error, setError] = useState('');
+
+  const eligible = !!order && (!!order.invoice || !NO_INVOICE.includes(order.status));
+  useEffect(() => {
+    if (!order || order.invoice || !eligible || result) return;
+    let live = true;
+    issueInvoice({ orderId: order.id }).then((r) => { if (live) setResult(r); }, (e) => { if (live) setError(errorMessage(e)); });
+    return () => { live = false; };
+  }, [order, eligible, result]);
+
+  const summary = useMemo(() => {
+    if (!order) return null;
+    try { return buildInvoice(order, DEFAULT_INVOICE_SETTINGS, { number: '', issuedAt: order.createdAt }); } catch { return null; }
+  }, [order]);
+
   if (order === undefined) return <PageLoader />;
-  if (!order) return <p>Order not found.</p>;
+  if (!order) return <Shell><p className="py-16 text-center">Order not found.</p></Shell>;
+
+  const issued = order.invoice ?? (result?.status === 'issued' ? result.invoice : null);
+  const pending = result?.status === 'pending' ? result : null;
+
+  let body;
+  if (!eligible) body = <Note>An invoice is available once the order is confirmed.</Note>;
+  else if (issued) body = <InvoiceView inv={issued} mode="issued" brandEmail={settings.supportEmail} />;
+  else if (error) body = <Note tone="error">{error}</Note>;
+  else if (pending?.preview) body = <InvoiceView inv={pending.preview} mode="draft" missing={pending.missing} brandEmail={settings.supportEmail} />;
+  else if (pending && summary) body = <InvoiceView inv={summary} mode="summary" brandEmail={settings.supportEmail} />;
+  else body = <PageLoader />;
+
   return (
-    <div className="mx-auto max-w-3xl bg-paper p-8 text-[13px] print:p-0">
-      <div className="no-print mb-6 flex gap-3"><button type="button" className="btn-dark btn-sm" onClick={() => window.print()}>Print / save as PDF</button><Link to={`/account/orders/${order.id}`} className="btn-outline btn-sm">Back</Link></div>
-      <div className="flex items-start justify-between border-b border-ink pb-6">
-        <div className="flex items-center gap-3"><img src="/brand/dates-badge-128.png" alt="" className="h-12 w-12" /><div><p className="text-xl font-semibold tracking-[0.3em]">DATES</p><p className="text-smoke">Ludhiana, Punjab 141008 · {settings.supportEmail}</p></div></div>
-        <div className="text-right"><p className="text-lg font-semibold">Tax invoice</p><p>Order {order.orderNumber}</p><p>{formatDate(order.createdAt)}</p></div>
+    <Shell>
+      <Seo title={`Invoice · ${order.orderNumber}`} noindex />
+      <div className="no-print mx-auto mb-5 flex max-w-[1000px] flex-wrap items-center gap-3">
+        <button type="button" className="btn-dark btn-sm" onClick={() => window.print()} disabled={!issued && !pending}>Print / save as PDF</button>
+        <Link to={`/account/orders/${order.id}`} className="btn-outline btn-sm">Back to order</Link>
+        {isAdmin && <Link to={`/admin/orders/${order.id}`} className="btn-outline btn-sm">Open in admin</Link>}
+        {pending && !pending.preview && <p className="text-[13px] text-smoke">Your tax invoice will be available here soon.</p>}
       </div>
-      <div className="grid grid-cols-2 gap-6 py-6">
-        <div><p className="label">Bill / ship to</p><p className="font-medium">{order.shippingAddress.name}</p><p>{formatAddress(order.shippingAddress)}</p><p>{order.phone} · {order.email}</p></div>
-        <div className="text-right"><p className="label">Payment</p><p>{order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online (Razorpay)'}</p><p>{PAYMENT_LABEL[order.paymentStatus]}</p></div>
-      </div>
-      <table className="w-full text-left">
-        <thead><tr className="border-b border-ink"><th className="py-2">Item</th><th>SKU</th><th className="text-right">Qty</th><th className="text-right">Rate</th><th className="text-right">Amount</th></tr></thead>
-        <tbody>{order.items.map((i) => <tr key={i.variantId} className="border-b border-line"><td className="py-2">{i.name} ({i.colour}, {i.size})</td><td>{i.sku}</td><td className="text-right">{i.qty}</td><td className="text-right">{formatINR(i.unitPrice)}</td><td className="text-right">{formatINR(i.lineTotal)}</td></tr>)}</tbody>
-      </table>
-      <dl className="ml-auto mt-4 w-64 space-y-1">
-        <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(order.pricing.subtotal)}</dd></div>
-        {order.pricing.discount > 0 && <div className="flex justify-between"><dt>Discount</dt><dd>−{formatINR(order.pricing.discount)}</dd></div>}
-        <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(order.pricing.shipping)}</dd></div>
-        {order.pricing.codFee > 0 && <div className="flex justify-between"><dt>COD fee</dt><dd>{formatINR(order.pricing.codFee)}</dd></div>}
-        <div className="flex justify-between border-t border-ink pt-1 font-semibold"><dt>Total (incl. GST)</dt><dd>{formatINR(order.pricing.total)}</dd></div>
-      </dl>
-      <p className="mt-10 text-[11px] text-smoke">Prices are inclusive of applicable GST. GSTIN and HSN-wise tax breakup will appear here once the business GST details are configured. This is a computer-generated document.</p>
-    </div>
+      {body}
+    </Shell>
   );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  return <main className="invoice-page min-h-screen bg-beige px-3 py-6 sm:px-6 sm:py-10 print:bg-paper print:p-0">{children}</main>;
+}
+
+function Note({ children, tone }: { children: ReactNode; tone?: 'error' }) {
+  return <p role={tone === 'error' ? 'alert' : undefined} className={`mx-auto max-w-[1000px] rounded-xl border px-5 py-4 text-[14px] ${tone === 'error' ? 'border-sale/30 bg-sale/5 text-sale' : 'border-line bg-paper'}`}>{children}</p>;
 }

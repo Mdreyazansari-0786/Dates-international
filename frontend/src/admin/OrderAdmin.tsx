@@ -49,7 +49,7 @@ export default function OrderAdmin() {
 
   return (
     <AdminPage title={`Order ${order.orderNumber}`} subtitle={`Placed ${formatDate(order.createdAt, true)} · ${ORDER_STATUS_LABEL[order.status]} · ${PAYMENT_LABEL[order.paymentStatus]}`}
-      actions={<Link to="/admin/orders" className={btnGhost}>← Orders</Link>}>
+      actions={<><Link to="/admin/orders" className={btnGhost}>← Orders</Link>{!['placed', 'payment_failed'].includes(order.status) && <Link to={`/account/orders/${order.id}/invoice`} className={btnGhost}>Invoice</Link>}</>}>
       {order.needsAttention && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-sale bg-sale/5 p-3 text-[14px] text-sale">
           <p>{order.needsAttention}</p>

@@ -312,12 +312,12 @@ async function bagTests(browser, A, B, uid) {
 // ---------------------------------------------------------------- O4: docs
 async function docsTests() {
   console.log('O4 documentation');
-  await step('TESTING.md describes the campaign film, not a 3D mannequin', async () => {
+  await step('TESTING.md describes the homepage carousel, not a 3D mannequin', async () => {
     const t = readFileSync(`${ROOT}docs/TESTING.md`, 'utf8');
     if (/mannequin|3D hero|three\.js hero (renders|loads)/i.test(t)) throw new Error('TESTING.md still describes a 3D hero');
-    if (!/campaign film/i.test(t)) throw new Error('TESTING.md does not mention the campaign film');
+    if (!/carousel/i.test(t)) throw new Error('TESTING.md does not mention the homepage carousel');
   });
-  await step('images README matches the photo folders and points to the hero videos', async () => {
+  await step('images README matches the photo folders, lists the carousel photos and the kept hero videos', async () => {
     const t = readFileSync(`${ROOT}frontend/public/images/README.md`, 'utf8');
     if (/mannequin|3D/i.test(t)) throw new Error('README mentions 3D');
     for (const g of ['men', 'women', 'kids']) {
@@ -328,6 +328,8 @@ async function docsTests() {
       if (!t.includes(f)) throw new Error(`README does not mention ${f}`);
       readFileSync(`${ROOT}frontend/public/videos/${f}`);
     }
+    for (const m of t.matchAll(/\| `((?:men|women|kids)\/[a-z0-9-]+\.jpg)` \|/g)) readFileSync(`${ROOT}frontend/public/images/${m[1]}`);
+    if ((t.match(/\| `(?:men|women|kids)\/[a-z0-9-]+-model\.jpg` \|/g) ?? []).length !== 5) throw new Error('README does not list the 5 carousel photos');
   });
 }
 

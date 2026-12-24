@@ -34,7 +34,6 @@ const poster = { width: 864, height: 1152 };
 // bands, campaign stage), DATES product photography and stills from the DATES campaign video.
 // Focal points for the campaign stills were measured on the frames themselves (faces at these x/y percentages).
 export const SITE_IMAGES = {
-  heroPoster: { src: '/images/banners/hero-poster.jpg', alt: 'Emerald and champagne satin, DATES campaign', ...landscape },
   categoryMen: { src: '/images/banners/collection-men.jpg', alt: 'Man in an emerald DATES overshirt with the crest, on travertine steps', ...poster, position: '50% 20%' },
   categoryWomen: { src: '/images/banners/collection-women.jpg', alt: 'Woman in an emerald DATES suit with the crest, on travertine steps', ...poster, position: '50% 20%' },
   categoryKids: { src: '/images/banners/collection-kids.jpg', alt: 'Boy in an emerald DATES overshirt and crest sweatshirt, on travertine steps', ...poster, position: '50% 20%' },
@@ -42,20 +41,13 @@ export const SITE_IMAGES = {
   campaignMen: { src: '/images/banners/collection-men.jpg', alt: 'Man in an emerald DATES overshirt with the crest, on travertine steps', ...poster, position: '50% 34%' },
   campaignKids: { src: '/images/banners/collection-kids.jpg', alt: 'Boy in an emerald DATES overshirt and crest sweatshirt, on travertine steps', ...poster, position: '50% 38%' },
   brandStory: { src: '/images/banners/campaign-kids.jpg', alt: 'Children in DATES jackets walking through the studio', ...landscape, position: '46% 30%' },
-  promoBanner: { src: '/images/banners/campaign-satin.jpg', alt: 'Emerald satin, DATES campaign', width: 1280, height: 549 },
+  promoBanner: { src: '/images/men/men-denim-sherpa-model.jpg', alt: 'Man in the DATES Denim Sherpa Jacket at a café', ...portrait, position: '50% 28%' },
   seasonalBanner: { src: '/images/women/women-belted-coat-model.jpg', alt: 'Woman wearing the DATES belted wool coat', ...portrait },
-  // Sign-in scenes: campaign stills from the DATES video (no title text baked into the frame, so nothing collides
-  // with the logo or the form). Faces at these x/y percentages.
-  login: { src: '/images/banners/campaign-women.jpg', alt: '', ...landscape, position: '52% 18%' },
-  adminSignIn: { src: '/images/banners/campaign-men.jpg', alt: '', ...landscape, position: '56% 22%' },
+  // Sign-in scenes: warm DATES on-model photos (no title text baked into the frame, so nothing collides with the logo or
+  // the form). Faces at these x/y percentages.
+  login: { src: '/images/women/women-belted-coat-model.jpg', alt: '', ...portrait, position: '50% 22%' },
+  adminSignIn: { src: '/images/men/men-leather-bomber-model.jpg', alt: '', ...portrait, position: '50% 20%' },
 } satisfies Record<string, ImageAsset>;
-
-/** The DATES campaign video (owner-supplied), encoded by ffmpeg: no audio, fast-start H.264. */
-export const HERO_VIDEO = {
-  desktop: '/videos/dates-hero.mp4',
-  mobile: '/videos/dates-hero-mobile.mp4',
-  poster: SITE_IMAGES.heroPoster.src,
-};
 
 export type SiteImageKey = keyof typeof SITE_IMAGES;
 

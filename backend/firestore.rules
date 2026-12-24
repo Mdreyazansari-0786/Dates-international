@@ -143,6 +143,9 @@ service cloud.firestore {
     match /inventoryMovements/{id} { allow read: if isAdmin(); allow write: if false; }
     match /abandonedCarts/{id} { allow read: if isAdmin(); allow write: if false; }
     match /adminUsers/{id} { allow read: if isAdmin(); allow write: if false; }
+    // Seller business and tax details for invoices: admins only (adminSaveInvoiceSettings writes them, owner only).
+    // Invoice number counters (counters/*) have no rule, so the catch-all below keeps them server-only.
+    match /adminConfig/{id} { allow read: if isAdmin(); allow write: if false; }
     match /newsletter/{id} { allow read: if isAdmin(); allow write: if false; }
     match /supportTickets/{id} {
       allow read: if isAdmin();

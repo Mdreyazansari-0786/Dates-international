@@ -20,9 +20,9 @@ export function Footer() {
 
   return (
     <footer className="bg-lux-dark grain relative overflow-hidden text-white">
-      {/* champagne hairline and a soft emerald glow: the two brand colours from the campaign film */}
+      {/* champagne hairline and a soft warm-gold glow over the espresso */}
       <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-champagne/70 to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[620px] rounded-full bg-emerald/25 blur-[120px]" />
+      <div aria-hidden className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[620px] rounded-full bg-champagne/10 blur-[120px]" />
 
       <div className="container-x relative grid gap-14 pb-16 pt-20 lg:grid-cols-[1.3fr_2fr] lg:gap-20">
         <div className="space-y-7">

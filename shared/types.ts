@@ -1,3 +1,4 @@
+import type { Invoice } from './invoice';
 // Domain types shared by the web app and Cloud Functions.
 // All money values are integers in paise (₹1 = 100 paise).
 
@@ -181,6 +182,8 @@ export interface Order {
   stockReleased?: boolean;
   /** Set when someone must act (refund, failed delivery…); cleared by a refund or "Mark resolved". */
   needsAttention?: string;
+  /** The GST tax invoice, issued once by the server (issueInvoice) and never changed afterwards. */
+  invoice?: Invoice | null;
   attentionLog?: { flag: string; resolution: string; by: string; at: number }[];
   isTest?: boolean;
   createdAt: number;
@@ -289,7 +292,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     subtitle: '15% off jackets, coats and windcheaters with code OUTER15.',
     cta: 'Shop outerwear',
     href: '/search?q=jacket',
-    image: '/images/banners/campaign-satin.jpg',
+    image: '/images/men/men-denim-sherpa-model.jpg',
     active: true,
   },
   seasonal: {

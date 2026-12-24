@@ -45,6 +45,8 @@ The master plan lists 13 collections. The project keeps its existing names, whic
 | `payments`, `paymentAttempts`, `inventoryMovements`, `abandonedCarts`, `adminUsers`, `newsletter` | – | – | read | everything |
 | `supportTickets` | – | – (create via `contactSupport`) | read; edit `status`, `adminNote` | create |
 | `checkoutKeys`, `couponUsage`, `rateLimits`, `webhookEvents`, `unsubscribeTokens`, `system` | – | – | – | everything |
+| `adminConfig/invoice` | – | – | read (change via `adminSaveInvoiceSettings`, store owner only) | everything |
+| `counters/invoice-<FY>` | – | – | – | everything (`issueInvoice`) |
 
 Anything not listed is denied by the final catch-all rule.
 
@@ -78,6 +80,8 @@ Cart: `items[]` (`productId`, `variantId`, `qty` 1–10), `updatedAt`, `mergedGu
 ### `orders/{orderId}`
 `orderNumber` (`DTyymmdd-XXXXX`), `userId`, `email`, `phone`, `items[]` (snapshot at purchase: `productId`, `variantId`, `sku`, `name`, `size`, `colour`, `image`, `categoryId`, `unitPrice`, `qty`, `lineTotal`), `pricing` (`subtotal`, `discount`, `shipping`, `codFee`, `total`), `coupon`, `shippingAddress`, `shippingMethod`, `paymentMethod` (`razorpay`/`cod`), `paymentStatus`, `status`, `statusHistory[]` (`status`, `at`, `note`, `by`), `razorpayOrderId`, `razorpayPaymentId`, `shipment` (summary), `stockReleased`, `needsAttention` (text for the admin), `attentionLog[]` (`flag`, `resolution`, `by`, `at`: written by `adminResolveAttention`), `idempotencyKey`, `createdAt`, `updatedAt`. Every price is computed on the server from `products`.
 
+
+`invoice` (added by `issueInvoice`, never changed afterwards): the GST tax invoice — `number` (e.g. `DI/26-27/00001`), `issuedAt`, `financialYear`, a copy of the seller's details at issue time, buyer and addresses, `placeOfSupply`, `interState`, `lines` and `charges` (each with HSN, qty, unit price, discount, taxable value, rate, CGST/SGST or IGST, total), `totals` (always equal to `pricing.total`), `amountInWords` and `payment`.
 ### `checkoutKeys/{uid}_{key}`
 Maps an idempotency key to the order it created, so a double-click or retry returns the same order.
 
@@ -108,6 +112,12 @@ Abandoned cart (one per reminder): `userId`, `items`, `cartUpdatedAt`, `emailSta
 ### `rateLimits/{key}`
 `count`, `windowStart`, `expiresAt`. A TTL policy on `expiresAt` (in `backend/firestore.indexes.json`) deletes old windows automatically.
 
+
+### `adminConfig/invoice`
+The seller's details for tax invoices, entered in Admin → Settings → Invoice & business details: `legalName`, `tradeName`, `address`, `state`, `stateCode`, `pan`, `gstin`, `supportEmail`, `supportPhone`, `signatory`, `invoicePrefix`, `gst` (`lowRate`, `highRate`, `threshold` in paise per piece), `defaultHsn`, `hsnByCategory`, `confirmed`, `updatedAt`, `updatedBy`. No invoice is issued until every required field is valid and `confirmed` is true.
+
+### `counters/invoice-<FY>`
+`next`: the last invoice number used in that financial year (e.g. `counters/invoice-26-27`). Advanced inside the same transaction that stores the invoice on the order, so numbers are never skipped or repeated.
 ## Rate limits (per signed-in user unless noted)
 
 | Function | Limit |
@@ -122,5 +132,6 @@ Abandoned cart (one per reminder): `userId`, `items`, `cartUpdatedAt`, `emailSta
 | `checkServiceability` | 30 / minute per client |
 | `subscribeNewsletter`, `contactSupport` | 5 / hour per client |
 | `supportChat` | 40 / 10 minutes per client |
+| `issueInvoice` | 30 / minute |
 
 Firebase Authentication also applies its own limits to sign-in, SMS and email sending.
