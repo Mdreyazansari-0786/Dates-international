@@ -89,8 +89,8 @@ export function CampaignsPanel({ value, onChange, open, setOpen }: {
     <div className="mt-6 border-t border-line pt-5">
       <p className="text-[13px] font-medium">Homepage campaign carousel ({value.hero.length} campaigns, {shown.length} shown)</p>
       <p className="mt-1 text-[13px] text-smoke">
-        The homepage opens with these campaigns as a wide banner, changing every 5.5 seconds, in this order. Each shows two photos, its label in large capitals with the headline as a small line above it, and two buttons;
-        the garments' names and prices are read live from the catalogue. Choose a campaign to edit it, then <strong>Save settings</strong>.
+        The homepage opens with these campaigns as a wide banner, changing every 5.5 seconds, in this order. Each shows one photo (photo 1), its label in large capitals with the headline as a small line above it, two buttons
+        and a “Shop the look” card for the garment worn, whose photo, name and price are read live from the catalogue. Choose a campaign to edit it, then <strong>Save settings</strong>.
       </p>
       <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {value.hero.map((h) => {
@@ -101,8 +101,8 @@ export function CampaignsPanel({ value, onChange, open, setOpen }: {
               <button type="button" onClick={() => setOpen(on ? null : h.id)} aria-expanded={on} aria-controls="campaign-editor"
                 className={cx('block w-full overflow-hidden rounded-lg border bg-paper text-left transition-[border-color,box-shadow] duration-200',
                   on ? 'border-ink shadow-[0_0_0_1px_var(--color-ink)]' : 'border-line hover:border-ink', !h.active && 'opacity-60')}>
-                <span className="grid aspect-[4/5] grid-cols-2 gap-px bg-bone">
-                  {h.looks.map((l, i) => <Thumb key={i} look={l} />)}
+                <span className="block aspect-[4/5] bg-bone">
+                  <Thumb look={h.looks[0]} />
                 </span>
                 <span className="block p-2.5 text-[12px]">
                   <span className="flex items-center justify-between gap-2 text-smoke">
@@ -110,7 +110,7 @@ export function CampaignsPanel({ value, onChange, open, setOpen }: {
                     {!h.active && <span className="rounded-full bg-cream px-1.5 text-[10px] font-semibold uppercase tracking-[0.1em]">Hidden</span>}
                   </span>
                   <span className="mt-0.5 block font-medium leading-snug">{h.headline}</span>
-                  <span className="mt-0.5 block text-smoke">Worn: {h.looks.map((l) => l.name || '—').join(', ')}</span>
+                  <span className="mt-0.5 block text-smoke">Worn: {h.looks[0].name || '—'}</span>
                   <span className="mt-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em]">{on ? 'Close' : 'Edit'}</span>
                 </span>
               </button>
@@ -172,9 +172,10 @@ function HeroCampaignEditor({ c, catalog, number, onChange, onClose }: {
         {text('Second button link', c.secondary.href, (v) => set('secondary', { ...c.secondary, href: v.trim() }), LIMITS.link)}
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <LookEditor title="Photo 1" note="Shown on every screen: use the strongest photo." look={c.looks[0]} catalog={catalog} onChange={(l) => setLook(0, l)} />
-        <LookEditor title="Photo 2" note="Shown beside photo 1 on tablets and computers." look={c.looks[1]} catalog={catalog} onChange={(l) => setLook(1, l)} />
+        <LookEditor title="Photo 1" note="The banner photo, shown on every screen: use the strongest photo. Its product is the “Shop the look” card." look={c.looks[0]} catalog={catalog} onChange={(l) => setLook(0, l)} />
+        <LookEditor title="Photo 2" note="A spare photo, kept with the campaign but not shown on the banner. “Swap photos” puts it on the banner instead of photo 1." look={c.looks[1]} catalog={catalog} onChange={(l) => setLook(1, l)} />
       </div>
+      <button type="button" className="btn-outline btn-sm mt-4" onClick={() => set('looks', [c.looks[1], c.looks[0]])}>Swap photos</button>
     </section>
   );
 }

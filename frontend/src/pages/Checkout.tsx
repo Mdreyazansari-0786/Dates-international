@@ -173,7 +173,7 @@ function CheckoutForm({ email0, phone0, saved, name0, onInFlight }: { email0: st
     <div className="min-h-screen bg-paper">
       <Seo title="Checkout" noindex />
       <div className="container-x flex h-[72px] items-center justify-between border-b border-line">
-        <Link to="/" aria-label="DATES home"><Logo /></Link>
+        <Link to="/" aria-label="DATES home"><Logo live /></Link>
         <p className="flex items-center gap-2 text-[12px] text-smoke"><IconShield size={16} /> Secure checkout</p>
       </div>
       <div className="container-x grid gap-12 py-10 lg:grid-cols-[1fr_420px]">

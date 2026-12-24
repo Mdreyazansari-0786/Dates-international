@@ -26,16 +26,34 @@ const WORDMARK_KEY = 'dates:wordmark-played';
  * arriving in gold and cooling to ink, while the crest settles in without being distorted (index.css, "Navbar
  * wordmark"). Transform, opacity and colour only: every letter already holds its final place, so nothing shifts and
  * the link works from the first frame. Phones get a lighter, flat version; reduced motion: the letters simply appear.
+ *
+ * With `live` (the store and checkout headers) it keeps moving gently on every page: every 8 seconds the crest turns
+ * once like a gold coin (a front and back face with a thin gold edge) and a light glints across it, then a gold light
+ * sweeps across the letters. On hover the coin flips and the letters lift a little. Reduced motion: no turning or
+ * lifting, only the slower light across the letters.
  */
-export function Logo({ light, animate }: { light?: boolean; animate?: boolean }) {
+export function Logo({ light, animate, live }: { light?: boolean; animate?: boolean; live?: boolean }) {
+  const crest = <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />;
   return (
-    <span className={cx('wordmark flex items-center gap-2.5', light && 'wordmark-light', animate && 'wm-play')}>
-      <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="wm-crest h-[34px] w-[34px]" />
-      <span className={cx('text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>
+    <span className={cx('wordmark flex items-center gap-2.5', light && 'wordmark-light', animate && 'wm-play', live && 'wm-live')}>
+      <span aria-hidden className="wm-crest wm-coin">
+        <span className="wm-coin-flip">
+          <span className="wm-coin-spin">
+            {live && <>
+              <span className="wm-coin-face wm-coin-back">{crest}</span>
+              {[1, 2, 3].map((k) => <span key={k} className="wm-coin-edge" style={{ '--z': `${-k * 0.7}px` } as CSSProperties} />)}
+            </>}
+            <span className="wm-coin-face wm-coin-front">{crest}</span>
+          </span>
+        </span>
+      </span>
+      <span className={cx('relative text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>
         <span className="sr-only">DATES</span>
         <span aria-hidden className="wm-letters">
           {WORDMARK.map(([l, from], i) => <span key={l} className="wm-l" data-from={from} style={{ '--i': i } as CSSProperties}>{l}</span>)}
         </span>
+        {/* the sweep's copy of the word is CSS content, so the link's visible text stays "DATES" (matches its name) */}
+        {live && <span aria-hidden className="wm-sheen" data-text="DATES" />}
       </span>
     </span>
   );
@@ -111,7 +129,7 @@ export function Header() {
               </ul>
             </nav>
           </div>
-          <Link to="/" aria-label="DATES home" className="shrink-0"><Logo animate={playMark} /></Link>
+          <Link to="/" aria-label="DATES home" className="shrink-0"><Logo animate={playMark} live /></Link>
           <div className="flex flex-1 items-center justify-end gap-0.5 sm:gap-2">
             <button type="button" className="icon-btn p-2" onClick={() => setSearch(true)} aria-label="Search"><IconSearch /></button>
             <Link to={user ? '/account' : '/login'} className="icon-btn hidden p-2 sm:block" aria-label={user ? 'My account' : 'Sign in'}><IconUser /></Link>

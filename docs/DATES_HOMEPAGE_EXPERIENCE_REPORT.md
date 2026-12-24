@@ -540,3 +540,88 @@ each text appears), `tests/e2e/e2e-admin.mjs` (reads the new markup, pauses befo
 
 **Still to check on the real site:** the banner on a real phone and laptop (checklist in `docs/TESTING.md`), and
 whether 5.5 seconds feels right; it is one number, `HERO_SLIDE_MS` in `frontend/src/config/heroSlides.ts`.
+
+## 16. Update: one-photo hero, animated navbar logo, new product page
+
+The owner asked for four changes: the product page laid out like a reference video (a fashion store's product page),
+one photo per campaign in the hero instead of two, a navbar logo that is visibly animated, and a more professional,
+attractive hero. Only layout and style were taken from the reference; every photo, product, price and word on the
+DATES site comes from its own catalogue and settings. Nothing was invented: no offer boxes, loyalty points or
+"notify me" (the store has no such features), and a discount is shown only when the product really has a sale price.
+
+**Hero: one photo per campaign**
+- Tablets and computers: the campaign's first photo fills the right of the banner (about 44% of the screen width tall,
+  500–800 px) at almost its own 4:5 shape, so faces and long coats are not cropped. Its left edge melts into a blurred,
+  darkened copy of itself behind the text, with a soft vignette. Phones: unchanged layout (the photo on top, fading
+  into the dark panel where the text starts).
+- The headline line now starts with a short gold rule; "DATES — Feel Free" with the crest moves to the top left.
+- **Shop the look:** a dark glass card on the photo (under the buttons on a phone) with the garment's own catalogue
+  photo, name and current price, linked to its page. It appears only once the catalogue has answered, so a name is
+  never swapped for another.
+- **Controls** (bottom left): "01 / 05", one thin line per campaign (the current one fills over the 5.5 s, in step
+  with the timer, and resumes where it stopped after Pause), previous / next and pause. The lines keep the names
+  "01 DATES Signature", "02 Men" … for screen readers and voice control.
+- **Motion:** the photo pulls back slowly from a slight zoom while it is shown (paused with the carousel, so nothing
+  moves once Pause is pressed), on top of the existing wipe and the label's rising words. Reduced motion: crossfade
+  only, the current line simply full.
+- **Admin:** the data is unchanged (each campaign still stores two photos, so nothing saved is lost). The editor
+  calls photo 1 the banner photo and photo 2 a spare, shows one photo per campaign tile, and has **Swap photos**.
+
+**Navbar logo**
+- The letter assembly still plays once, the first time the homepage is shown in a visit. On top of that the header
+  logo (store and checkout) now moves gently on every page: every 8 seconds the crest turns once like a gold coin (a
+  front and back face with a thin gold edge, CSS 3D) with a glint across it, then a gold light sweeps across the
+  letters. Hover with a mouse: the coin flips (a transition, so leaving mid-turn turns it back smoothly) and the
+  letters lift 2 px. Reduced motion (for example Windows' "Animation effects" off): the logo stays still, following
+  the site's rule that visitors who ask for less motion get no looping animation; hovering still turns the letters
+  bronze. If the logo never moves on a computer, check that setting first.
+
+**Product page**
+- **Photos:** desktop, every photo of the chosen colour (and the product video) in a two-column grid; an odd number
+  makes the first span both columns; the first carries "New in" or "Best seller" when the product has that flag. The
+  mouse magnifier and the full-screen view are kept; the full-screen view now also has previous / next, ← / → and Esc.
+  Phones: a swipeable row with dots; tablets: the same row with about one and a half photos showing, so the price and
+  **Add to bag** stay near the top.
+- **Both columns stick** on a desktop with a measured top, so whichever is shorter stays in view while the other
+  scrolls, even when it is taller than the window, and the two end together.
+- **Details column:** name (lighter, like the reference) with a share button (the device's share sheet, or the link
+  copied); price, and on a sale "MRP" struck through and "(N% OFF)" in green; "Inclusive of all taxes"; the colour
+  swatches; "Select size" boxes with "Size guide", sold-out sizes struck through with "Sold out" under them and low
+  stock with "N left" (the accessible names are unchanged: "M — sold out", "L — only 2 left"); the availability line,
+  quantity, **Add to bag**, wishlist and **Buy now** exactly as before; "Check delivery" restyled with a pin icon and
+  **Check** inside the field (same courier check).
+- **Key highlights:** a two-column list from the product's own data: colour chosen, category, its specifications
+  (material, fit, origin, style code) and the SKU of the chosen size.
+- **Wash care:** the product's care lines as tiles, each with a care symbol picked from its words (wash tub, hand
+  wash, no bleach, tumble dry, line dry, iron or steam, dry clean, heat, hanger); a line starting "Do not" is crossed
+  out. Hidden when a product has no care lines.
+- **Product information:** rows with an icon in a square that open with +: description (open), free shipping over the
+  threshold set in Admin → Settings, the return window set in Settings (both were hard-coded before), secure
+  payments, and a Reviews row (rating and count, or "No reviews yet") that jumps to the reviews below.
+- **Accessibility kept:** the size buttons, wishlist, quantity, PIN check, colour swatches and review form keep their
+  names and states; the photo dots on phones are 28 px targets; the "New in" / "Best seller" tag sits outside the zoom
+  button, so each photo button's visible text matches its name ("Zoom image 1").
+- Reviews, the review form, "You may also like", "Recently viewed", the size guide, analytics, SEO data and the
+  structured data are unchanged.
+
+**Files:** `frontend/src/hero/Hero.tsx`, `frontend/src/components/Header.tsx` (Logo), `frontend/src/pages/Checkout.tsx`
+(live logo), `frontend/src/pages/Product.tsx`, `frontend/src/components/product/CareIcon.tsx` (new),
+`frontend/src/components/Icons.tsx` (share, pin, document), `frontend/src/index.css` ("Hero campaigns", "Navbar
+wordmark", "Product page"), `frontend/src/admin/CampaignEditor.tsx`, `docs/TESTING.md`.
+
+**Testing (emulators, fresh seed, Chromium):**
+
+| Check | Result |
+| --- | --- |
+| `npm test` (backend integration) | 95 / 95 |
+| `e2e:admin` | 31 checks passed, including a campaign edit shown on the homepage (headline, label, link, photo) |
+| `e2e:auth`, `e2e`, `e2e:journey`, `e2e:orders`, `e2e:shipping`, `e2e:extras` | 10, 13, 13, 23, 6, 12 checks: all passed |
+| `e2e:defects` | 22 passed, 0 failed |
+| `audit:site` | The first run found three problems from this change, all fixed: the logo link's visible text no longer matched its name (the gold sweep's copy of "DATES" was real text; it is now CSS content), the "New in" tag inside the zoom button (moved outside), and a sold-out size's grey text below 4.5 : 1 contrast (darker grey). Re-run: 79 public pages (phone, tablet, desktop) and 8 account pages, no issues. `e2e`, `e2e:journey` and `e2e:defects` re-run after the fix: passed |
+| Lighthouse accessibility / best practices | 100 / 100 on the homepage and two product pages (one photo, three photos), phone and desktop, after enlarging the phone photo dots (they were 20 × 24 px). SEO shows 92 locally only because the preview server has no `robots.txt` (the real site serves it from a function); same in the previous version |
+| Lighthouse performance, previous commit vs this one, same session | Homepage phone, median of 7 runs: 69 → 67, LCP 6.00 → 6.16 s, TBT 244 → 290 ms, CLS 0 → 0 (individual runs 63–71 vs 57–69, so within run-to-run noise). Homepage desktop, 3 runs: 97 → 97, LCP 1.16 → 1.21 s, CLS 0. Product page phone, 3 runs: 80 → 78, LCP 4.38 → 4.23 s, TBT 148 → 181 ms, CLS 0 → 0. Compare within this row only |
+| Browser checks (scripted, screenshots reviewed) | Hero at 390, 768, 1280 and 1440 px in both themes: no sideways scroll, no console errors; after picking a campaign the next change came 5.51 s later; the line fills in step with the timer and Pause holds the photo and the line. Logo frames: the coin turns edge-on with its gold edge, then the light crosses the letters; with reduce motion no logo animation runs. Product page at 390, 768, 1280 and 1440 px: no sideways scroll, no errors; a one-photo product and a three-photo product on sale (₹3,799, MRP ₹4,499, 16% OFF); a sold-out size; the full-screen view (next photo, Esc); both columns sticking and ending together; Add to bag |
+
+**Still to check on the real site:** the coin turn in Safari on an iPhone or Mac (CSS 3D), the phone's own share sheet
+from the share button, and the product page and hero on a real phone and laptop (checklist in `docs/TESTING.md`).
+

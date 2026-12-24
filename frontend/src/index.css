@@ -251,34 +251,60 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Hero campaigns (hero/Hero.tsx): a banner carousel on a dark stage. Photos and backdrop: the incoming campaign wipes
- * in from the side it comes from (--d = 1 or -1, clip-path) while its images settle from a slight zoom; the second
- * photo follows the first by 90 ms (--p). The outgoing one stays underneath, then fades and drifts the other way.
+ * Hero campaigns (hero/Hero.tsx): a banner carousel on a dark stage, one photo per campaign. Photo and backdrop: the
+ * incoming campaign wipes in from the side it comes from (--d = 1 or -1, clip-path); the outgoing one stays underneath,
+ * then fades and drifts the other way. While a campaign is shown its photo pulls back slowly from a slight zoom (paused
+ * with the carousel), and its line in the controls fills over the 5.5 s (--hb-ms).
  * Copy: headline, label words, text and buttons enter in a short stagger. Transform / opacity / clip-path only.
- * Reduced motion: a plain cross-fade, nothing moves.
+ * Reduced motion: a plain cross-fade, nothing moves (the active line is simply full).
  * ------------------------------------------------------------------------------------------- */
 .hero-c { touch-action: pan-y; }
-/* The banner: a dark stage (the same in both themes, like a photograph). Desktop height --hb-h, about 2.5 : 1 on a
-   laptop; the photos take --hb-pw of the width on the right (at most 60%, and never wider than two 4:5 portraits).
-   A minimum, not a fixed height: copy edited in admin that runs longer grows the banner instead of being cut off. */
-.hero-banner { --hb-ink: 18 15 13; --hb-h: clamp(500px, 41vw, 760px); --hb-pw: min(60%, calc(var(--hb-h) * 1.6)); background: rgb(var(--hb-ink)); }
-@media (min-width: 1024px) {
+/* The banner: a dark stage (the same in both themes, like a photograph). From tablets up: height --hb-h (about 2.3 : 1
+   on a laptop); the photo takes --hb-pw of the width on the right, never wider than about 6:7, so a 4:5 portrait loses
+   at most a sliver at the top and bottom. A minimum, not a fixed height: copy edited in admin that runs longer grows
+   the banner instead of being cut off. */
+.hero-banner { --hb-ink: 18 15 13; --hb-h: clamp(500px, 44vw, 800px); --hb-pw: min(54%, calc(var(--hb-h) * 0.86)); background: rgb(var(--hb-ink)); }
+@media (min-width: 768px) {
   .hero-banner { min-height: var(--hb-h); }
-  .hb-photos { width: var(--hb-pw); }
-  /* the spread's left edge fades into the backdrop, so photos and backdrop read as one picture */
-  .hb-spread { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24%); mask-image: linear-gradient(to right, transparent 0, #000 24%); }
-  .hb-copy { width: calc(100% - var(--hb-pw) + 4%); min-height: var(--hb-h); }
+  .hb-photo { width: var(--hb-pw); }
+  /* the photo's left edge melts into the backdrop, so photo and backdrop read as one picture */
+  .hb-frame { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+  .hb-copy { width: calc(100% - var(--hb-pw) + 6%); min-height: var(--hb-h); }
 }
-/* backdrop: the first photo blurred and darkened (decorative); a dark band on the left keeps the copy legible */
-.hb-blur { filter: blur(36px) brightness(0.36) saturate(1.15); transform: scale(1.2); }
-.hb-shade { background: linear-gradient(90deg, rgb(var(--hb-ink) / 0.96) 0%, rgb(var(--hb-ink) / 0.86) 32%, rgb(var(--hb-ink) / 0.35) 52%, transparent 66%); }
-/* phones and tablets: the photos fade into the stage at the bottom, where the copy starts */
+/* backdrop: the photo blurred and darkened; a dark band on the left keeps the copy legible, a soft vignette frames it */
+.hb-blur { filter: blur(40px) brightness(0.4) saturate(1.2); transform: scale(1.2); }
+.hb-shade { background: linear-gradient(90deg, rgb(var(--hb-ink) / 0.94) 0%, rgb(var(--hb-ink) / 0.8) 30%, rgb(var(--hb-ink) / 0.3) 50%, transparent 64%),
+  radial-gradient(120% 90% at 40% 50%, transparent 55%, rgb(var(--hb-ink) / 0.55) 100%); }
+/* phones: the photo fades into the stage at the bottom, where the copy starts */
 .hb-fade { background: linear-gradient(to top, rgb(var(--hb-ink)) 0%, rgb(var(--hb-ink) / 0.9) 16%, rgb(var(--hb-ink) / 0.4) 32%, transparent 48%); }
+/* the slow pull-back of the photo on show (the photo itself does not settle separately) */
+.hs-img .hb-kb img { transform: none; transition: none; }
+@keyframes hb-kb { from { transform: scale(1.1); } to { transform: scale(1); } }
+/* the line under each campaign: the shown one fills over the campaign's 5.5 s */
+.hb-line { position: relative; display: block; width: 1.5rem; height: 2px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.3);
+  transition: background-color .2s var(--ease-luxe); }
+.hb-fill { position: absolute; inset: 0; background: #fff; transform: scaleX(0); transform-origin: left; }
+.hb-dot[aria-current] .hb-fill { transform: scaleX(1); }
+@media (hover: hover) and (pointer: fine) { .hb-dot:hover .hb-line { background: rgb(255 255 255 / 0.6); } }
+@keyframes hb-fill { from { transform: scaleX(0); } }
+/* Shop the look card */
+.hb-look { transition: background-color .2s var(--ease-luxe), border-color .2s var(--ease-luxe); }
+@media (hover: hover) and (pointer: fine) { .hb-look:hover { background: rgb(0 0 0 / 0.6); border-color: rgb(255 255 255 / 0.35); } }
+@keyframes hb-look-in { from { opacity: 0; transform: translateY(10px); } }
+.hb-look-in { animation: hb-look-in .7s var(--ease-luxe) .55s both; }
+@media (prefers-reduced-motion: no-preference) {
+  .hs-img:is([data-state="active"], [data-state="leaving"]) .hb-kb { animation: hb-kb calc(var(--hb-ms, 5500ms) + 1.5s) cubic-bezier(0.25, 0.6, 0.3, 1) both; }
+  .hero-c[data-auto] .hb-dot[aria-current] .hb-fill { animation: hb-fill var(--hb-ms, 5500ms) linear both; }
+  .hero-c:not([data-auto]) .hb-kb, .hero-c[data-hold] .hb-kb, .hero-c[data-hold] .hb-fill { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) { .hb-look-in { animation: fade-in .3s linear both; } }
 /* bold, tight campaign headline (the Winter Layers banner on the homepage) */
 .hero-head { font-family: var(--font-sans); font-weight: 800; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.95; text-wrap: balance; }
 .hb-copy-in { container-type: inline-size; }
 /* headline: a small line in widely spaced capitals */
 .hb-kicker { font-size: clamp(12px, 3.3vw, 14px); font-weight: 500; letter-spacing: 0.32em; line-height: 1.6; text-transform: uppercase; color: rgb(255 255 255 / 0.88); text-wrap: balance; }
+/* a short gold rule leads into the headline */
+.hb-kicker::before { content: ''; display: inline-block; width: 2.25em; height: 1px; margin-right: 1em; vertical-align: 0.3em; background: linear-gradient(90deg, #c9a45c, #e9cf8e); }
 /* campaign label: large spaced capitals, sized so its longest word fits the column (--chars = letters in it) */
 .hb-title { --hb-tmax: 64px; font-family: var(--font-sans); font-weight: 400; text-transform: uppercase; letter-spacing: 0.2em;
   line-height: 1; margin-right: -0.2em; font-size: min(var(--hb-tmax), calc(100cqw / (var(--chars, 6) * 0.98))); }
@@ -558,11 +584,12 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
  * Navbar wordmark (Logo in components/Header.tsx). Plays once, the first time the homepage is shown in a browser
  * session: the crest settles in, D swings in from the left, A from the right, and T, E, S rise from below, each with a
  * 3D turn. Every letter arrives in gold with a soft glow and cools to the navbar's ink as it lands, so a gold light
- * runs across the word while it assembles. Then the wordmark stays still.
+ * runs across the word while it assembles.
  * Letters only move with transform/opacity/colour from their final places: no layout shift, and the link works from
  * the first frame. The crest only scales and turns flat (2D), so the emblem is never squashed or skewed.
  * Phones and touch screens: a lighter version (no 3D, no glow, shorter). Reduced motion: the letters simply appear.
  * Hover: a short champagne wave across the letters. A faint gold edge under each letter gives it depth.
+ * The live header logo also keeps moving gently on every page (coin turn and gold light, below).
  * ------------------------------------------------------------------------------------------- */
 .wordmark { perspective: 640px; --wm-hover: var(--color-bronze); --wm-gold: #c9a45c; --wm-gold-hi: #e9cf8e; }
 .wordmark-light { --wm-hover: var(--color-champagne); }
@@ -602,3 +629,46 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
   /* same specificity as the per-direction rules above, so this one wins */
   .wm-play .wm-l[data-from], .wm-play .wm-crest { animation: fade-in .3s linear both; }
 }
+/* The crest as a small gold coin (always present; the back face and edge only in the live header). */
+.wm-coin { position: relative; display: block; width: 34px; height: 34px; flex-shrink: 0; perspective: 220px; }
+.wm-coin-flip, .wm-coin-spin { position: absolute; inset: 0; transform-style: preserve-3d; }
+.wm-coin-face { position: absolute; inset: 0; overflow: hidden; border-radius: 9999px; backface-visibility: hidden; }
+.wm-coin-face img { display: block; }
+.wm-coin-back { transform: translateZ(-2.8px) rotateY(180deg); }
+.wm-coin-edge { position: absolute; inset: 1.5%; border-radius: 9999px; transform: translateZ(var(--z));
+  background: radial-gradient(circle, #6f5426 0 64%, #d8bb7c 88%, #8d6a2c 100%); }
+/* Live: every 8 s the coin turns once (1.3 s, strong ease-in-out), a light glints across its face, then a gold light
+   sweeps across the letters. All three share one 8 s cycle; the negative delay puts the first turn about 2 s after load
+   (just after the homepage assembly). Transform only for the coin; the sweep is a gold background clipped to a CSS copy
+   of the word. Reduced motion: the site-wide rule stops looping animations, so the logo stays still. */
+.wm-live .wm-coin-front::after { content: ''; position: absolute; inset: 0; transform: translateX(-130%); mix-blend-mode: screen;
+  background: linear-gradient(110deg, transparent 36%, rgb(255 244 214 / 0.75) 50%, transparent 64%); }
+.wm-sheen { position: absolute; inset: 0; pointer-events: none; white-space: nowrap; font-kerning: none; color: transparent;
+  background: linear-gradient(100deg, transparent 40%, rgb(233 207 142 / 0.95) 46%, #fff3cf 50%, rgb(233 207 142 / 0.95) 54%, transparent 60%) 85% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; animation: wm-sweep 8s ease-in-out -4s infinite; }
+.wm-sheen::before { content: attr(data-text); }
+@keyframes wm-spin { 0%, 76% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); } 92%, 100% { transform: rotateY(360deg); } }
+@keyframes wm-glint { 0%, 88% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+@keyframes wm-sweep { 0%, 84% { background-position: 85% 0; } 100% { background-position: 15% 0; } }
+.wm-live .wm-l { transition: color .35s var(--ease-luxe), translate .35s var(--ease-luxe); }
+@media (prefers-reduced-motion: no-preference) {
+  .wm-live .wm-coin-spin { animation: wm-spin 8s linear -4s infinite; }
+  .wm-live .wm-coin-front::after { animation: wm-glint 8s var(--ease-luxe) -4s infinite; }
+  @media (hover: hover) and (pointer: fine) {
+    /* a transition, not keyframes: leaving mid-turn turns it back smoothly instead of snapping */
+    .wm-live .wm-coin-flip { transition: transform .9s cubic-bezier(0.77, 0, 0.175, 1); }
+    a:hover > .wm-live .wm-coin-flip, a:focus-visible > .wm-live .wm-coin-flip { transform: rotateY(360deg); }
+    a:hover > .wm-live .wm-l, a:focus-visible > .wm-live .wm-l { translate: 0 -2px; }
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Product page (pages/Product.tsx): both columns are sticky on desktop with a top measured by useStickyTop, so the
+ * shorter one (photos or details) stays in view while the other scrolls, and both end together. Phones: the photos
+ * are a swipeable row (scroll snap) without a visible scrollbar.
+ * ------------------------------------------------------------------------------------------- */
+@media (min-width: 1024px) { .pdp-sticky { position: sticky; top: var(--sticky-top, 96px); align-self: start; } }
+.pdp-rail { scrollbar-width: none; }
+.pdp-rail::-webkit-scrollbar { display: none; }
+.pdp-size { transition: border-color .2s var(--ease-luxe), background-color .2s var(--ease-luxe), color .2s var(--ease-luxe), transform .15s var(--ease-luxe); }
+.pdp-size:active { transform: scale(0.96); }
