@@ -260,10 +260,10 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
  * ------------------------------------------------------------------------------------------- */
 .hero-c { touch-action: pan-y; }
 /* The banner: a dark stage (the same in both themes, like a photograph). From tablets up: height --hb-h (about 2.3 : 1
-   on a laptop); the photo takes --hb-pw of the width on the right, never wider than about 6:7, so a 4:5 portrait loses
-   at most a sliver at the top and bottom. A minimum, not a fixed height: copy edited in admin that runs longer grows
-   the banner instead of being cut off. */
-.hero-banner { --hb-ink: 18 15 13; --hb-h: clamp(500px, 44vw, 800px); --hb-pw: min(54%, calc(var(--hb-h) * 0.86)); background: rgb(var(--hb-ink)); }
+   on a laptop); the photo takes --hb-pw of the width on the right, never wider than 4:5 (the campaign photos' own
+   shape), so nothing is cut from the top or bottom. A minimum, not a fixed height: copy edited in admin that runs
+   longer grows the banner instead of being cut off. */
+.hero-banner { --hb-ink: 18 15 13; --hb-h: clamp(500px, 44vw, 800px); --hb-pw: min(54%, calc(var(--hb-h) * 0.8)); background: rgb(var(--hb-ink)); }
 @media (min-width: 768px) {
   .hero-banner { min-height: var(--hb-h); }
   .hb-photo { width: var(--hb-pw); }
@@ -279,7 +279,12 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
 .hb-fade { background: linear-gradient(to top, rgb(var(--hb-ink)) 0%, rgb(var(--hb-ink) / 0.9) 16%, rgb(var(--hb-ink) / 0.4) 32%, transparent 48%); }
 /* the slow pull-back of the photo on show (the photo itself does not settle separately) */
 .hs-img .hb-kb img { transform: none; transition: none; }
-@keyframes hb-kb { from { transform: scale(1.1); } to { transform: scale(1); } }
+@keyframes hb-kb { from { transform: scale(1.08); } to { transform: scale(1); } }
+/* The photo's top edge is pinned: the pull-back and the pointer depth grow it from the top, and it does not drift with
+   the scroll, so a photo with little room above the head never loses the hair (the zoom trims the sides and feet). */
+.hb-photo .hero-depth-far, .hb-photo .hb-kb { transform-origin: 50% 0; }
+.hb-photo .hs-drift { inset: 0; animation: none; }
+@media (hover: hover) and (pointer: fine) { .hb-photo .hero-depth-far { translate: calc(var(--hx, 0) * -8px) 0; } }
 /* the line under each campaign: the shown one fills over the campaign's 5.5 s */
 .hb-line { position: relative; display: block; width: 1.5rem; height: 2px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 0.3);
   transition: background-color .2s var(--ease-luxe); }
@@ -637,23 +642,25 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
 .wm-coin-back { transform: translateZ(-2.8px) rotateY(180deg); }
 .wm-coin-edge { position: absolute; inset: 1.5%; border-radius: 9999px; transform: translateZ(var(--z));
   background: radial-gradient(circle, #6f5426 0 64%, #d8bb7c 88%, #8d6a2c 100%); }
-/* Live: every 8 s the coin turns once (1.3 s, strong ease-in-out), a light glints across its face, then a gold light
-   sweeps across the letters. All three share one 8 s cycle; the negative delay puts the first turn about 2 s after load
-   (just after the homepage assembly). Transform only for the coin; the sweep is a gold background clipped to a CSS copy
-   of the word. Reduced motion: the site-wide rule stops looping animations, so the logo stays still. */
+/* Live: a 5 s cycle. The coin turns once (1.2 s, strong ease-in-out) with a light glinting across its face, then a gold
+   light sweeps across the letters (1.8 s), then a short rest. Transform only for the coin; the sweep is a gold
+   background clipped to a CSS copy of the word, parked fully off the letters between sweeps. On the homepage's first
+   visit it starts once the letters have assembled. */
 .wm-live .wm-coin-front::after { content: ''; position: absolute; inset: 0; transform: translateX(-130%); mix-blend-mode: screen;
-  background: linear-gradient(110deg, transparent 36%, rgb(255 244 214 / 0.75) 50%, transparent 64%); }
+  background: linear-gradient(110deg, transparent 36%, rgb(255 244 214 / 0.8) 50%, transparent 64%); }
 .wm-sheen { position: absolute; inset: 0; pointer-events: none; white-space: nowrap; font-kerning: none; color: transparent;
-  background: linear-gradient(100deg, transparent 40%, rgb(233 207 142 / 0.95) 46%, #fff3cf 50%, rgb(233 207 142 / 0.95) 54%, transparent 60%) 85% 0 / 300% 100% no-repeat;
-  -webkit-background-clip: text; background-clip: text; animation: wm-sweep 8s ease-in-out -4s infinite; }
+  background: linear-gradient(100deg, transparent 40%, rgb(233 207 142 / 0.95) 46%, #fff3cf 50%, rgb(233 207 142 / 0.95) 54%, transparent 60%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; animation: wm-sweep 5s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
 .wm-sheen::before { content: attr(data-text); }
-@keyframes wm-spin { 0%, 76% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); } 92%, 100% { transform: rotateY(360deg); } }
-@keyframes wm-glint { 0%, 88% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
-@keyframes wm-sweep { 0%, 84% { background-position: 85% 0; } 100% { background-position: 15% 0; } }
+@keyframes wm-spin { 0%, 6% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); } 30%, 100% { transform: rotateY(360deg); } }
+@keyframes wm-glint { 0%, 22% { transform: translateX(-130%); } 42%, 100% { transform: translateX(130%); } }
+@keyframes wm-sweep { 0%, 30% { background-position: 100% 0; } 66%, 100% { background-position: 0% 0; } }
+@keyframes wm-glow { 0%, 100% { opacity: 0; } 45%, 62% { opacity: 0.9; } }
 .wm-live .wm-l { transition: color .35s var(--ease-luxe), translate .35s var(--ease-luxe); }
+.wm-play.wm-live .wm-sheen, .wm-play.wm-live .wm-coin-spin, .wm-play.wm-live .wm-coin-front::after { animation-delay: 2.2s; }
 @media (prefers-reduced-motion: no-preference) {
-  .wm-live .wm-coin-spin { animation: wm-spin 8s linear -4s infinite; }
-  .wm-live .wm-coin-front::after { animation: wm-glint 8s var(--ease-luxe) -4s infinite; }
+  .wm-live .wm-coin-spin { animation: wm-spin 5s linear infinite; }
+  .wm-live .wm-coin-front::after { animation: wm-glint 5s var(--ease-luxe) infinite; }
   @media (hover: hover) and (pointer: fine) {
     /* a transition, not keyframes: leaving mid-turn turns it back smoothly instead of snapping */
     .wm-live .wm-coin-flip { transition: transform .9s cubic-bezier(0.77, 0, 0.175, 1); }
@@ -661,6 +668,16 @@ a:hover > .nav-line::after, a:focus-visible > .nav-line::after, [aria-current="p
     a:hover > .wm-live .wm-l, a:focus-visible > .wm-live .wm-l { translate: 0 -2px; }
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  /* Fewer and gentler, not none (for example Windows with "Animation effects" off): nothing turns or travels, but every
+     5 s the letters warm to gold and back and the coin glows (opacity only). */
+  .wm-live .wm-sheen { background-image: linear-gradient(100deg, #b8893a, #e9cf8e 50%, #b8893a); background-size: 100% 100%; background-position: 0 0; opacity: 0; }
+  .wm-live .wm-coin-front::after { transform: none; background: radial-gradient(circle at 35% 30%, rgb(255 244 214 / 0.75), transparent 62%); opacity: 0; }
+}
+/* the glow's animation sits in the same layer as the site-wide rule that stops looping animations, so it wins there */
+@layer base { @media (prefers-reduced-motion: reduce) {
+  .wm-live .wm-sheen, .wm-live .wm-coin-front::after { animation: wm-glow 5s ease-in-out infinite !important; }
+} }
 
 /* ---------------------------------------------------------------------------------------------
  * Product page (pages/Product.tsx): both columns are sticky on desktop with a top measured by useStickyTop, so the

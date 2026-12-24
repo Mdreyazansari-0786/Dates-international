@@ -302,8 +302,10 @@ function useStickyTop<T extends HTMLElement>() {
 }
 
 /**
- * The photos: a two-column grid of every photo of the colour chosen (and the product video) on computers, a swipeable
- * row with dots on phones and tablets. Hovering a photo with a mouse magnifies the spot under the pointer; clicking
+ * The photos: every photo of the colour chosen (and the product video) on computers in equal portrait tiles, two
+ * across; an odd number shows the first as a large photo beside two stacked ones (all in their own 4:5 shape, nothing
+ * cropped or stretched), and a single photo is no taller than the window. Phones and tablets: a swipeable row with
+ * dots. Hovering a photo with a mouse magnifies the spot under the pointer; clicking
  * opens it full screen (← / → for the other photos, Esc or a click to close).
  */
 function Gallery({ p, colour }: { p: P; colour: string }) {
@@ -328,21 +330,31 @@ function Gallery({ p, colour }: { p: P; colour: string }) {
   }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   const tag = p.newArrival ? 'New in' : p.bestSeller ? 'Best seller' : null;
   const shown = zoom !== null ? slides[zoom] : null;
+  // computer layout (a six-column grid): pairs of equal tiles; an odd count starts with one large photo and two small
+  const n = slides.length;
+  const bento = n >= 3 && n % 2 === 1;
+  const kind = (k: number) => (n === 1 ? 'single' : bento && k === 0 ? 'large' : bento && k < 3 ? 'small' : 'half');
+  const tileCls = { single: 'md:mx-auto md:w-[min(58%,calc((100svh_-_9rem)*0.8))] lg:col-span-6 lg:w-[min(100%,calc((100svh_-_9rem)*0.8))]', large: 'md:w-[58%] lg:col-span-4 lg:row-span-2 lg:w-auto', small: 'md:w-[58%] lg:col-span-2 lg:w-auto', half: 'md:w-[58%] lg:col-span-3 lg:w-auto' };
+  const sizes = {
+    single: '(min-width: 1024px) 600px, (min-width: 768px) 58vw, 100vw',
+    large: '(min-width: 1440px) 560px, (min-width: 1024px) 38vw, (min-width: 768px) 58vw, 100vw',
+    small: '(min-width: 1440px) 280px, (min-width: 1024px) 19vw, (min-width: 768px) 58vw, 100vw',
+    half: '(min-width: 1440px) 420px, (min-width: 1024px) 29vw, (min-width: 768px) 58vw, 100vw',
+  };
 
   return (
     <div>
       <div ref={rail} onScroll={onScroll} role="region" aria-label="Product images"
-        className="pdp-rail -mx-4 flex snap-x snap-mandatory overflow-x-auto sm:-mx-6 md:mx-0 md:gap-1.5 lg:grid lg:grid-cols-2 lg:overflow-visible">
+        className="pdp-rail -mx-4 flex snap-x snap-mandatory overflow-x-auto sm:-mx-6 md:mx-0 md:gap-1.5 lg:grid lg:grid-cols-6 lg:overflow-visible">
         {slides.map((s, k) => (
-          // an odd number of tiles: the first spans both columns, so the grid never ends with an empty half
-          <div key={`${s.url}-${k}`} className={cx('relative w-full shrink-0 snap-start md:w-[58%] lg:w-auto', k === 0 && slides.length % 2 === 1 && 'lg:col-span-2')}>
+          <div key={`${s.url}-${k}`} className={cx('relative w-full shrink-0 snap-start', tileCls[kind(k)])}>
             {s.type === 'video' ? (
-              <video id="video" src={s.url} controls playsInline preload="metadata" className="aspect-[4/5] w-full bg-ink object-cover" aria-label={s.alt} />
+              <video id="video" src={s.url} controls playsInline preload="metadata" className={cx('aspect-[4/5] w-full bg-ink object-cover', kind(k) === 'large' && 'lg:aspect-auto lg:h-full')} aria-label={s.alt} />
             ) : (
-              <button type="button" className="group relative block aspect-[4/5] w-full cursor-zoom-in overflow-hidden bg-bone" onClick={() => setZoom(k)} aria-label={`Zoom image ${k + 1}`}
+              <button type="button" className={cx('group relative block aspect-[4/5] w-full cursor-zoom-in overflow-hidden bg-bone', kind(k) === 'large' && 'lg:aspect-auto lg:h-full')} onClick={() => setZoom(k)} aria-label={`Zoom image ${k + 1}`}
                 onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setLens({ k, x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }); }}
                 onMouseLeave={() => setLens(null)}>
-                <ResponsiveImage src={s.url} alt={s.alt} width={1200} height={1500} sizes="(min-width: 1440px) 420px, (min-width: 1024px) 29vw, (min-width: 768px) 58vw, 100vw" priority={k < 2} className="h-full w-full object-cover" />
+                <ResponsiveImage src={s.url} alt={s.alt} width={1200} height={1500} sizes={sizes[kind(k)]} priority={k < 2} className="h-full w-full object-cover" />
                 <BrandMark src={s.url} />
                 {lens?.k === k && <span aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block" style={{ backgroundImage: `url(${s.url})`, backgroundSize: '220%', backgroundPosition: `${lens.x}% ${lens.y}%` }} />}
                 <span aria-hidden className="absolute bottom-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink opacity-0 transition-opacity duration-200 group-hover:opacity-100 max-lg:hidden"><IconZoom size={17} /></span>

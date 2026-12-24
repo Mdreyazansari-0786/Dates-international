@@ -625,3 +625,20 @@ wordmark", "Product page"), `frontend/src/admin/CampaignEditor.tsx`, `docs/TESTI
 **Still to check on the real site:** the coin turn in Safari on an iPhone or Mac (CSS 3D), the phone's own share sheet
 from the share button, and the product page and hero on a real phone and laptop (checklist in `docs/TESTING.md`).
 
+## 17. Update: owner feedback on the product page, hero and logo
+
+The owner checked section 16 on their own computer and reported four problems. All four were real.
+
+| Reported | Cause | Fix |
+| --- | --- | --- |
+| The product page's main photo is too long | With an odd number of photos the first spanned both columns at 4:5, about 950 × 1,180 px on a laptop, much taller than the window | Photos keep their own 4:5 shape in a six-column grid: two side by side, three as one large photo beside two stacked ones, four as two rows of two, a single photo centred and no taller than the window. On a 1536 × 730 laptop: three photos 628 px tall in all, one photo 586 px |
+| The product photos are not proper | The large first photo asked the browser for a third-of-the-screen image, so it was enlarged and soft; the tiles were also uneven | Each tile now asks for the right image size (large, small, half, single), so photos are sharp; the grid is even, like the reference (which uses equal portrait tiles, two across). Phones keep the swipe row; tablets show about one and a half photos, a single photo at the same size |
+| The hero photo is cut at the top | Four effects each trimmed the top: the drift layer reached 4% above the frame, the pull-back zoomed from the centre (1.10), the pointer depth scaled from the centre and moved up to 10 px, and the frame was slightly wider than the photo (0.86 instead of 0.8). Together about 12%, enough to cut the hair on photos with little room above the head | The frame is exactly 4:5; the pull-back (now 1.08) and the pointer depth grow from the top edge; the photo no longer drifts with the scroll, and the pointer depth moves it only sideways (8 px). Measured at 390, 768, 1280 × 720, 1366 × 768, 1536 × 730 and 1920 × 960: the photo's top edge stays on the frame's top edge, also mid-zoom with the pointer over it |
+| The navbar logo animation does not work | Two reasons. (1) With Windows' "Animation effects" off, which asks websites for reduced motion, the site-wide rule stopped every looping animation, so the logo stayed still. (2) With animations on, it moved for only about 2 s in every 8 s, and between sweeps the parked gold light still tinted the D | Every 5 s: the coin turns (1.2 s) with a glint, then the gold light sweeps the letters (1.8 s); between sweeps the light is parked fully off the letters. With reduced motion: no turning or travelling, but the letters warm to gold and back and the coin glows (opacity only), every 5 s. That rule sits in the same CSS layer as the site-wide rule, the only way its `!important` can win there. On the homepage's first visit the cycle starts after the letters assemble |
+
+**Testing (emulators, fresh seed, Chromium):** the hero and product-page measurements above; the logo recorded in real
+time (no seeking) with motion on (coin angle and light position change on the 5 s cycle) and with reduced motion
+(glow opacity 0 → 0.9 → 0 over 5 s); frame strips of the turn, the sweep and the plain resting logo reviewed; product
+pages with one, two and three photos at 390, 768, 1024, 1280 × 720 and 1536 × 730 with no sideways scroll and no
+console errors.
+
