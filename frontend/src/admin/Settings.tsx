@@ -184,19 +184,21 @@ function ShippingSetupCheck() {
   );
 }
 
-/** Read-only view of the homepage carousel. Its slides live in code (frontend/src/config/heroSlides.ts), so the copy
- *  and the DATES product photos stay exactly as approved. The old hero video/poster/text fields stay in the saved
- *  settings untouched (nothing is deleted), but the homepage no longer shows them. */
+/** Read-only view of the homepage campaigns. They live in code (frontend/src/config/heroSlides.ts), so the copy and
+ *  the DATES product photos stay exactly as approved. The old hero video/poster/text fields stay in the saved settings
+ *  untouched (nothing is deleted), but the homepage no longer shows them. */
 function HeroSlidesInfo() {
   return (
     <div className="mt-6 border-t border-line pt-5">
-      <p className="text-[13px] font-medium">Homepage carousel ({HERO_SLIDES.length} slides)</p>
-      <p className="mt-1 text-[13px] text-smoke">Each slide shows a DATES product photo with its headline and two buttons. To change the copy, links or photos, edit <code className="rounded bg-cream px-1">frontend/src/config/heroSlides.ts</code>.</p>
+      <p className="text-[13px] font-medium">Homepage campaign carousel ({HERO_SLIDES.length} campaigns)</p>
+      <p className="mt-1 text-[13px] text-smoke">Each campaign shows two DATES product photos with its headline and two buttons; the garments' names and prices are read live from the catalogue. To change the copy, links or photos, edit <code className="rounded bg-cream px-1">frontend/src/config/heroSlides.ts</code>.</p>
       <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {HERO_SLIDES.map((sl, i) => (
+        {HERO_SLIDES.map((sl) => (
           <li key={sl.id} className="overflow-hidden rounded-lg border border-line bg-paper">
-            <div className="aspect-[4/5] bg-bone"><ResponsiveImage src={sl.image.src} alt="" sizes="200px" style={{ objectPosition: sl.image.position }} className="h-full w-full object-cover" /></div>
-            <div className="p-2.5 text-[12px]"><p className="text-smoke">{i + 1}. {sl.collection}</p><p className="mt-0.5 font-medium leading-snug">{sl.headline}</p><p className="mt-0.5 text-smoke">Worn: {sl.worn}</p></div>
+            <div className="grid aspect-[4/5] grid-cols-2 gap-px bg-bone">
+              {sl.looks.map((l) => <ResponsiveImage key={l.slug} src={l.image.src} alt="" sizes="100px" style={{ objectPosition: l.image.position }} className="h-full w-full object-cover" />)}
+            </div>
+            <div className="p-2.5 text-[12px]"><p className="text-smoke">{sl.number}. {sl.collection}</p><p className="mt-0.5 font-medium leading-snug">{sl.headline}</p><p className="mt-0.5 text-smoke">Worn: {sl.looks.map((l) => l.name).join(', ')}</p></div>
           </li>
         ))}
       </ol>

@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0b0b" />
+    <meta name="theme-color" content="#211c18" />
+    <script>
+      // Colour theme (context/Theme.tsx): apply the saved choice before the first paint, so the page never flashes the
+      // default beige first. Anything other than "olive" (nothing saved, storage blocked) means the default, beige.
+      try {
+        if (localStorage.getItem('dates:theme') === 'olive') {
+          document.documentElement.setAttribute('data-theme', 'olive');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#292a22');
+        }
+      } catch (e) { /* storage blocked: beige */ }
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!--seo-->

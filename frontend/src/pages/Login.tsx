@@ -49,7 +49,7 @@ export default function Login() {
       >
         {mode !== 'reset' && (
           <div className="seg mt-5 grid-cols-3 rounded-full border border-line bg-cream/80 p-1 text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.18em]" role="tablist" aria-label="How to sign in" style={{ '--tab': tab, '--n': 3 } as CSSProperties}>
-            <span aria-hidden className="seg-pill rounded-full bg-champagne shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_10px_22px_-12px_rgb(198_166_106/0.9)]" />
+            <span aria-hidden className="seg-pill rounded-full bg-champagne shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_10px_22px_-12px_rgb(var(--gold-rgb)/0.9)]" />
             {tabs.map(([m, l]) => (
               <button key={m} role="tab" aria-selected={mode === m} type="button" onClick={() => setMode(m)}
                 className={cx('h-10 rounded-full px-1 transition-colors duration-300 ease-luxe', mode === m ? 'text-ink' : 'text-smoke hover:text-ink')}>{l}</button>

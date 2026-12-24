@@ -317,7 +317,7 @@ async function docsTests() {
     if (/mannequin|3D hero|three\.js hero (renders|loads)/i.test(t)) throw new Error('TESTING.md still describes a 3D hero');
     if (!/carousel/i.test(t)) throw new Error('TESTING.md does not mention the homepage carousel');
   });
-  await step('images README matches the photo folders, lists the carousel photos and the kept hero videos', async () => {
+  await step('images README matches the photo folders, lists the campaign photos and the kept hero videos', async () => {
     const t = readFileSync(`${ROOT}frontend/public/images/README.md`, 'utf8');
     if (/mannequin|3D/i.test(t)) throw new Error('README mentions 3D');
     for (const g of ['men', 'women', 'kids']) {
@@ -329,7 +329,7 @@ async function docsTests() {
       readFileSync(`${ROOT}frontend/public/videos/${f}`);
     }
     for (const m of t.matchAll(/\| `((?:men|women|kids)\/[a-z0-9-]+\.jpg)` \|/g)) readFileSync(`${ROOT}frontend/public/images/${m[1]}`);
-    if ((t.match(/\| `(?:men|women|kids)\/[a-z0-9-]+-model\.jpg` \|/g) ?? []).length !== 5) throw new Error('README does not list the 5 carousel photos');
+    if ((t.match(/\| `(?:men|women|kids)\/[a-z0-9-]+-model(?:-\d)?\.jpg` \|/g) ?? []).length !== 10) throw new Error('README does not list the 10 campaign photos (5 campaigns × 2)');
   });
 }
 

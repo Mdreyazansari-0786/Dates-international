@@ -160,7 +160,7 @@ function StageCard({ item, index }: { item: (typeof ITEMS)[number]; index: numbe
   return (
     <li ref={ref} className="card-in stage-card w-[78%] shrink-0 snap-center md:w-auto" style={{ '--tilt': index - 1 } as CSSProperties}>
       <Tilt max={6}>
-        <Link to={item.href} className="group relative block aspect-[3/4] overflow-hidden bg-ink text-white ring-1 ring-champagne/60 shadow-[0_30px_60px_-40px_rgb(48_39_31/0.6)]">
+        <Link to={item.href} className="group relative block aspect-[3/4] overflow-hidden bg-ink text-white ring-1 ring-champagne/60 shadow-[0_30px_60px_-40px_rgb(var(--shade-rgb)/0.6)]">
           <ResponsiveImage src={item.image.src} alt={item.image.alt} sizes="(min-width: 768px) 60vw, 150vw" style={{ objectPosition: item.image.position }} className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-[1.04]" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
           <div className="absolute bottom-0 p-6 [transform:translateZ(30px)]">

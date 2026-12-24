@@ -447,10 +447,10 @@ async function main() {
     });
 
     console.log('Homepage banners & media');
-    await step('the homepage carousel is listed (5 slides, each with its DATES photo)', async () => {
+    await step('the homepage campaigns are listed (5 campaigns, each with its two DATES photos)', async () => {
       await page.goto(`${BASE}/admin/settings`);
-      await page.getByText('Homepage carousel (5 slides)').waitFor();
-      for (const h of ['Express Your Everyday.', 'Confidence in Every Detail.', 'Style Without Limits.', 'Little Styles. Big Personalities.', 'Your Style. Your Freedom.'])
+      await page.getByText('Homepage campaign carousel (5 campaigns)').waitFor();
+      for (const h of ['Wear your freedom.', 'Define your own style.', 'Style without limits.', 'Small styles. Big personality.', 'Your next look starts here.'])
         await page.getByText(h, { exact: true }).waitFor();
     });
 

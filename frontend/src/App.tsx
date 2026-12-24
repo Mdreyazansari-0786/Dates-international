@@ -5,6 +5,7 @@ import { CartProvider } from './context/Cart';
 import { WishlistProvider } from './context/Wishlist';
 import { SiteProvider } from './context/Settings';
 import { ToastProvider } from './context/Toast';
+import { ThemeProvider } from './context/Theme';
 import { Layout, PageLoader } from './components/Layout';
 // The homepage is lazy like every other page, so its film and animation code (GSAP) only load on `/`.
 // When the visitor lands on `/`, start fetching it straight away instead of after React's first render.
@@ -38,6 +39,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 export function App() {
   return (
+    <ThemeProvider>
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
@@ -82,5 +84,6 @@ export function App() {
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
+    </ThemeProvider>
   );
 }

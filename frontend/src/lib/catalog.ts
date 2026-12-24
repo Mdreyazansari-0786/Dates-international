@@ -56,6 +56,16 @@ export function getProductBySlug(slug: string): Promise<Product | null> {
   });
 }
 
+/** Several published products by slug in one query (Firestore `in`: up to 30 slugs). Missing ones are simply absent. */
+export function getProductsBySlugs(slugs: string[]): Promise<Product[]> {
+  const unique = [...new Set(slugs)].filter(Boolean).slice(0, 30);
+  return cached(`slugs:${unique.join(',')}`, async () => {
+    if (!unique.length) return [];
+    const snap = await getDocs(query(collection(db, 'products'), where('published', '==', true), where('slug', 'in', unique)));
+    return snap.docs.map(toProduct);
+  });
+}
+
 export async function getProductsByIds(ids: string[]): Promise<Product[]> {
   const unique = [...new Set(ids)].filter(Boolean);
   const results = await Promise.all(unique.map((id) => cached(`id:${id}`, async () => {

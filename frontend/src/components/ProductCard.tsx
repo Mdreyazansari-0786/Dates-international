@@ -11,6 +11,7 @@ import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { BrandMark } from '@/components/media/BrandMark';
 import { Tilt } from '@/components/motion/Tilt';
 import { useInView } from '@/lib/inView';
+import { useSite } from '@/context/Settings';
 
 export function ProductCard({ p, priority, className }: { p: Product; priority?: boolean; className?: string }) {
   const wl = useWishlist();
@@ -23,13 +24,17 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
   const soldOut = p.totalStock <= 0;
   const saved = wl.has(p.id);
   const ref = useInView<HTMLElement>();
+  const { settings } = useSite();
+  // From the product document: the sizes it is made in and its total stock across variants (kept by the backend).
+  const sizes = p.sizes.length > 3 ? `${p.sizes[0]} – ${p.sizes[p.sizes.length - 1]}` : p.sizes.join(' · ');
+  const fewLeft = !soldOut && p.totalStock <= settings.lowStockThreshold;
 
   return (
     <article ref={ref} className={cx('card-in group relative', className)}>
       {/* The photo repeats the name link below; it is hidden from screen readers and the tab order so each product is one link. */}
       <Link to={`/product/${p.slug}`} className="block" aria-hidden="true" tabIndex={-1}>
         <Tilt max={4}>
-        <div className="relative aspect-[4/5] overflow-hidden bg-cream ring-1 ring-inset ring-black/[0.04] transition-shadow duration-500 ease-luxe group-hover:shadow-[0_28px_50px_-32px_rgb(41_34_29/0.55)]">
+        <div className="relative aspect-[4/5] overflow-hidden bg-cream ring-1 ring-inset ring-black/[0.04] transition-shadow duration-500 ease-luxe group-hover:shadow-[0_28px_50px_-32px_rgb(var(--shade-rgb)/0.55)]">
           <ResponsiveImage
             src={front?.url} alt={front?.alt ?? p.name} width={1200} height={1500} priority={priority}
             sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
@@ -55,7 +60,7 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
         onClick={() => { const on = wl.toggle(p.id); toast(on ? 'Saved to your wishlist' : 'Removed from wishlist', 'info', on ? { label: 'View', href: '/account/wishlist' } : undefined); }}
         aria-pressed={saved}
         aria-label={saved ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
-        className="heart-btn absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/75 shadow-[0_6px_16px_-8px_rgb(41_34_29/0.45)] backdrop-blur-md hover:bg-white"
+        className="heart-btn absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-full border border-white/70 bg-white/75 shadow-[0_6px_16px_-8px_rgb(var(--shade-rgb)/0.45)] backdrop-blur-md hover:bg-white"
       >
         <IconHeart size={18} filled={saved} />
       </button>
@@ -64,6 +69,13 @@ export function ProductCard({ p, priority, className }: { p: Product; priority?:
           <Link to={`/product/${p.slug}`} className="hover-line">{p.name}{soldOut ? <span className="sr-only"> (sold out)</span> : p.newArrival ? <span className="sr-only"> (new)</span> : null}</Link>
         </h3>
         <Price p={p} />
+        {(sizes || fewLeft) && (
+          <p className="flex flex-wrap items-center gap-x-2 text-[11px] tracking-[0.06em] text-smoke">
+            {sizes && <span><span className="sr-only">Sizes: {p.sizes.join(', ')}</span><span aria-hidden>{sizes}</span></span>}
+            {sizes && fewLeft && <span aria-hidden className="h-0.5 w-0.5 rounded-full bg-smoke/60" />}
+            {fewLeft && <span className="font-semibold text-bronze">Only {p.totalStock} left</span>}
+          </p>
+        )}
         {p.colours.length > 1 && (
           <div className="flex items-center gap-1.5 pt-0.5" role="group" aria-label="Colours">
             {p.colours.slice(0, 5).map((c) => (

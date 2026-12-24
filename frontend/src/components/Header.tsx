@@ -9,6 +9,7 @@ import { Modal } from './Modal';
 import { cx } from '@/lib/util';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { categoryImage } from '@/config/imageAssets';
+import { ThemeSwitch, ThemeToggle } from './ThemeSwitch';
 
 const GENDERS = [
   { id: 'women', label: 'Women' },
@@ -20,10 +21,11 @@ const WORDMARK = [['D', 'left'], ['A', 'right'], ['T', 'below'], ['E', 'below'],
 const WORDMARK_KEY = 'dates:wordmark-played';
 
 /**
- * The DATES crest and wordmark. With `animate` (the store header, once per browser session) the letters assemble in
- * 3D: D swings in from the left, A from the right, T, E and S rise from below, and the crest turns in like a coin
- * (index.css, "Navbar wordmark"). Transform and opacity only: every letter already holds its final place, so nothing
- * shifts and the link works from the first frame. Reduced motion: the letters simply appear.
+ * The DATES crest and wordmark. With `animate` (the store header, the first time the homepage is shown in a browser
+ * session) the letters assemble in 3D: D swings in from the left, A from the right, T, E and S rise from below, each
+ * arriving in gold and cooling to ink, while the crest settles in without being distorted (index.css, "Navbar
+ * wordmark"). Transform, opacity and colour only: every letter already holds its final place, so nothing shifts and
+ * the link works from the first frame. Phones get a lighter, flat version; reduced motion: the letters simply appear.
  */
 export function Logo({ light, animate }: { light?: boolean; animate?: boolean }) {
   return (
@@ -39,11 +41,20 @@ export function Logo({ light, animate }: { light?: boolean; animate?: boolean })
   );
 }
 
-/** True the first time in this browser session (the header wordmark animation plays once, not on every page). */
-function useFirstVisit() {
-  const [first] = useState(() => { try { return !sessionStorage.getItem(WORDMARK_KEY); } catch { return false; } });
-  useEffect(() => { try { sessionStorage.setItem(WORDMARK_KEY, '1'); } catch { /* storage blocked: it just plays again */ } }, []);
-  return first;
+/**
+ * True while the wordmark should assemble: the first time the homepage is shown in this browser session (whether the
+ * visit starts on the homepage or reaches it later), never again after that, and never on other pages.
+ * Decided before the first paint when the visit starts on the homepage, so the letters never show and then vanish.
+ */
+function useWordmarkPlay(pathname: string) {
+  const played = () => { try { return !!sessionStorage.getItem(WORDMARK_KEY); } catch { return true; } };
+  const [play, setPlay] = useState(() => pathname === '/' && !played());
+  useEffect(() => {
+    if (pathname !== '/' || played()) return;
+    try { sessionStorage.setItem(WORDMARK_KEY, '1'); } catch { /* storage blocked: it simply does not play */ }
+    setPlay(true);
+  }, [pathname]);
+  return play;
 }
 
 export function Header() {
@@ -70,7 +81,7 @@ export function Header() {
   const transparent = overHero && !scrolled && !mega;
   // The hero is light beige, so the header keeps dark text even while it is transparent over it.
   const tone = 'text-ink';
-  const playMark = useFirstVisit();
+  const playMark = useWordmarkPlay(pathname);
 
   return (
     <>
@@ -78,15 +89,18 @@ export function Header() {
         <div className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-white/90">{settings.announcement}</div>
       )}
       <header
-        className={cx('header-in sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'border-b border-line/80 bg-ivory/80 shadow-[0_10px_30px_-24px_rgb(41_34_29/0.35)] backdrop-blur-xl backdrop-saturate-150', overHero && '-mb-[72px]')}
+        className={cx('header-in sticky top-0 z-50 transition-colors duration-500', transparent ? 'bg-transparent' : 'border-b border-line/80 bg-ivory/80 shadow-[0_10px_30px_-24px_rgb(var(--shade-rgb)/0.35)] backdrop-blur-xl backdrop-saturate-150', overHero && '-mb-[72px]')}
         onMouseLeave={() => { closeTimer.current = window.setTimeout(() => setMega(null), 120); }}
         onMouseEnter={() => clearTimeout(closeTimer.current)}
       >
         <div className={cx('container-x flex h-[72px] items-center justify-between gap-4', tone)}>
-          <div className="flex flex-1 items-center gap-2 lg:gap-8">
+          <div className="flex flex-1 items-center gap-1 lg:gap-4 xl:gap-5 2xl:gap-8">
             <button type="button" className="icon-btn -ml-2 p-2 lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu"><IconMenu /></button>
+            {/* colour theme, in the left corner: one round swatch button on phones and tablets, a pill on desktop */}
+            <ThemeToggle className="lg:hidden" />
+            <ThemeSwitch className="hidden lg:grid" />
             <nav aria-label="Primary" className="hidden lg:block">
-              <ul className="flex items-center gap-7 text-[12px] font-medium uppercase tracking-[0.2em]">
+              <ul className="flex items-center gap-4 text-[12px] font-medium uppercase tracking-[0.16em] xl:tracking-[0.2em] 2xl:gap-7">
                 {GENDERS.map((g) => (
                   <li key={g.id} onMouseEnter={() => setMega(g.id)}>
                     <NavLink to={`/shop/${g.id}`} className="inline-block py-6" onFocus={() => setMega(g.id)}><span className="nav-line">{g.label}</span></NavLink>
@@ -114,7 +128,7 @@ export function Header() {
 
         {/* desktop mega menu */}
         {mega && (
-          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-ivory/95 shadow-[0_24px_40px_-24px_rgb(41_34_29/0.25)] backdrop-blur-xl lg:block">
+          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-ivory/95 shadow-[0_24px_40px_-24px_rgb(var(--shade-rgb)/0.25)] backdrop-blur-xl lg:block">
             <div className="container-x grid grid-cols-[1fr_1fr_1.4fr] gap-10 py-10">
               <div>
                 <p className="kicker mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
@@ -181,6 +195,10 @@ function MobileNav() {
         <li><Link to="/account/wishlist">Wishlist</Link></li>
         <li><Link to="/help/contact">Help &amp; contact</Link></li>
       </ul>
+      <div className="flex items-center justify-between gap-4 border-t border-line py-5">
+        <span className="text-[12px] font-medium uppercase tracking-[0.18em] text-smoke">Colour theme</span>
+        <ThemeSwitch labels="always" />
+      </div>
     </nav>
   );
 }

@@ -27,15 +27,22 @@ The demo catalogue points at the photos in these folders. Photos added later in 
 
 ## Homepage carousel
 
-The homepage opens with a five-slide carousel (Signature, Men's, Women's, Kids, New Arrivals). Each slide shows one of the on-model photos in these folders, and the slide names the DATES product the model wears:
+The homepage opens with a carousel of five DATES campaigns (`frontend/src/config/heroSlides.ts`). Each campaign is a spread of two on-model photos from these folders (on phones only the first one is shown), and the hero reads each garment's current name and price from the catalogue:
 
-| Slide | Photo | Product worn |
+| Campaign | Photo | Product worn |
 | --- | --- | --- |
-| Signature | `women/women-blush-hoodie-model.jpg` | Blush Crest Hoodie |
-| Men's | `men/men-leather-bomber-model.jpg` | Leather Bomber Jacket |
-| Women's | `women/women-db-coat-model.jpg` | Double-Breasted Long Coat |
-| Kids | `kids/kids-varsity-model.jpg` | Kids Varsity Jacket |
-| New Arrivals | `women/women-varsity-model.jpg` | Varsity Bomber |
+| 01 DATES Signature | `women/women-blush-hoodie-model.jpg` | Blush Crest Hoodie |
+| 01 DATES Signature | `men/men-logo-hoodie-model.jpg` | Palm Crest Hoodie |
+| 02 Men | `men/men-leather-bomber-model.jpg` | Leather Bomber Jacket |
+| 02 Men | `men/men-windcheater-model-2.jpg` | Hooded Windcheater |
+| 03 Women | `women/women-db-coat-model.jpg` | Double-Breasted Long Coat |
+| 03 Women | `women/women-varsity-model.jpg` | Varsity Bomber |
+| 04 Kids | `kids/kids-varsity-model.jpg` | Kids Varsity Jacket |
+| 04 Kids | `kids/kids-puffer-model-2.jpg` | Kids Colour-Block Puffer |
+| 05 New Arrivals | `women/women-belted-coat-model.jpg` | Belted Wool Coat |
+| 05 New Arrivals | `men/men-parka-model.jpg` | Navy Fur-Hood Parka |
+
+These are product photos (864×1080, portrait). Wide campaign photography made for the hero would show the looks even better; the photos it would need are listed in `docs/DATES_HOMEPAGE_EXPERIENCE_REPORT.md` ("Campaign assets").
 
 ## Hero video (no longer shown)
 

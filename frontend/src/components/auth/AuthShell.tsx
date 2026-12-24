@@ -41,7 +41,7 @@ export function AuthShell({ photo, story, title, lead, badge, footer, standalone
         </div>
         {/* phones/tablets: a beige wash so the glass card reads as part of the beige scene; desktop: espresso shade at the
             top (logo) and bottom (story) only, so the photograph stays warm and clear */}
-        <div className="absolute inset-0 bg-beige/80 lg:bg-transparent lg:bg-[linear-gradient(to_bottom,rgb(48_39_31/0.45),transparent_22%,transparent_45%,rgb(48_39_31/0.88))]" />
+        <div className="absolute inset-0 bg-beige/80 lg:bg-transparent lg:bg-[linear-gradient(to_bottom,rgb(var(--shade-rgb)/0.45),transparent_22%,transparent_45%,rgb(var(--shade-rgb)/0.88))]" />
         <div className="relative hidden h-full flex-col justify-between p-12 text-white lg:flex xl:p-16">
           {standalone ? <Logo light /> : <span />}
           <div className="max-w-md">

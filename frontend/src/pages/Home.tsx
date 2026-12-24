@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Product } from '@shared';
 import { Hero } from '@/hero/Hero';
@@ -9,7 +9,7 @@ import { Reveal } from '@/components/Reveal';
 import { Newsletter } from '@/components/Newsletter';
 import { Seo } from '@/components/Seo';
 import { IconArrow } from '@/components/Icons';
-import { listProducts, type ProductFilter } from '@/lib/catalog';
+import { listProducts, getProductsBySlugs, type ProductFilter } from '@/lib/catalog';
 import { useSite, subcategoriesOf } from '@/context/Settings';
 import { SITE_URL } from '@/lib/env';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
@@ -18,6 +18,8 @@ import { Parallax } from '@/components/motion/Parallax';
 import { ClipReveal } from '@/components/motion/ClipReveal';
 import { SITE_IMAGES, categoryImage, type ImageAsset } from '@/config/imageAssets';
 import { formatINR } from '@/lib/util';
+import { effectivePrice } from '@shared';
+import { LAYERS_CAMPAIGN } from '@/config/homeCampaigns';
 
 function useProducts(f: ProductFilter, max = 10) {
   const [state, setState] = useState<{ products: Product[]; loading: boolean }>({ products: [], loading: true });
@@ -69,12 +71,30 @@ export default function Home() {
       <CollectionBand gender="women" title="The Women's Collection" copy="Tailored wool coats, varsity bombers and soft knits in emerald, burgundy and blush." image={SITE_IMAGES.campaignWomen} products={women.products} loading={women.loading} flip />
       <CollectionBand gender="kids" title="The Kids' Collection" copy="Warm puffers, mini varsities and cosy hoodies, made for playgrounds and winter mornings." image={SITE_IMAGES.campaignKids} products={kids.products} loading={kids.loading} />
 
-      {/* 7. Featured products */}
+      {/* 7. Featured collections: the DATES edits, each shown with a photo of a product that is in it */}
+      <WhenNear className="min-h-[940px] md:min-h-[760px]">
+        <FeaturedCollections loading={newIn.loading || best.loading || featured.loading} edits={[
+          { title: 'New Arrivals', kicker: 'Just landed', href: '/collections/new', products: newIn.products },
+          { title: 'Best Sellers', kicker: 'Customer favourites', href: '/collections/bestsellers', products: best.products },
+          { title: "Editor's Picks", kicker: 'Featured', href: '/collections/featured', products: featured.products },
+        ]} />
+      </WhenNear>
+
+      {/* 8. Featured products */}
       <div className="bg-lux-cream">
         <ProductRail eyebrow="Editor's picks" title="Featured" products={featured.products} loading={featured.loading} href="/collections/featured" />
       </div>
 
-      {/* 8. Promotional campaign: an editorial split on warm beige (copy left, DATES photo right) */}
+      {/* 9. Campaign image banner: Winter Layers, three DATES jackets on model */}
+      <WhenNear className="min-h-[900px]"><LayersCampaign /></WhenNear>
+
+      {/* 10. Best sellers */}
+      <ProductRail eyebrow="Customer favourites" title="Best Sellers" products={best.products} loading={best.loading} href="/collections/bestsellers" />
+
+      {/* 11. Trending: most bought right now (real sales only) */}
+      <WhenNear><Trending /></WhenNear>
+
+      {/* 12. Promotional campaign (Admin → Settings): an editorial split on warm beige (copy left, DATES photo right) */}
       {settings.promo.active && (
         <section aria-label={settings.promo.title} className="bg-lux-beige overflow-hidden">
           <div className="container-x grid items-center gap-10 py-16 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:gap-16 md:py-24">
@@ -84,7 +104,7 @@ export default function Home() {
               <p data-reveal className="mt-5 max-w-md text-[16px] leading-relaxed text-smoke">{settings.promo.subtitle}</p>
               <Link data-reveal to={settings.promo.href} className="btn-dark group mt-9">{settings.promo.cta}<IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" /></Link>
             </Reveal>
-            <ClipReveal className="hs-arch relative aspect-[4/5] overflow-hidden bg-bone shadow-[0_50px_90px_-50px_rgb(48_39_31/0.65)] md:aspect-[5/6]">
+            <ClipReveal className="hs-arch relative aspect-[4/5] overflow-hidden bg-bone shadow-[0_50px_90px_-50px_rgb(var(--shade-rgb)/0.65)] md:aspect-[5/6]">
               <ResponsiveImage src={promoImage(settings.promo.image)} alt={settings.promo.image && !isLegacyPromo(settings.promo.image) ? '' : SITE_IMAGES.promoBanner.alt} sizes="(min-width: 768px) 42vw, 92vw"
                 style={{ objectPosition: settings.promo.image && !isLegacyPromo(settings.promo.image) ? undefined : SITE_IMAGES.promoBanner.position }} className="h-full w-full object-cover" />
             </ClipReveal>
@@ -92,10 +112,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* 9. Best sellers */}
-      <ProductRail eyebrow="Customer favourites" title="Best Sellers" products={best.products} loading={best.loading} href="/collections/bestsellers" />
-
-      {/* 10. Brand story */}
+      {/* 13. Brand story */}
       <section className="bg-lux-dark grain py-20 text-white md:py-32" aria-label="Our story">
         <div className="container-x grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
           <ClipReveal className="relative aspect-[4/5] bg-ink shadow-[0_50px_100px_-50px_rgb(0_0_0/0.9)] ring-1 ring-white/10 sm:aspect-[16/11]">
@@ -115,7 +132,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 11. Newsletter */}
+      {/* 14. Newsletter */}
       <section className="bg-lux-ivory relative overflow-hidden py-20 md:py-28" aria-label="Newsletter">
         <img aria-hidden src="/brand/dates-badge-512.webp" alt="" width={512} height={512} loading="lazy" decoding="async" className="pointer-events-none absolute -right-24 -top-24 w-[420px] opacity-[0.05] md:-right-10" />
         <div className="container-x relative">
@@ -126,7 +143,7 @@ export default function Home() {
           </Reveal>
         </div>
       </section>
-      {/* 12. Footer is rendered by the layout */}
+      {/* 15. Footer is rendered by the layout */}
     </>
   );
 }
@@ -164,7 +181,7 @@ function ShopByCategory() {
           {tiles.map((t) => (
             <div data-reveal key={t.id}>
               <Tilt max={5}>
-                <Link to={`/shop/${t.id}`} className="group relative block aspect-[3/4] overflow-hidden bg-ink shadow-[0_30px_60px_-40px_rgb(41_34_29/0.6)]">
+                <Link to={`/shop/${t.id}`} className="group relative block aspect-[3/4] overflow-hidden bg-ink shadow-[0_30px_60px_-40px_rgb(var(--shade-rgb)/0.6)]">
                   <ResponsiveImage src={categoryImage(t.id).src} alt={categoryImage(t.id).alt} sizes="(min-width: 768px) 33vw, 100vw" style={{ objectPosition: categoryImage(t.id).position }} className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-105" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent" />
                   {/* glass label: the title and call to action sit on frosted dark glass so they read over any photo */}
@@ -212,6 +229,148 @@ function CollectionBand({ gender, title, copy, image, products, loading, flip }:
           {loading && Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton aspect-[4/5]" />)}
         </div>
       </Reveal>
+    </section>
+  );
+}
+
+/**
+ * Renders its children only once the visitor scrolls within ~800 px of them, so sections far down the page do not
+ * query the catalogue or build their DOM while the hero is loading. The placeholder keeps roughly the section's
+ * height, and content arrives well below the screen, so nothing visible moves.
+ */
+function WhenNear({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '800px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+  return near ? <>{children}</> : <div ref={ref} aria-hidden className={className} />;
+}
+
+/**
+ * Trending = most bought, from each product's real soldCount (kept by the backend when orders are paid). Products
+ * nobody has bought yet are not "trending", so the rail only appears once at least four products have sales.
+ */
+function Trending() {
+  const trending = useProducts({ kind: 'trending' }, 12);
+  const selling = trending.products.filter((p) => p.soldCount > 0);
+  if (trending.loading || selling.length < 4) return null;
+  return (
+    <div className="bg-lux-cream">
+      <ProductRail eyebrow="Most bought right now" title="Trending" products={selling} href="/collections/trending" />
+    </div>
+  );
+}
+
+type Edit = { title: string; kicker: string; href: string; products: Product[] };
+
+const MODEL_PHOTO = /-model(-\d)?\.(jpe?g|png|webp)$/i;
+/** The product's on-model photo when it has one, otherwise its first photo. */
+const modelImage = (p: Product) => p.images.find((i) => MODEL_PHOTO.test(i.url)) ?? p.images[0];
+
+/**
+ * Featured collections: one tile per DATES edit. Each tile shows a photo of a product that really is in that edit
+ * (no two tiles show the same product). An edit with no products (e.g. Sale when nothing is reduced) is left out.
+ */
+function FeaturedCollections({ edits: base, loading }: { edits: Edit[]; loading: boolean }) {
+  // Sale tile: only while products really are on sale (a sale price below the regular price).
+  const latest = useProducts({ kind: 'latest' }, 60);
+  const onSale = latest.products.filter((p) => p.salePrice != null && p.salePrice < p.price);
+  const edits = [...base, { title: 'Sale', kicker: 'Limited time', href: '/collections/sale', products: onSale }];
+  const busy = loading || latest.loading; // show the tiles together, so the row does not re-flow when Sale arrives
+  const used = new Set<string>();
+  const genders = new Map<string, number>();
+  const tiles = edits.flatMap((e) => {
+    const fresh = e.products.filter((x) => !used.has(x.id));
+    // prefer a product with an on-model photo, then one from the least-shown of women / men / kids, so the row mixes them
+    const score = (x: Product) => (x.images.some((i) => MODEL_PHOTO.test(i.url)) ? 0 : 10) + (genders.get(x.gender) ?? 0);
+    const p = [...fresh].sort((a, b) => score(a) - score(b))[0] ?? e.products[0];
+    if (!p) return [];
+    used.add(p.id);
+    genders.set(p.gender, (genders.get(p.gender) ?? 0) + 1);
+    return [{ ...e, product: p, image: modelImage(p) }];
+  });
+  if (!busy && tiles.length === 0) return null;
+  return (
+    <section className="py-16 md:py-24" aria-label="Featured collections">
+      <Reveal className="container-x">
+        <div data-reveal className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div><p className="kicker mb-4">The DATES edits</p><h2 className="display text-3xl md:text-[44px] md:leading-[1.05]">Featured Collections</h2></div>
+          <p className="max-w-sm text-[14px] leading-relaxed text-smoke">Hand-picked edits from the current collection, updated as new pieces land.</p>
+        </div>
+        <ul className={`grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 ${tiles.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+          {busy
+            ? Array.from({ length: 4 }, (_, i) => <li key={i} aria-hidden><div className="skeleton aspect-[3/4]" /><div className="skeleton mt-4 h-3 w-1/2" /></li>)
+            : tiles.map((t) => (
+              <li data-reveal key={t.href}>
+                <Link to={t.href} className="group block">
+                  <div className="relative aspect-[3/4] overflow-hidden bg-cream shadow-[0_30px_60px_-44px_rgb(var(--shade-rgb)/0.6)]">
+                    <ResponsiveImage src={t.image?.url} alt="" sizes="(min-width: 1024px) 24vw, 48vw" style={{ objectPosition: '50% 25%' }}
+                      className="h-full w-full object-cover transition-transform duration-[1200ms] ease-luxe group-hover:scale-[1.04]" />
+                  </div>
+                  <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.24em] text-bronze">{t.kicker}</p>
+                  <h3 className="mt-1.5 flex items-center justify-between gap-3 text-[15px] font-semibold uppercase tracking-[0.14em] sm:text-[17px]">
+                    <span className="hover-line">{t.title}</span>
+                    <IconArrow size={16} className="shrink-0 transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
+                  </h3>
+                  <p className="mt-1 text-[12px] text-smoke">Pictured: {t.product.name}</p>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </Reveal>
+    </section>
+  );
+}
+
+/**
+ * Campaign image banner: three DATES jackets on model, edge to edge. Names and prices come from the catalogue; each
+ * photo opens its product. On phones the photos scroll sideways instead of stacking three tall images.
+ */
+function LayersCampaign() {
+  const [live, setLive] = useState<Map<string, Product>>(new Map());
+  useEffect(() => {
+    let on = true;
+    getProductsBySlugs(LAYERS_CAMPAIGN.looks.map((l) => l.slug))
+      .then((ps) => on && setLive(new Map(ps.map((p) => [p.slug, p])))).catch(() => {});
+    return () => { on = false; };
+  }, []);
+  return (
+    <section className="bg-lux-beige overflow-hidden py-16 md:py-24" aria-label={LAYERS_CAMPAIGN.kicker}>
+      <Reveal className="container-x mb-10 grid items-end gap-6 md:mb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+        <div>
+          <p data-reveal className="kicker mb-4">{LAYERS_CAMPAIGN.kicker}</p>
+          <h2 data-reveal className="hero-head text-[clamp(34px,6vw,64px)]">{LAYERS_CAMPAIGN.headline}</h2>
+        </div>
+        <p data-reveal className="max-w-md text-[15px] leading-relaxed text-smoke md:justify-self-end">{LAYERS_CAMPAIGN.text}</p>
+      </Reveal>
+      <ul className="hide-scrollbar flex snap-x snap-mandatory gap-[3px] overflow-x-auto scroll-px-4 px-4 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+        {LAYERS_CAMPAIGN.looks.map((l) => {
+          const p = live.get(l.slug);
+          return (
+            <li key={l.slug} className="w-[78vw] shrink-0 snap-start md:w-auto">
+              <ClipReveal className="relative aspect-[4/5] overflow-hidden bg-bone">
+                <Link to={p ? `/product/${p.slug}` : l.shop.href} className="group block h-full" aria-label={p ? `${p.name}, ${formatINR(effectivePrice(p))}` : l.shop.label}>
+                  <ResponsiveImage src={l.image.src} alt={l.image.alt} sizes="(min-width: 768px) 34vw, 78vw" style={{ objectPosition: l.image.position }}
+                    className="h-full w-full object-cover transition-transform duration-[1400ms] ease-luxe group-hover:scale-[1.03]" />
+                </Link>
+              </ClipReveal>
+              <div className="flex items-start justify-between gap-4 px-1 pt-4 md:px-6">
+                <div>
+                  <p className="text-[13px] font-medium">{p?.name ?? l.name}</p>
+                  {p && <p className="mt-0.5 text-[13px] text-smoke">{formatINR(effectivePrice(p))}</p>}
+                </div>
+                <Link to={l.shop.href} className="link shrink-0 pt-0.5 text-[11px] font-semibold uppercase tracking-[0.2em]">{l.shop.label}</Link>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

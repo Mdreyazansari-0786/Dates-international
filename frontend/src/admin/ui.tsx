@@ -27,7 +27,7 @@ export function AdminPage({ title, actions, children, subtitle }: { title: strin
 
 export function Panel({ title, children, className, actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) {
   return (
-    <section className={cx('min-w-0 rounded-xl border border-line bg-paper shadow-[0_1px_2px_rgb(41_34_29/0.04),0_16px_36px_-28px_rgb(41_34_29/0.3)]', className)}>
+    <section className={cx('min-w-0 rounded-xl border border-line bg-paper shadow-[0_1px_2px_rgb(var(--shade-rgb)/0.04),0_16px_36px_-28px_rgb(var(--shade-rgb)/0.3)]', className)}>
       {title && (
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <h2 className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.18em]"><span aria-hidden className="inline-block h-1.5 w-1.5 rotate-45 bg-champagne" />{title}</h2>
@@ -187,7 +187,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 export const inputCls = 'field h-10 text-[14px]';
 const btnBase = 'inline-flex h-9 items-center justify-center gap-2 px-4 text-[12px] font-semibold uppercase tracking-[0.12em] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-luxe active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40';
-export const btn = `${btnBase} border border-ink bg-ink text-white hover:bg-[#1f1a16] hover:shadow-[inset_0_0_0_1px_rgb(198_166_106/0.6),0_8px_18px_-10px_rgb(0_0_0/0.5)]`;
+export const btn = `${btnBase} border border-ink bg-ink text-white hover:bg-[#1f1a16] hover:shadow-[inset_0_0_0_1px_rgb(var(--gold-rgb)/0.6),0_8px_18px_-10px_rgb(0_0_0/0.5)]`;
 export const btnGhost = `${btnBase} border border-line bg-paper hover:border-ink`;
 export const btnDanger = `${btnBase} border border-sale bg-paper text-sale hover:bg-sale hover:text-white`;
 
