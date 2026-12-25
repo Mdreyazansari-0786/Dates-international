@@ -9,6 +9,7 @@ import { Modal } from './Modal';
 import { cx } from '@/lib/util';
 import { ResponsiveImage } from '@/components/media/ResponsiveImage';
 import { categoryImage } from '@/config/imageAssets';
+import { HERO_SLIDES } from '@/config/heroSlides';
 import { ThemeSwitch, ThemeToggle } from './ThemeSwitch';
 
 const GENDERS = [
@@ -17,59 +18,66 @@ const GENDERS = [
   { id: 'kids', label: 'Kids' },
 ] as const;
 
-const WORDMARK = [['D', 'left'], ['A', 'right'], ['T', 'below'], ['E', 'below'], ['S', 'below']] as const;
-const WORDMARK_KEY = 'dates:wordmark-played';
+const WORDMARK = ['D', 'A', 'T', 'E', 'S'] as const;
 
 /**
- * The DATES crest and wordmark. With `animate` (the store header, the first time the homepage is shown in a browser
- * session) the letters assemble in 3D: D swings in from the left, A from the right, T, E and S rise from below, each
- * arriving in gold and cooling to ink, while the crest settles in without being distorted (index.css, "Navbar
- * wordmark"). Transform, opacity and colour only: every letter already holds its final place, so nothing shifts and
- * the link works from the first frame. Phones get a lighter, flat version; reduced motion: the letters simply appear.
+ * The DATES crest and wordmark. With `animate` (the store header, the first time the homepage is shown in a page load)
+ * it assembles: the gold coin flips in from its back while D-A-T-E-S rise one after another from behind a line under
+ * the word, each arriving in gold and cooling to ink, then a gold light sweeps the word (index.css, "Navbar wordmark").
+ * Transform, opacity and colour only: every letter already holds its final place, so nothing shifts and the link works
+ * from the first frame.
  *
- * With `live` (the store and checkout headers) it keeps moving gently on every page: every 8 seconds the crest turns
- * once like a gold coin (a front and back face with a thin gold edge) and a light glints across it, then a gold light
- * sweeps across the letters. On hover the coin flips and the letters lift a little. Reduced motion: no turning or
- * lifting, only the slower light across the letters.
+ * With `live` (the store and checkout headers) it keeps moving gently on every page: every 5 seconds the crest turns
+ * once like a gold coin (a front and back face with a thin gold edge) with a light glinting across it, then a gold light
+ * sweeps across the letters. On hover the coin flips and the letters lift a little.
+ * Reduced motion (for example Windows with "Animation effects" off): the assembly is gentler (the coin fades in, the
+ * letters rise a short way) and the coin does not turn, but the gold light still sweeps the word every 5 seconds.
+ * The moving parts carry `bm` / `bm-fx` so the site-wide reduced-motion rule leaves them to these gentler rules.
  */
 export function Logo({ light, animate, live }: { light?: boolean; animate?: boolean; live?: boolean }) {
   const crest = <img src="/brand/dates-badge-64.png" srcSet="/brand/dates-badge-128.webp 2x" alt="" width={34} height={34} className="h-[34px] w-[34px]" />;
   return (
     <span className={cx('wordmark flex items-center gap-2.5', light && 'wordmark-light', animate && 'wm-play', live && 'wm-live')}>
-      <span aria-hidden className="wm-crest wm-coin">
+      <span aria-hidden className="wm-crest wm-coin bm">
         <span className="wm-coin-flip">
           <span className="wm-coin-spin">
             {live && <>
               <span className="wm-coin-face wm-coin-back">{crest}</span>
               {[1, 2, 3].map((k) => <span key={k} className="wm-coin-edge" style={{ '--z': `${-k * 0.7}px` } as CSSProperties} />)}
             </>}
-            <span className="wm-coin-face wm-coin-front">{crest}</span>
+            <span className="wm-coin-face wm-coin-front bm-fx">{crest}</span>
           </span>
         </span>
       </span>
       <span className={cx('relative text-[22px] font-semibold tracking-[0.32em]', light ? 'text-white' : 'text-ink')}>
         <span className="sr-only">DATES</span>
         <span aria-hidden className="wm-letters">
-          {WORDMARK.map(([l, from], i) => <span key={l} className="wm-l" data-from={from} style={{ '--i': i } as CSSProperties}>{l}</span>)}
+          {WORDMARK.map((l, i) => <span key={l} className="wm-l bm" style={{ '--i': i } as CSSProperties}>{l}</span>)}
         </span>
         {/* the sweep's copy of the word is CSS content, so the link's visible text stays "DATES" (matches its name) */}
-        {live && <span aria-hidden className="wm-sheen" data-text="DATES" />}
+        {live && <span aria-hidden className="wm-sheen bm" data-text="DATES" />}
       </span>
     </span>
   );
 }
 
+/** Set once the wordmark has assembled in this page load (a refresh plays it again; moving between pages does not). */
+let wordmarkShown = false;
+
 /**
- * True while the wordmark should assemble: the first time the homepage is shown in this browser session (whether the
- * visit starts on the homepage or reaches it later), never again after that, and never on other pages.
+ * True while the wordmark should assemble: the first time the homepage is shown in this page load (whether the visit
+ * starts on the homepage or reaches it later), not again when the visitor comes back to it, and never on other pages.
  * Decided before the first paint when the visit starts on the homepage, so the letters never show and then vanish.
  */
 function useWordmarkPlay(pathname: string) {
-  const played = () => { try { return !!sessionStorage.getItem(WORDMARK_KEY); } catch { return true; } };
-  const [play, setPlay] = useState(() => pathname === '/' && !played());
+  const [play, setPlay] = useState(() => {
+    if (pathname !== '/' || wordmarkShown) return false;
+    wordmarkShown = true;
+    return true;
+  });
   useEffect(() => {
-    if (pathname !== '/' || played()) return;
-    try { sessionStorage.setItem(WORDMARK_KEY, '1'); } catch { /* storage blocked: it simply does not play */ }
+    if (pathname !== '/' || wordmarkShown) return;
+    wordmarkShown = true;
     setPlay(true);
   }, [pathname]);
   return play;
@@ -146,8 +154,8 @@ export function Header() {
 
         {/* desktop mega menu */}
         {mega && (
-          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-ivory/95 shadow-[0_24px_40px_-24px_rgb(var(--shade-rgb)/0.25)] backdrop-blur-xl lg:block">
-            <div className="container-x grid grid-cols-[1fr_1fr_1.4fr] gap-10 py-10">
+          <div key={mega} className="menu-in absolute inset-x-0 top-full hidden border-b border-line bg-ivory shadow-[0_24px_40px_-24px_rgb(var(--shade-rgb)/0.25)] lg:block">
+            <div className="container-x grid grid-cols-[minmax(9rem,1fr)_minmax(9rem,1fr)_auto] gap-10 py-8">
               <div>
                 <p className="kicker mb-5">Shop {GENDERS.find((g) => g.id === mega)?.label}</p>
                 <ul className="space-y-3 text-[15px]">
@@ -166,11 +174,7 @@ export function Header() {
                   <li><Link to="/help/size-guide" className="hover-line">Size guide</Link></li>
                 </ul>
               </div>
-              <Link to={`/shop/${mega}`} className="group relative block aspect-[16/9] overflow-hidden bg-bone">
-                <ResponsiveImage src={categoryImage(mega).src} alt="" sizes="40vw" style={{ objectPosition: categoryImage(mega).position }} className="h-full w-full object-cover transition-transform duration-[900ms] ease-luxe group-hover:scale-[1.04]" />
-                <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-                <span className="absolute bottom-5 left-5 text-[12px] font-semibold uppercase tracking-[0.22em] text-white">Discover {mega} →</span>
-              </Link>
+              <MegaCards gender={mega} />
             </div>
           </div>
         )}
@@ -218,6 +222,35 @@ function MobileNav() {
         <ThemeSwitch labels="always" />
       </div>
     </nav>
+  );
+}
+
+/**
+ * The pictures in the desktop mega menu: the collection poster, whole (3:4; its DATES title is part of the picture, so
+ * it is never cropped), and the second look of that collection's built-in campaign, linked to the garment it shows.
+ */
+function MegaCards({ gender }: { gender: string }) {
+  const look = HERO_SLIDES.find((c) => c.id === gender)?.looks[1];
+  const card = 'group relative block h-[min(340px,calc(100svh-12rem))] overflow-hidden bg-bone shadow-[0_24px_50px_-28px_rgb(var(--shade-rgb)/0.55)]';
+  const label = 'absolute inset-x-4 bottom-4 flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-white';
+  const arrow = <span aria-hidden className="transition-transform duration-200 ease-luxe group-hover:translate-x-1">→</span>;
+  const img = 'h-full w-full object-cover transition-transform duration-[900ms] ease-luxe group-hover:scale-[1.03]';
+  const shade = <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />;
+  return (
+    <div className="flex gap-4">
+      <Link to={`/shop/${gender}`} className={cx(card, 'aspect-[3/4]')}>
+        <ResponsiveImage src={categoryImage(gender).src} alt="" width={864} height={1152} sizes="260px" className={img} />
+        {shade}
+        <span className={label}>Discover {gender}{arrow}</span>
+      </Link>
+      {look?.slug && (
+        <Link to={`/product/${look.slug}`} className={cx(card, 'aspect-[4/5]')}>
+          <ResponsiveImage src={look.image.src} alt="" width={864} height={1080} sizes="280px" style={{ objectPosition: look.image.position }} className={img} />
+          {shade}
+          <span className={label}><span className="min-w-0"><span className="block text-white/70">Shop the look</span><span className="mt-1 block truncate normal-case tracking-[0.04em] text-[13px] font-medium">{look.name}</span></span>{arrow}</span>
+        </Link>
+      )}
+    </div>
   );
 }
 

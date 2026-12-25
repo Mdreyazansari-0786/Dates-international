@@ -14,24 +14,26 @@ import { cx } from '@/lib/util';
  * banner carousel on a dark stage, below the navbar. One photo per campaign (its first look; the second look stays in
  * the saved campaign as a spare, see the admin editor).
  *
- * Tablet and desktop: the photo fills the right of the banner at almost its own 4:5 shape (so faces and coats are not
+ * Tablet and desktop: the photo fills the right of the banner in its own 4:5 shape (so faces and coats are not
  * cropped), its left edge melting into a backdrop made from the same photo, blurred and darkened, so the banner reads as
- * one picture. On the left, in widely spaced capitals: a gold rule and the headline as a small line, the campaign label
- * large ("THE FINER SIDE OF / WINTER"), then the text and the two buttons. A "Shop the look" card on the photo shows the
- * garment worn, read live from the catalogue (photo, name, current price). Phone: the photo on top, fading into the
- * stage where the copy starts, so the copy never covers a face.
+ * one picture. On the left: a gold rule and the headline as a small line in spaced capitals, the campaign label large
+ * in the editorial serif (first words in white, the last word in gold italic on its own line: "DATES / Signature"),
+ * then the text and the two buttons. A "Shop the look" card on the photo shows the garment worn, read live from the
+ * catalogue (photo, name, current price). Phone: the photo on top, fading into the stage where the copy starts, so the
+ * copy never covers a face.
  * Controls (bottom left): "01 / 05", one thin line per campaign that fills while it is shown, previous / next and pause.
  *
- * Motion (CSS in index.css, section "Hero campaigns"): the incoming campaign wipes in from the side it comes from; its
- * photo then pulls back slowly from a slight zoom for as long as it is shown (paused with the carousel); the copy enters
- * in a short stagger (headline, label words, text, buttons). Reduced motion: a plain cross-fade, nothing moves.
+ * Motion (CSS in index.css, section "Hero campaigns"): the incoming campaign cross-fades in with a gentle wipe from the
+ * side it comes from; its photo then pulls back slowly from a slight zoom for as long as it is shown. The headline
+ * drops in from above, the label rises from below word by word (the gold word catching a light), then the text, the
+ * buttons and the card rise in. Reduced motion (for example Windows with "Animation effects" off): the same, gentler:
+ * a plain cross-fade and short fades for the copy, no zoom.
  *
  * Behaviour:
- * - changes campaign automatically every HERO_SLIDE_MS (5.5 s)
+ * - changes campaign automatically every HERO_SLIDE_MS (5.5 s), in every motion mode, round and round
  * - pauses only while keyboard focus is inside it, while the tab is hidden, or after Pause is pressed (WCAG 2.2.2);
  *   hovering with the mouse or clicking an indicator does not stop it
  * - previous / next buttons, one indicator per campaign, ← / → keys, and swipe on touch screens
- * - reduced motion: it starts paused (Play starts it) and campaigns change with a plain cross-fade (no movement)
  * - every campaign's copy sits in the same grid cell, so the banner never changes height (no layout shift); hidden
  *   campaigns are inert and aria-hidden, and the change is announced politely only while it is paused
  * - "Shop the look" reads the garment from the live catalogue: current name and price, linked to the product page
@@ -40,6 +42,17 @@ import { cx } from '@/lib/util';
  * Until the store settings say which campaigns to show (see useHomeCampaigns), the banner keeps its exact size with the
  * photo and copy hidden, so the old campaign is never shown and swapped, and nothing below it moves.
  */
+/**
+ * Width of the campaign label's longest word in em, in the hero's serif (Playfair Display) with a small margin, so the
+ * CSS can size the label to fit its column (index.css, .hb-title). The last word is italic (narrower lower case).
+ */
+function labelWidth(words: string[]) {
+  const em = (w: string, italic: boolean) => [...w].reduce((sum, ch) =>
+    sum + (/[A-Z]/.test(ch) ? (/[MW]/.test(ch) ? 0.9 : 0.66) : /[a-z]/.test(ch) ? (/[mw]/.test(ch) ? 0.9 : italic ? 0.45 : 0.48) : /[0-9]/.test(ch) ? 0.56 : 0.36), 0);
+  const widest = Math.max(2.4, ...words.map((w, i) => em(w, i === words.length - 1)));
+  return (widest * 1.04 + 0.2).toFixed(2);
+}
+
 export function Hero() {
   const { ready, campaigns } = useHomeCampaigns();
   const slides = useMemo(() => heroSlides(campaigns), [campaigns]);
@@ -54,8 +67,8 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
   const [index, setIndex] = useState(0);
   const [prev, setPrev] = useState(-1);
   const [dir, setDir] = useState<1 | -1>(1);
-  const [still] = useState(() => reducedMotion());
-  const [playing, setPlaying] = useState(() => !reducedMotion() && many);
+  const [still] = useState(() => reducedMotion()); // reduced motion: no pointer depth (the carousel still plays)
+  const [playing, setPlaying] = useState(many);
   const [focusIn, setFocusIn] = useState(false);
   const [hidden, setHidden] = useState(false);
   const running = playing && !focusIn && !hidden && !pending;
@@ -191,7 +204,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
       aria-label="DATES campaigns"
       aria-busy={pending || undefined}
       data-dir={dir}
-      data-auto={playing && !still ? '' : undefined}
+      data-auto={playing ? '' : undefined}
       data-hold={playing && !running ? '' : undefined}
       className="hero-c relative pt-[72px]"
       style={{ '--d': dir, '--hb-ms': `${HERO_SLIDE_MS}ms` } as CSSProperties}
@@ -245,7 +258,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
           {/* phones: the bottom of the photo fades into the dark stage, under the start of the copy */}
           <div aria-hidden className="hb-fade pointer-events-none absolute inset-0 md:hidden" />
           {/* tablets and computers: the garment worn, on the photo */}
-          {!pending && <ShopTheLook key={slide.id} look={slide.looks[0]} products={products} className="hb-look-in absolute bottom-5 right-5 z-10 hidden max-w-[calc(100%-2.5rem)] md:flex lg:bottom-7 lg:right-7" />}
+          {!pending && <ShopTheLook key={slide.id} look={slide.looks[0]} products={products} className="hb-look-in bm absolute bottom-5 right-5 z-10 hidden max-w-[calc(100%-2.5rem)] md:flex lg:bottom-7 lg:right-7" />}
         </div>
 
         {/* Copy */}
@@ -254,25 +267,32 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
             {slides.map((s, i) => {
               const on = i === index;
               const words = s.collection.split(/\s+/).filter(Boolean);
-              const chars = Math.max(3, ...words.map((w) => w.length));
+              const lead = words.slice(0, -1);
+              const last = words[words.length - 1];
+              const word = (w: string, wi: number, gold: boolean) => (
+                <span key={wi} className="hb-mask">
+                  <span className={cx('hs-word bm inline-block', gold && 'hb-gild')} style={{ '--i': wi } as CSSProperties}>{w}{wi < words.length - 1 ? '\u00a0' : ''}</span>
+                </span>
+              );
               return (
                 <div key={on ? `${s.id}-on` : `${s.id}-off`} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${s.collection}`}
                   aria-hidden={!on} inert={!on}
-                  className={cx('[grid-area:1/1]', on ? 'hs-copy' : i === prev ? 'hs-copy-out' : 'invisible opacity-0')}>
+                  className={cx('[grid-area:1/1]', on ? 'hs-copy' : i === prev ? 'hs-copy-out bm' : 'invisible opacity-0')}>
                   <h2>
-                    <span className="hb-kicker hs-in block" style={{ '--i': 0 } as CSSProperties}>{s.headline}</span>
-                    {words.length > 0 && (
-                      <span className="hb-title mt-3 block lg:mt-5" style={{ '--chars': chars } as CSSProperties}>
-                        {words.map((w, wi) => (
-                          <span key={wi} className="inline-block overflow-hidden pb-[0.04em] align-bottom">
-                            <span className="hs-word inline-block" style={{ '--i': wi + 1 } as CSSProperties}>{w}{wi < words.length - 1 ? '\u00a0' : ''}</span>
-                          </span>
-                        ))}
+                    <span className="hb-kicker block">
+                      <span className="hb-mask-k">
+                        <span className="hs-kick bm block"><span aria-hidden className="hb-rule bm" />{s.headline}</span>
+                      </span>
+                    </span>
+                    {last && (
+                      <span className="hb-title mt-3 block lg:mt-4" style={{ '--hb-u': labelWidth(words) } as CSSProperties}>
+                        {lead.length > 0 && <span className="block">{lead.map((w, wi) => word(w, wi, false))}</span>}
+                        <span className="block">{word(last, lead.length, true)}</span>
                       </span>
                     )}
                   </h2>
-                  {s.text && <p className="hs-in mt-5 max-w-md text-[14px] leading-relaxed text-white/75 sm:text-[15px] lg:mt-6 lg:text-[16px]" style={{ '--i': 2 } as CSSProperties}>{s.text}</p>}
-                  <div className="hs-in mt-6 flex flex-wrap gap-2.5 sm:gap-3 lg:mt-8" style={{ '--i': 3 } as CSSProperties}>
+                  {s.text && <p className="hs-in bm mt-5 max-w-md text-[14px] leading-relaxed text-white/75 sm:text-[15px] lg:mt-6 lg:text-[16px]" style={{ '--i': 0 } as CSSProperties}>{s.text}</p>}
+                  <div className="hs-in bm mt-6 flex flex-wrap gap-2.5 sm:gap-3 lg:mt-8" style={{ '--i': 1 } as CSSProperties}>
                     <Link to={s.cta.href} data-cta="main" className="btn-light group !px-6 sm:!px-8">
                       {s.cta.label}
                       <IconArrow size={16} className="transition-transform duration-200 ease-luxe group-hover:translate-x-1" />
@@ -280,7 +300,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
                     <Link to={s.secondary.href} data-cta="second" className="btn-ghost-light !px-6 sm:!px-8">{s.secondary.label}</Link>
                   </div>
                   {/* phones: the garment worn, under the buttons */}
-                  <ShopTheLook look={s.looks[0]} products={products} className="hs-in mt-6 flex md:hidden" style={{ '--i': 4 } as CSSProperties} />
+                  <ShopTheLook look={s.looks[0]} products={products} className="hs-in bm mt-6 flex md:hidden" style={{ '--i': 2 } as CSSProperties} />
                 </div>
               );
             })}
@@ -296,7 +316,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
         {/* Controls: under the copy on phones, bottom left on tablets and computers */}
         {many && (
           <div className={cx('relative z-10 flex items-center gap-3 px-5 pb-5 sm:px-8 md:absolute md:bottom-6 md:left-10 md:p-0 lg:bottom-7 lg:left-12 xl:left-16 2xl:left-24', pending && 'invisible')}>
-            <p aria-hidden className="text-[12px] font-medium tabular-nums tracking-[0.18em]">
+            <p aria-hidden className="whitespace-nowrap text-[12px] font-medium tabular-nums tracking-[0.18em]">
               <span>{pad(index + 1)}</span><span className="text-white/45"> / {pad(n)}</span>
             </p>
             <ol className="flex items-center" aria-label="Choose a campaign">
@@ -304,7 +324,7 @@ function HeroCarousel({ slides, pending }: { slides: HeroSlide[]; pending: boole
                 <li key={s.id}>
                   <button type="button" onClick={() => go(i, i > current.current ? 1 : -1)} aria-label={`${s.number} ${s.collection}`} aria-current={i === index ? 'true' : undefined}
                     className="hb-dot grid h-9 w-8 place-items-center">
-                    <span aria-hidden className="hb-line"><span className="hb-fill" style={i === index ? { animationDelay: `${-startSpent}ms` } : undefined} /></span>
+                    <span aria-hidden className="hb-line"><span className="hb-fill bm" style={i === index ? { animationDelay: `${-startSpent}ms` } : undefined} /></span>
                   </button>
                 </li>
               ))}

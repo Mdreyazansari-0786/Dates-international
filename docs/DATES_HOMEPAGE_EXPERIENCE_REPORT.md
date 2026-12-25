@@ -642,3 +642,37 @@ time (no seeking) with motion on (coin angle and light position change on the 5 
 pages with one, two and three photos at 390, 768, 1024, 1280 × 720 and 1536 × 730 with no sideways scroll and no
 console errors.
 
+## 18. Update: motion when "Animation effects" is off, hero type, menu pictures
+
+The owner's screenshots showed the logo letters evenly gold, the carousel paused and no text movement. That combination
+only happens when the computer asks websites for reduced motion (Windows: Settings → Accessibility → Visual effects →
+Animation effects off). The site honoured that request by stopping almost all motion, so on the owner's PC the hero did
+not play, the text did not move and the logo only glowed.
+
+**Policy change: reduced motion means gentler, not none.** A site-wide CSS rule stops every looping animation and
+every transform transition under reduced motion. Elements marked `bm` ("brand motion": the hero copy, its progress line,
+the navbar logo) and the `::before`/`::after` of elements marked `bm-fx` are now left out of that rule. Their own rules
+give them a gentle version: fades, short drops and rises (10–12 px), light sweeps. They get no zoom, no 3D spin and no
+parallax. Homepage sections fade in (no movement) and product cards fade in. The carousel plays in every mode and keeps
+its Pause button (WCAG 2.2.2: moving content can be paused).
+
+| Request | Change |
+| --- | --- |
+| Hero carousel must keep playing | It autoplays every 5.5 s in every motion mode, round and round. It pauses only on Pause, while keyboard focus is inside it, or while the tab is hidden. The progress line fills in both modes |
+| Smoother, eased carousel | The incoming campaign cross-fades over the outgoing one (1.1 s, soft ease-in-out) with a gentle 12 % wipe from the side it comes from. The outgoing photo stays opaque underneath until it is covered, so there is never a dark dip. The sideways slide was removed; the slow pull-back zoom stays (with motion only). Reduced motion: a 1.1 s cross-fade |
+| Hero text more professional, coming in from up and down | The label is now set in the brand serif (Playfair Display, already loaded): the first words in white, the last word in gold italic on its own line ("DATES / *Signature*", "New / *Arrivals*", "*Men*"). This matches "One brand. *Every generation.*" further down. The headline drops in from above behind a line while its gold rule draws out. The label rises from below word by word, and the gold word catches a light sweep. Then the text, buttons and "Shop the look" card rise in. The label is sized from its longest word's measured width, so admin-edited labels always fit (checked at 390–1920 px) |
+| Logo not animated | With motion: the coin turns every 5 s, a glint crosses it and a gold light sweeps the letters. With reduced motion: the sweep and the glint now run too (light, not movement); only the coin's turn is left out |
+| Logo should assemble professionally | The new assembly: the coin flips in from its back (1.5 turns), then D-A-T-E-S rise one after another from a line under the word, arriving in gold and cooling to ink; a gold sweep follows. It runs when the homepage opens, including after a refresh, but not when coming back from another page. The old assembly swung D in from the left and A from the right while T, E and S rose; it was replaced by this one. Reduced motion: the coin fades in and the letters rise a short way |
+| Menu category pictures not shown properly | The mega menu showed the collection poster cropped to 16:9, cutting the DATES title at the top. The panel was 95 % opaque, so the hero's white text showed through. Now the panel is solid, the poster is shown whole at 3:4, and a second card shows that collection's campaign photo, linked to the garment it shows ("Shop the look · Hooded Windcheater") |
+| Homepage more animated | Section titles (promotion, Our story, newsletter, banner) rise from behind a line as they scroll in. Under reduced motion, sections and product cards now fade in instead of appearing instantly |
+
+**Testing (emulators, fresh seed, Chromium, 1536 × 730 unless noted):**
+- Hero and logo frames were captured at fixed times in both motion modes and reviewed: the headline drops, the label rises and the gold word shines; the logo assembles, then the sweep runs.
+- The carousel changed campaign on its own (01 → 02 after 6.5 s) with reduced motion.
+- A campaign change was sampled in real time in both modes: a smooth cross-fade with no dark frame.
+- Label fit was checked at 390, 768, 1024, 1280 and 1920 px for all five campaigns: no overflow and no sideways scroll. The width estimate covers real Playfair widths for 11 test words, including all-caps and M/W-heavy words.
+- The mega menu was checked at 1536 and 1024 px for Women, Men and Kids: no overflow.
+- After scrolling the homepage in both modes, only cards waiting off-screen in horizontal rails are still hidden. There were no console errors.
+
+- The full regression ran on fresh emulators and passed: e2e:admin 31, e2e:auth 10, e2e 13, e2e:journey 13, e2e:orders 23, e2e:shipping 6, e2e:extras 12, e2e:defects 22 / 0 failed. The site audit found no issues on 79 public pages (phone, tablet, desktop) and 8 account pages.
+- Lighthouse performance on the homepage, median of 3 runs against the previous commit's build: mobile 72 (previously 71), desktop 97 (previously 98). LCP, CLS and TBT were unchanged within run-to-run noise.
