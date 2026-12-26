@@ -48,6 +48,7 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data model, order/payment/shipping flows, security model
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): API and environment configuration (Firebase, Razorpay, Shiprocket, email)
 - [docs/GO_LIVE_CHECKLIST.md](docs/GO_LIVE_CHECKLIST.md): everything left before taking real orders, in order
+- [docs/HOSTING_GUIDE.md](docs/HOSTING_GUIDE.md) ([PDF](docs/DATES_Hosting_Guide.pdf)): going live with the website on Hostinger and the backend on Firebase, step by step
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): going live on Firebase
 - [docs/EMAIL_AND_INVOICES.md](docs/EMAIL_AND_INVOICES.md): order emails and the tax invoice PDF (Gmail set-up, WhatsApp link)
 - [docs/TESTING.md](docs/TESTING.md): automated suite and manual pre-launch checklist

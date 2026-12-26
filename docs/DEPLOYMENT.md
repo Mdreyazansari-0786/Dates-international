@@ -2,6 +2,8 @@
 
 > **On the free Spark plan** the backend cannot be deployed (Cloud Functions need Blaze). Use [backend/README.md](../backend/README.md) to run it on your computer against your real Auth and Firestore, then come back here when you upgrade.
 
+> **Website on Hostinger?** Follow [HOSTING_GUIDE.md](HOSTING_GUIDE.md) instead (printable: [DATES_Hosting_Guide.pdf](DATES_Hosting_Guide.pdf)). The backend still goes to Firebase as below, and `npm run build:hostinger` makes the website package; `firebase deploy --only hosting` is then not used.
+
 > Do these steps in order. Do not switch to live payment keys until the **test-mode** checklist in [TESTING.md](TESTING.md) passes on the deployed site.
 
 ## 1. Firebase project

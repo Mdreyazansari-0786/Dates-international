@@ -405,7 +405,7 @@ After a `git pull`, also run `npm run deploy:rules` once: new database indexes a
 
 ## Going live
 
-Upgrade the project to **Blaze** (pay as you go, with a free monthly allowance for functions). Then follow [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md). With Blaze, the backend runs in Google's cloud, so remove `VITE_LOCAL_BACKEND=true` from the frontend config before building.
+Upgrade the project to **Blaze** (pay as you go, with a free monthly allowance for functions). Then follow [docs/HOSTING_GUIDE.md](../docs/HOSTING_GUIDE.md) for the website on Hostinger, or [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md) for everything on Firebase. With Blaze, the backend runs in Google's cloud, so remove `VITE_LOCAL_BACKEND=true` from the frontend config before building.
 
 ## Automated tests (offline, no project needed)
 

@@ -1,0 +1,95 @@
+<?php
+// DATES on Hostinger: made by `npm run build:hostinger`. Do not edit here.
+//
+// Passes four addresses to the backend on Firebase and returns its answer:
+//   /product/<slug>  -> seoProduct (title, description, price and photo for Google and link previews)
+//   /sitemap.xml     -> sitemap
+//   /robots.txt      -> robots
+//   /unsubscribe     -> unsubscribe (marketing emails)
+// Nothing else can be reached through this file, and it holds no secrets.
+declare(strict_types=1);
+
+const BACKEND = '__BACKEND_URL__';
+const ALLOWED = ['seoProduct', 'sitemap', 'robots', 'unsubscribe'];
+
+// .htaccess puts our parameters first; anything a visitor added comes after and is only passed on.
+$fn = null;
+$slug = null;
+$rest = [];
+foreach (explode('&', (string) ($_SERVER['QUERY_STRING'] ?? '')) as $pair) {
+    if ($pair === '') continue;
+    $key = urldecode(explode('=', $pair, 2)[0]);
+    $value = urldecode(explode('=', $pair, 2)[1] ?? '');
+    if ($key === 'fn') { $fn ??= $value; continue; }
+    if ($key === 'slug') { $slug ??= $value; continue; }
+    if (strlen($pair) <= 200 && count($rest) < 10) $rest[] = $pair;
+}
+
+function finish(int $status, string $type, string $body, ?string $cache = null): void
+{
+    http_response_code($status);
+    header('Content-Type: ' . $type);
+    if ($cache !== null) header('Cache-Control: ' . $cache);
+    echo $body;
+    exit;
+}
+
+/** The app's own page, so a product page still opens (drawn in the browser) if the backend does not answer. */
+function appPage(): void
+{
+    $page = @file_get_contents(__DIR__ . '/index.html');
+    finish(200, 'text/html; charset=utf-8', $page === false ? '' : $page, 'no-cache');
+}
+
+if (!in_array($fn, ALLOWED, true) || ($fn === 'seoProduct' && !preg_match('/^[A-Za-z0-9_-]{1,120}$/', (string) $slug))) {
+    finish(404, 'text/plain; charset=utf-8', 'Not found');
+}
+
+$url = BACKEND . '/' . $fn . ($fn === 'seoProduct' ? '/product/' . $slug : '') . ($rest ? '?' . implode('&', $rest) : '');
+$post = $fn === 'unsubscribe' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+
+$ch = curl_init($url);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HEADER => true,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_CONNECTTIMEOUT => 8,
+    CURLOPT_TIMEOUT => 20,
+    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
+    CURLOPT_HTTPHEADER => ['Accept: text/html, application/xml, text/plain'],
+]);
+if ($post) {
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, '');
+}
+$response = curl_exec($ch);
+$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+$headerSize = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+
+if ($response === false || $status === 0 || $status >= 500) {
+    if ($fn === 'seoProduct') appPage();
+    header('Retry-After: 300');
+    finish(503, 'text/plain; charset=utf-8', 'The shop is busy. Please try again in a few minutes.', 'no-store');
+}
+
+$rawHeaders = substr($response, 0, $headerSize);
+$body = substr($response, $headerSize);
+$type = preg_match('/^content-type:\s*([^\r\n]+)/mi', $rawHeaders, $m) ? trim($m[1]) : 'text/html; charset=utf-8';
+$cache = preg_match('/^cache-control:\s*([^\r\n]+)/mi', $rawHeaders, $m) ? trim($m[1]) : 'no-cache';
+
+if ($fn === 'seoProduct') {
+    // The backend adds the product's title, description, price, photo and structured data to a copy of the page.
+    // Put those tags into the page uploaded here, so the page always loads the app files that are on this server.
+    $page = @file_get_contents(__DIR__ . '/index.html');
+    if ($page !== false && preg_match('#(<title>.*)</head>#s', $body, $head)) {
+        $page = preg_replace('#<title>.*?</title>#s', '', $page, 1);
+        $page = preg_replace('#<meta name="description"[^>]*>#', '', $page, 1);
+        $page = str_replace('</head>', $head[1] . '</head>', $page);
+        if (preg_match('#<div id="root">(<main[\s\S]*?</main>)</div>#', $body, $main)) {
+            $page = str_replace('<div id="root"></div>', '<div id="root">' . $main[1] . '</div>', $page);
+        }
+        $body = $page;
+    }
+}
+
+finish($status, $type, $body, $cache);

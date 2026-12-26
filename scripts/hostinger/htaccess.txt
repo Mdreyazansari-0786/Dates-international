@@ -1,0 +1,44 @@
+# DATES website on Hostinger: made by `npm run build:hostinger`. Upload it with the rest of the package; do not edit here.
+Options -Indexes
+DirectoryIndex index.html
+
+AddType image/avif .avif
+AddType image/webp .webp
+AddType application/manifest+json .webmanifest
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Always use HTTPS (left out on this computer, for testing)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+__CANONICAL_HOST__
+
+  # Pages made by the backend (Firebase): product pages for Google and link previews, sitemap, robots, unsubscribe
+  RewriteRule ^product/([A-Za-z0-9_-]{1,120})/?$ fn.php?fn=seoProduct&slug=$1 [L,QSA]
+  RewriteRule ^sitemap\.xml$ fn.php?fn=sitemap [L,QSA]
+  RewriteRule ^robots\.txt$ fn.php?fn=robots [L,QSA]
+  RewriteRule ^unsubscribe/?$ fn.php?fn=unsubscribe [L,QSA]
+
+  # Every other address is a page of the app
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # browsers only act on this over HTTPS
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # the page itself is never cached, so visitors get a new version as soon as it is uploaded
+  <Files "index.html">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>

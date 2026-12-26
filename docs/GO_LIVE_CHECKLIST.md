@@ -64,13 +64,15 @@ Test orders on your real project would show up in reports and the customer's ord
 
 The Spark setup only works on your PC: other people cannot check out, and payment and courier webhooks cannot reach it. A real shop needs the backend deployed.
 
+**Website on Hostinger:** do B1 to B4 with [HOSTING_GUIDE.md](HOSTING_GUIDE.md) (printable PDF: [DATES_Hosting_Guide.pdf](DATES_Hosting_Guide.pdf)). It replaces the Firebase Hosting and custom-domain steps below with `npm run build:hostinger` and an upload to Hostinger.
+
 ### B1. Blaze and deploy 🔵
 - [ ] Firebase console → Upgrade to **Blaze**. Then Google Cloud → Billing → **Budget alert** (for example ₹2,000 a month).
 - [ ] Turn on **Cloud Storage** (admin photo uploads).
 - [ ] Put the secrets in Secret Manager (`npx firebase functions:secrets:set …`): Razorpay key secret and webhook secret, Shiprocket email, password and webhook token, `EMAIL_API_KEY` (the Gmail App Password). [CONFIGURATION.md §3](CONFIGURATION.md#3-cloud-functions-secrets-secret-manager).
 - [ ] Remove `MOCK_SHIPROCKET_BASE` from `backend/functions/.env.<project>`.
 - [ ] Deploy rules, indexes, storage, functions and hosting: [DEPLOYMENT.md §3](DEPLOYMENT.md#3-check-build-and-deploy).
-- [ ] In `frontend/.env.local`, remove `VITE_LOCAL_BACKEND=true` before building, so the "Test setup" bar goes away.
+- [ ] In `frontend/.env.local`, remove `VITE_LOCAL_BACKEND=true` before building, so the "Test setup" bar goes away. (Hostinger: put `VITE_LOCAL_BACKEND=false` in `frontend/.env.production.local` instead, which keeps your PC setup as it is.)
 
 ### B2. Domain 🔵
 - [ ] Buy the domain (for example dates-something.in) and connect it: Firebase → Hosting → Add custom domain.

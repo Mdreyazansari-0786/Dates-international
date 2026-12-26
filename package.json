@@ -11,6 +11,7 @@
     "setup": "node scripts/dev-setup.mjs",
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix backend/functions run build && npm --prefix frontend run build && node scripts/copy-shell.mjs",
+    "build:hostinger": "node scripts/build-hostinger.mjs",
     "typecheck": "npm --prefix frontend run typecheck && npm --prefix backend/functions run typecheck",
     "emulators": "npm --prefix backend/functions run build && firebase emulators:start --project demo-dates --import=.emulator-data --export-on-exit=.emulator-data",
     "emulators:fresh": "npm --prefix backend/functions run build && firebase emulators:start --project demo-dates",

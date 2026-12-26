@@ -39,3 +39,7 @@ frontend/assets-src/**/*.png
 !frontend/assets-src/brand/*.png
 e2e-failure.png
 audit-report.json
+
+# Hostinger upload package (npm run build:hostinger)
+hostinger-site/
+hostinger-site.zip

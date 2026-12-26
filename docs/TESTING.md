@@ -61,6 +61,15 @@ Results of the latest full run: [TESTING_REPORT.md](TESTING_REPORT.md).
 
 Also run `npm run typecheck` and `npm run build` before every deploy.
 
+**Hostinger package** (`npm run build:hostinger`, [HOSTING_GUIDE.md](HOSTING_GUIDE.md)). It checks the settings before building, refuses a build containing a private key or a value from `backend/functions/.secret.local`, and packs `hostinger-site.zip`. In December 2026 the package was served by Apache 2.4 with PHP 8.3 (`AllowOverride All`) against the emulators: `npm run build:hostinger -- --allow-test --backend-url http://127.0.0.1:5001/demo-dates/asia-south1`, then every suite above run with `E2E_BASE_URL=http://localhost:8088`. All passed. The server checks covered:
+- page addresses after a refresh and product pages with their server-made title, description and JSON-LD (using this server's own app files);
+- sitemap, robots and unsubscribe (both the page and the POST);
+- HTTPS and www redirects;
+- the cache and security headers;
+- a working product page when the backend is down.
+
+Refused as expected: other function names, path tricks in the product address, folder listings and reading `.htaccess`.
+
 **What this does *not* prove:** the test doubles imitate Razorpay and Shiprocket from their public API docs. Behaviour against the real services (field names, error cases, webhook payload shapes, rate limits) must be verified with real test credentials using the checklist below.
 
 ## Manual pre-launch checklist (on the deployed site, Razorpay **test** mode)
