@@ -43,7 +43,7 @@ So sign-ups, products and orders are stored in your real Firebase project. Check
 | --- | --- | --- |
 | A public website where other people can check out | Functions must be deployed, which needs Blaze | Test on your computer. Upgrade to Blaze to go live ([docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)). |
 | Uploading photos and videos in the admin panel | Cloud Storage needs Blaze on projects created since October 2024 | The demo catalogue uses the photos in `frontend/public/images`. Banner fields accept a pasted image URL. |
-| Background jobs: order emails, sold counts, rating totals, product stock totals, abandoned-cart and low-stock emails | They are database triggers and schedules, which only run on deployed functions | Checkout still checks live stock on the server, so nobody can buy more than you have. Two jobs do run while `backend:local` is open: the 30-minute expiry of unpaid orders (every 10 minutes) and the shipment-status sync (every 3 hours). |
+| Background jobs: sold counts, rating totals, product stock totals, abandoned-cart and low-stock emails | They are database triggers and schedules, which only run on deployed functions | Checkout still checks live stock on the server, so nobody can buy more than you have. Three jobs do run while `backend:local` is open: order and refund emails with the tax invoice PDF (once a minute, see [docs/EMAIL_AND_INVOICES.md](../docs/EMAIL_AND_INVOICES.md)), the 30-minute expiry of unpaid orders (every 10 minutes) and the shipment-status sync (every 3 hours). |
 | Razorpay webhooks | Razorpay cannot reach your computer | Not needed for normal payments: after paying, the site asks the backend to verify the payment with Razorpay. |
 | Shiprocket tracking webhooks (real account) | Shiprocket cannot reach your computer | The backend asks Shiprocket for tracking every 3 hours while `backend:local` runs, and **Refresh tracking** on an order does it at once. For a customer's return pickup, mark it *Picked up* / *Received* yourself in Admin → Returns. |
 | Phone OTP sign-in by real SMS | SMS needs Blaze | Add test phone numbers in the console (Authentication → Sign-in method → Phone). |
@@ -354,7 +354,7 @@ To test without sending anything: after step 2, press **Cancel shipment**.
 ### 4.7 Tracking and returns
 - Tracking updates the order by itself: *Shipped → Out for delivery → Delivered* (every 3 hours while the backend runs, or press **Refresh tracking**). The customer sees the same on **My orders → the order**.
 - Returns: Admin → **Returns** → approve → **Book courier pickup** creates a reverse pickup in Shiprocket. Its tracking does not reach your computer, so when the parcel is back, set the return to **Received** yourself (this restocks the items) and refund.
-- Order emails (shipped, delivered) are background jobs, which need Blaze (see the limits at the top).
+- Order emails (shipped with the tax invoice PDF, delivered) are sent by `backend:local` once a minute, once email is set up ([docs/EMAIL_AND_INVOICES.md](../docs/EMAIL_AND_INVOICES.md)).
 
 ### ✓ Phase 4 is done when
 - The backend shows `✓ Shiprocket: signed in to your real account`, and **Check Shiprocket setup** passes.

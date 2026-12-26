@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { formatINR, stateCodeFor, type Address, type Invoice, type InvoiceLine } from '@shared';
+import { formatINR, hsnSummary, stateCodeFor, type Address, type Invoice } from '@shared';
 import { formatAddress } from '@/components/AddressForm';
 import { PAYMENT_LABEL } from '@/components/OrderBits';
 import { cx, formatDate } from '@/lib/util';
@@ -235,15 +235,7 @@ export function InvoiceView({ inv, mode, brandEmail, missing = [] }: { inv: Invo
  */
 function HsnSummary({ inv, pending }: { inv: Invoice; pending: (label: string) => ReactNode }) {
   const igst = inv.interState;
-  const groups: { hsn: string; rate: number; taxable: number; cgst: number; sgst: number; igst: number }[] = [];
-  const add = (hsn: string, l: InvoiceLine) => {
-    let g = groups.find((x) => x.hsn === hsn && x.rate === l.rate);
-    if (!g) groups.push((g = { hsn, rate: l.rate, taxable: 0, cgst: 0, sgst: 0, igst: 0 }));
-    g.taxable += l.taxable; g.cgst += l.cgst; g.sgst += l.sgst; g.igst += l.igst;
-  };
-  inv.lines.forEach((l) => add(l.hsn, l));
-  inv.charges.forEach((c) => add(inv.lines.find((l) => l.rate === c.rate)?.hsn ?? '', c));
-  const t = groups.reduce((a, g) => ({ taxable: a.taxable + g.taxable, cgst: a.cgst + g.cgst, sgst: a.sgst + g.sgst, igst: a.igst + g.igst }), { taxable: 0, cgst: 0, sgst: 0, igst: 0 });
+  const { groups, total: t } = hsnSummary(inv);
 
   return (
     <div>

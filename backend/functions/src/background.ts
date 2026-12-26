@@ -2,34 +2,47 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { REGION, EMAIL_SECRETS, ADMIN_ALERT_EMAIL, SITE_URL, cfg, db, FieldValue, getSettings, logger } from './lib/core';
 import { sendMessage, statusEmail, layout, esc, absUrl, orderSummaryHtml, unsubscribeUrl } from './lib/email';
-import { formatINR, type Order, type Product } from '../../../shared';
+import { INVOICE_EMAIL_STATUSES, deliverInvoice } from './invoice';
+import { formatINR, type Order, type OrderStatus, type Product } from '../../../shared';
+
+/**
+ * The emails an order's current status calls for: the customer's status email, the store team's new-order alert and,
+ * once it has shipped, the customer's tax invoice (PDF). Every one has a dedupe key, so calling this again for the
+ * same status sends nothing new; devTools?job=notify relies on that on the Spark local backend, where triggers do not run.
+ */
+export async function orderEmails(order: Order, beforeStatus: OrderStatus | null) {
+  const mail = statusEmail(order);
+  if (mail) {
+    await sendMessage({
+      to: order.email, userId: order.userId, orderId: order.id, template: `order_${order.status}`,
+      dedupeKey: `order_${order.id}_${order.status}`, ...mail,
+    });
+  }
+  // New-order alert for the store team, once the order is confirmed (paid, or COD confirmed).
+  const to = cfg(ADMIN_ALERT_EMAIL);
+  if (to && (order.status === 'payment_confirmed' || order.status === 'cod_confirmed')) {
+    const a = order.shippingAddress;
+    await sendMessage({
+      to, orderId: order.id, template: 'admin_new_order', dedupeKey: `admin_new_order_${order.id}`,
+      subject: `New order ${order.orderNumber} · ${formatINR(order.pricing.total)} · ${order.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}${order.shippingMethod === 'express' ? ' · EXPRESS' : ''}`,
+      html: layout(`New order ${order.orderNumber}`, `<p style="font-size:14px">${esc(a.name)} · ${esc(a.city)} ${esc(a.pincode)} · ${order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Paid online'}</p>${orderSummaryHtml(order).replace(`${cfg(SITE_URL)}/account/orders/`, `${cfg(SITE_URL)}/admin/orders/`)}`),
+    });
+  }
+  // The tax invoice goes out when the order leaves the warehouse (GST: issued no later than removal of the goods), so
+  // orders cancelled before dispatch never get one. At most once per order.
+  if (INVOICE_EMAIL_STATUSES.includes(order.status) && !(beforeStatus && INVOICE_EMAIL_STATUSES.includes(beforeStatus))) {
+    try { await deliverInvoice(order.id, { auto: true }); } catch (e) { logger.error('invoice email failed', { orderId: order.id, error: (e as Error).message }); }
+  }
+}
 
 /** Email the customer on every meaningful status change, keep sold counts in sync. */
-export const onOrderWritten = onDocumentWritten({ document: 'orders/{orderId}', region: REGION, secrets: EMAIL_SECRETS }, async (event) => {
+export const onOrderWritten = onDocumentWritten({ document: 'orders/{orderId}', region: REGION, secrets: EMAIL_SECRETS, memory: '512MiB' }, async (event) => {
   const before = event.data?.before.exists ? (event.data.before.data() as Order & { countsAsOrder?: boolean }) : null;
   const after = event.data?.after.exists ? (event.data.after.data() as Order & { countsAsOrder?: boolean }) : null;
   if (!after) return;
   const order = { ...after, id: event.params.orderId } as Order;
 
-  if (!before || before.status !== after.status) {
-    const mail = statusEmail(order);
-    if (mail) {
-      await sendMessage({
-        to: order.email, userId: order.userId, orderId: order.id, template: `order_${order.status}`,
-        dedupeKey: `order_${order.id}_${order.status}`, ...mail,
-      });
-    }
-    // New-order alert for the store team, once the order is confirmed (paid, or COD confirmed).
-    const to = cfg(ADMIN_ALERT_EMAIL);
-    if (to && (after.status === 'payment_confirmed' || after.status === 'cod_confirmed')) {
-      const a = order.shippingAddress;
-      await sendMessage({
-        to, orderId: order.id, template: 'admin_new_order', dedupeKey: `admin_new_order_${order.id}`,
-        subject: `New order ${order.orderNumber} · ${formatINR(order.pricing.total)} · ${order.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}${order.shippingMethod === 'express' ? ' · EXPRESS' : ''}`,
-        html: layout(`New order ${order.orderNumber}`, `<p style="font-size:14px">${esc(a.name)} · ${esc(a.city)} ${esc(a.pincode)} · ${order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Paid online'}</p>${orderSummaryHtml(order).replace(`${cfg(SITE_URL)}/account/orders/`, `${cfg(SITE_URL)}/admin/orders/`)}`),
-      });
-    }
-  }
+  if (!before || before.status !== after.status) await orderEmails(order, before?.status ?? null);
   // best-seller ranking: count units once an order is confirmed; remove them if it is later cancelled
   const counted = (o: typeof before) => Boolean(o?.countsAsOrder) && o!.status !== 'cancelled';
   if (counted(after) !== counted(before)) {
@@ -43,8 +56,15 @@ export const onOrderWritten = onDocumentWritten({ document: 'orders/{orderId}', 
 /** Tell the customer about every refund, with the amount — including partial refunds that do not change the order status. */
 export const onRefundWritten = onDocumentWritten({ document: 'refunds/{refundId}', region: REGION, secrets: EMAIL_SECRETS }, async (event) => {
   const before = event.data?.before.data() as { status?: string } | undefined;
-  const r = event.data?.after.data() as { orderId: string; amount: number; full: boolean; status: string; provider: string } | undefined;
+  const r = event.data?.after.data() as RefundDoc | undefined;
   if (!r || before?.status === r.status) return;
+  await refundEmail(event.params.refundId, r);
+});
+
+type RefundDoc = { orderId: string; amount: number; full: boolean; status: string; provider: string };
+
+/** The customer's email for a refund's current status (dedupe key per refund and status, so repeats send nothing). */
+export async function refundEmail(refundId: string, r: RefundDoc) {
   const o = await db.collection('orders').doc(r.orderId).get();
   const order = o.exists ? ({ id: o.id, ...o.data() } as Order) : null;
   if (!order) return;
@@ -58,11 +78,11 @@ export const onRefundWritten = onDocumentWritten({ document: 'refunds/{refundId}
   const c = copy[r.status];
   if (!c) return; // failed refunds are handled by the team (the order is flagged), not emailed
   await sendMessage({
-    to: order.email, userId: order.userId, orderId: order.id, template: `refund_${r.status}`, dedupeKey: `refund_${event.params.refundId}_${r.status}`,
+    to: order.email, userId: order.userId, orderId: order.id, template: `refund_${r.status}`, dedupeKey: `refund_${refundId}_${r.status}`,
     subject: `${c[0]} · ${order.orderNumber}`,
     html: layout(c[0], `<p style="font-size:14px;line-height:1.6">${c[1]}</p><p style="font-size:13px;color:#777">Order ${esc(order.orderNumber)}${r.full ? ' · full refund' : ' · partial refund'}</p>`),
   });
-});
+}
 
 /** Keep product rating aggregates in sync with approved reviews. */
 export const onReviewWritten = onDocumentWritten({ document: 'reviews/{reviewId}', region: REGION }, async (event) => {
@@ -148,3 +168,24 @@ export const lowStockDigest = onSchedule({ region: REGION, schedule: 'every day 
     html: layout('Low stock report', `<table>${rows}</table><p><a href="${cfg(SITE_URL)}/admin/inventory">Open inventory →</a></p>`),
   });
 });
+
+/**
+ * Spark local backend only (devTools?job=notify, polled by `npm run backend:local`): Firestore triggers do not run
+ * there, so this sends the emails onOrderWritten and onRefundWritten would have sent, for orders and refunds changed
+ * since `since`. The dedupe keys make repeated polls send nothing new.
+ */
+export async function notifyChangesSince(since: number) {
+  const orders = await db.collection('orders').where('updatedAt', '>=', since).get();
+  for (const d of orders.docs) {
+    try { await orderEmails({ ...(d.data() as Order), id: d.id }, null); } catch (e) { logger.error('order emails failed', { orderId: d.id, error: (e as Error).message }); }
+  }
+  const [created, updated] = await Promise.all([
+    db.collection('refunds').where('createdAt', '>=', since).get(),
+    db.collection('refunds').where('updatedAt', '>=', since).get(),
+  ]);
+  const refunds = new Map([...created.docs, ...updated.docs].map((d) => [d.id, d.data() as RefundDoc]));
+  for (const [id, r] of refunds) {
+    try { await refundEmail(id, r); } catch (e) { logger.error('refund email failed', { refundId: id, error: (e as Error).message }); }
+  }
+  return { orders: orders.size, refunds: refunds.size };
+}

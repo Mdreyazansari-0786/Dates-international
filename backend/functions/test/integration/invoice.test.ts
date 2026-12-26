@@ -3,7 +3,11 @@
 // check digit computed), never the store's real ones.
 import { describe, it, expect, afterAll } from 'vitest';
 import { doc, getDoc } from 'firebase/firestore';
-import { newClient, cleanup, makeProduct, address, key, orderDoc, adb, simulatePay } from './helpers';
+import { SMTPServer } from 'smtp-server';
+import type { AddressInfo } from 'node:net';
+import { newClient, cleanup, makeProduct, address, key, orderDoc, adb, simulatePay, eventually, devJob } from './helpers';
+import { invoicePdfName, renderInvoicePdf } from '../../src/lib/invoicePdf';
+import { smtpFrom, smtpSend } from '../../src/lib/email';
 import {
   allocate, amountInWords, buildInvoice, financialYear, gstinCheckDigit, gstinValid, invoiceSettingsMissing, parseBusinessDetails, stateCodeFor, stateForGstin, suggestedHsn,
   DEFAULT_INVOICE_SETTINGS, type InvoiceSettings,
@@ -229,5 +233,158 @@ describe('issuing invoices', () => {
     expect(inv.status).toBe('issued');
     expect(inv.invoice.payment).toMatchObject({ method: 'razorpay', status: 'paid', reference: pay.razorpay_payment_id });
     expect(inv.invoice.lines[0].rate).toBe(18); // ₹3,000 a piece
+  });
+});
+
+describe('invoice PDF and email', () => {
+  const pageCount = (pdf: Buffer) => (pdf.toString('latin1').match(/\/Type \/Page\b(?!s)/g) ?? []).length;
+
+  it('draws the issued invoice as a one-page A4 PDF with its fonts embedded', async () => {
+    const inv = buildInvoice(order(), SELLER, { number: 'TT/26-27/00007', issuedAt: Date.UTC(2026, 6, 2) });
+    const pdf = await renderInvoicePdf(inv);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pageCount(pdf)).toBe(1);
+    expect(pdf.toString('latin1')).toMatch(/\/MediaBox \[0 0 595\.28 841\.89\]/); // A4
+    expect(pdf.toString('latin1')).toMatch(/Inter/); // embedded font with the ₹ sign
+    expect(pdf.length).toBeLessThan(150_000);
+    expect(invoicePdfName(inv)).toBe('DATES-invoice-TT-26-27-00007.pdf');
+    await expect(renderInvoicePdf({ ...inv, number: '' })).rejects.toThrow(/issued invoice/);
+  });
+
+  it('sends through an SMTP mailbox (Gmail settings) with the PDF attached, and refuses a wrong password', async () => {
+    const received: string[] = [];
+    const logins: string[] = [];
+    const server = new SMTPServer({
+      secure: false, authOptional: false, allowInsecureAuth: true, disabledCommands: ['STARTTLS'], logger: false,
+      onAuth(auth, _session, cb) {
+        logins.push(auth.username ?? '');
+        if (auth.username === 'shop@test.dates' && auth.password === 'abcdefghijklmnop') cb(null, { user: auth.username });
+        else cb(Object.assign(new Error('Invalid login'), { responseCode: 535 }));
+      },
+      onData(stream, _session, cb) {
+        let raw = '';
+        stream.on('data', (c: Buffer) => { raw += c.toString('latin1'); });
+        stream.on('end', () => { received.push(raw); cb(); });
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const port = (server.server.address() as AddressInfo).port;
+    try {
+      const inv = buildInvoice(order(), SELLER, { number: 'TT/26-27/00008', issuedAt: Date.UTC(2026, 6, 2) });
+      const pdf = await renderInvoicePdf(inv);
+      const msg = { to: 'b@test.dates', subject: 'Tax invoice TT/26-27/00008', html: '<p>Your invoice</p>', template: 'invoice', attachments: [{ filename: invoicePdfName(inv), content: pdf, contentType: 'application/pdf' }] };
+      const opts = { host: '127.0.0.1', port, secure: false, user: 'shop@test.dates', pass: 'abcdefghijklmnop', from: smtpFrom('DATES <orders@dates.example>', 'shop@test.dates') };
+      const r = await smtpSend(msg, opts);
+      expect(r.status).toBe('sent');
+      expect(logins).toEqual(['shop@test.dates']);
+      expect(received).toHaveLength(1);
+      const raw = received[0];
+      expect(raw).toMatch(/^From: DATES <shop@test\.dates>/m);
+      expect(raw).toMatch(/^To: b@test\.dates/m);
+      expect(raw).toMatch(/Content-Type: application\/pdf; name=DATES-invoice-TT-26-27-00008\.pdf/);
+      expect(raw).toMatch(/Content-Disposition: attachment; filename=DATES-invoice-TT-26-27-00008\.pdf/);
+      const b64 = raw.split('filename=DATES-invoice-TT-26-27-00008.pdf')[1].split(/\r?\n\r?\n/)[1].split(/\r?\n--/)[0].replace(/\s+/g, '');
+      expect(Buffer.from(b64, 'base64').equals(pdf)).toBe(true); // the attachment is the PDF, byte for byte
+      await expect(smtpSend(msg, { ...opts, pass: 'wrong-password' })).rejects.toThrow(/Invalid login|535/);
+      expect(received).toHaveLength(1);
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it('uses the Gmail address as the sender unless a real From address is set', () => {
+    expect(smtpFrom('DATES <orders@dates.example>', 'shop@gmail.com')).toBe('DATES <shop@gmail.com>');
+    expect(smtpFrom('', 'shop@gmail.com')).toBe('DATES <shop@gmail.com>');
+    expect(smtpFrom('"DATES Store" <orders@dates.example>', 'shop@gmail.com')).toBe('DATES Store <shop@gmail.com>');
+    expect(smtpFrom('DATES <orders@shop.example>', 'shop@gmail.com')).toBe('DATES <orders@shop.example>');
+  });
+
+  const invoiceMails = async (orderId: string) => (await adb.collection('notifications').where('orderId', '==', orderId).where('template', '==', 'invoice').get()).docs.map((d) => ({ id: d.id, ...d.data() } as any));
+  const shipIt = async (admin: Awaited<ReturnType<typeof newClient>>, orderId: string) => {
+    for (const status of ['processing', 'packed', 'shipped']) await admin.call('adminUpdateOrderStatus', { orderId, status });
+  };
+
+  it('admins email it on demand (PDF attached); customers and admins download the same PDF; nobody else can', async () => {
+    const owner = await newClient({ owner: true });
+    await owner.call('adminSaveInvoiceSettings', toInput(SELLER));
+    const c = await newClient();
+    const stranger = await newClient();
+    const p = await makeProduct({ price: 149900, stock: [3] });
+    const r = await c.call<any>('createOrder', codOrder(p.id, p.variants[0]));
+
+    await expect(c.call('adminSendInvoice', { orderId: r.orderId })).rejects.toThrow(/Admin/);
+    await expect(c.call('invoicePdf', { orderId: r.orderId })).rejects.toThrow(/not been issued/);
+
+    const sent = await owner.call<any>('adminSendInvoice', { orderId: r.orderId });
+    // The emulator uses EMAIL_PROVIDER=log: the email is recorded with its attachment, never sent or claimed as sent.
+    expect(sent).toMatchObject({ status: 'skipped', to: 'b@test.dates' });
+    expect(sent.number).toMatch(/^TT\/\d\d-\d\d\/\d{5}$/);
+    expect((await orderDoc(r.orderId)).invoice.number).toBe(sent.number);
+    const mails = await invoiceMails(r.orderId);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ id: `invoice_${r.orderId}`, to: 'b@test.dates', userId: c.uid, status: 'skipped', attachments: [invoicePdfName({ number: sent.number })] });
+    expect(mails[0].subject).toBe(`Tax invoice ${sent.number} · Order ${(await orderDoc(r.orderId)).orderNumber}`);
+
+    const mine = await c.call<any>('invoicePdf', { orderId: r.orderId });
+    expect(mine.filename).toBe(invoicePdfName({ number: sent.number }));
+    const bytes = Buffer.from(mine.pdf, 'base64');
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pageCount(bytes)).toBe(1);
+    expect((await owner.call<any>('invoicePdf', { orderId: r.orderId })).filename).toBe(mine.filename);
+    await expect(stranger.call('invoicePdf', { orderId: r.orderId })).rejects.toThrow(/not found/i);
+
+    // pressing it again sends again (a new record); shipping later does not send a third copy
+    await owner.call('adminSendInvoice', { orderId: r.orderId });
+    expect(await invoiceMails(r.orderId)).toHaveLength(2);
+    await shipIt(owner, r.orderId);
+    await eventually(() => adb.collection('notifications').doc(`order_${r.orderId}_shipped`).get(), (d) => d.exists);
+    await devJob('notify', { since: Date.now() - 60_000 });
+    expect(await invoiceMails(r.orderId)).toHaveLength(2);
+  });
+
+  it('the customer is emailed the invoice once when the order ships, also through the local backend job; never for an unconfirmed order', async () => {
+    const owner = await newClient({ owner: true });
+    await owner.call('adminSaveInvoiceSettings', toInput(SELLER));
+    const c = await newClient();
+    const p = await makeProduct({ price: 349900, stock: [3, 3] });
+    const r = await c.call<any>('createOrder', codOrder(p.id, p.variants[0]));
+    await owner.call('adminUpdateOrderStatus', { orderId: r.orderId, status: 'processing' });
+    await devJob('notify', { since: Date.now() - 60_000 });
+    expect(await invoiceMails(r.orderId)).toHaveLength(0); // not shipped yet
+    expect((await orderDoc(r.orderId)).invoice).toBeUndefined();
+
+    await owner.call('adminUpdateOrderStatus', { orderId: r.orderId, status: 'packed' });
+    await owner.call('adminUpdateOrderStatus', { orderId: r.orderId, status: 'shipped' });
+    const mails = await eventually(() => invoiceMails(r.orderId), (m) => m.length === 1);
+    expect(mails).toHaveLength(1);
+    const o = await orderDoc(r.orderId);
+    expect(o.invoice.number).toMatch(/^TT\//); // issued when it shipped
+    expect(mails[0]).toMatchObject({ id: `invoice_${r.orderId}`, attachments: [invoicePdfName(o.invoice)] });
+    // later statuses and repeated local-backend polls send nothing new
+    await owner.call('adminUpdateOrderStatus', { orderId: r.orderId, status: 'delivered' });
+    await eventually(() => adb.collection('notifications').doc(`order_${r.orderId}_delivered`).get(), (d) => d.exists);
+    for (let i = 0; i < 2; i++) expect(await devJob('notify', { since: Date.now() - 120_000 })).toMatchObject({ orders: expect.any(Number) });
+    expect(await invoiceMails(r.orderId)).toHaveLength(1);
+
+    // an order that never shipped: cancelled, no invoice
+    const r2 = await c.call<any>('createOrder', codOrder(p.id, p.variants[1]));
+    await owner.call('adminUpdateOrderStatus', { orderId: r2.orderId, status: 'cancelled' });
+    await devJob('notify', { since: Date.now() - 60_000 });
+    await expect(owner.call('adminSendInvoice', { orderId: r2.orderId })).rejects.toThrow(/once the order is confirmed/);
+    expect(await invoiceMails(r2.orderId)).toHaveLength(0);
+  });
+
+  it('nothing is emailed or issued while the business details are not confirmed', async () => {
+    const owner = await newClient({ owner: true });
+    await owner.call('adminSaveInvoiceSettings', toInput({ ...SELLER, confirmed: false }));
+    const c = await newClient();
+    const p = await makeProduct({ price: 99900, stock: [2] });
+    const r = await c.call<any>('createOrder', codOrder(p.id, p.variants[0]));
+    await expect(owner.call('adminSendInvoice', { orderId: r.orderId })).rejects.toThrow(/Invoice settings/);
+    await shipIt(owner, r.orderId);
+    await eventually(() => adb.collection('notifications').doc(`order_${r.orderId}_shipped`).get(), (d) => d.exists);
+    await devJob('notify', { since: Date.now() - 60_000 });
+    expect(await invoiceMails(r.orderId)).toHaveLength(0);
+    expect((await orderDoc(r.orderId)).invoice).toBeUndefined();
   });
 });

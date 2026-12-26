@@ -1,16 +1,17 @@
 import { onRequest } from 'firebase-functions/v2/https';
-import { REGION, SHIPPING_SECRETS, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE, cfg, clearSettingsCache, db } from './lib/core';
+import { REGION, EMAIL_SECRETS, SHIPPING_SECRETS, SHIPROCKET_PICKUP_LOCATION, SHIPROCKET_PICKUP_PINCODE, cfg, clearSettingsCache, db } from './lib/core';
 import { getShippingProvider } from './lib/shipping';
 import { expirePendingOrdersNow } from './checkout';
-import { runAbandonedCartRecovery } from './background';
+import { notifyChangesSince, runAbandonedCartRecovery } from './background';
 import { syncShipmentsNow } from './shipments';
 
 /**
- * Emulator-only helpers so integration tests can run scheduled jobs on demand, plus a database self-test (`job=ping`)
- * and a courier connection check (`job=shiprocket`) used by `npm run backend:local` and `npm run backend:doctor`.
+ * Emulator-only helpers so integration tests can run scheduled jobs on demand, plus a database self-test (`job=ping`),
+ * a courier connection check (`job=shiprocket`) used by `npm run backend:local` and `npm run backend:doctor`, and the
+ * order and refund emails that Firestore triggers would send (`job=notify`), which `npm run backend:local` polls.
  * Refuses every request outside the Firebase emulator.
  */
-export const devTools = onRequest({ region: REGION, secrets: SHIPPING_SECRETS }, async (req, res) => {
+export const devTools = onRequest({ region: REGION, secrets: [...SHIPPING_SECRETS, ...EMAIL_SECRETS], memory: '512MiB' }, async (req, res) => {
   if (process.env.FUNCTIONS_EMULATOR !== 'true') { res.status(404).send('Not found'); return; }
   clearSettingsCache();
   const job = String(req.query.job || '');
@@ -18,6 +19,7 @@ export const devTools = onRequest({ region: REGION, secrets: SHIPPING_SECRETS },
   if (job === 'shiprocket') { res.json(await checkShiprocket()); return; }
   if (job === 'expire') { res.json({ expired: await expirePendingOrdersNow(Number(req.query.maxAgeMs ?? 30 * 60 * 1000)) }); return; }
   if (job === 'abandoned') { res.json({ sent: await runAbandonedCartRecovery(Number(req.query.now ?? Date.now())) }); return; }
+  if (job === 'notify') { res.json(await notifyChangesSince(Number(req.query.since ?? Date.now() - 10 * 60_000))); return; }
   if (job === 'syncShipments') { res.json(await syncShipmentsNow(Number(req.query.staleMs ?? 0))); return; }
   res.status(400).json({ error: 'unknown job' });
 });

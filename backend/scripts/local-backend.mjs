@@ -80,6 +80,21 @@ if (realShiprocket) {
   else ok(`Shiprocket: real account, API user ${srEmail} (password not shown). Pickup address: "${params.SHIPROCKET_PICKUP_LOCATION || 'Ludhiana Warehouse'}", PIN ${params.SHIPROCKET_PICKUP_PINCODE || '141008'}`);
 }
 
+// Email (order updates and the tax invoice PDF): Gmail needs the address in .env.<project> and an App Password in .secret.local.
+const emailProvider = params.EMAIL_PROVIDER || 'log';
+if (emailProvider === 'smtp') {
+  const user = params.SMTP_USER ?? '';
+  const pass = (secrets.EMAIL_API_KEY ?? '').replace(/\s+/g, '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user)) warn(`Email: EMAIL_PROVIDER=smtp, but SMTP_USER in ${rel(envFile)} is not an email address. Put the Gmail address that sends the emails there.`);
+  else if (!pass) warn(`Email: EMAIL_PROVIDER=smtp, but EMAIL_API_KEY in ${rel(secretsFile)} is empty. Put the 16-letter Gmail App Password there (docs/EMAIL_AND_INVOICES.md); emails are not sent until then.`);
+  else if (/@gmail\.com$/i.test(user) && pass.length !== 16) warn(`Email: the EMAIL_API_KEY in ${rel(secretsFile)} is not 16 letters long. Gmail needs an App Password (Google Account → Security → App passwords), not your normal password.`);
+  else ok(`Email: sent through ${params.SMTP_HOST || 'smtp.gmail.com'} as ${user} (password not shown). Order emails and invoice PDFs go out about a minute after each change.`);
+} else if (emailProvider === 'resend') {
+  ok(`Email: Resend${secrets.EMAIL_API_KEY ? '' : ` (EMAIL_API_KEY is empty in ${rel(secretsFile)}, so nothing is sent yet)`}`);
+} else {
+  ok(`Email: not sent (EMAIL_PROVIDER=log). To email customers their order updates and tax invoice PDF from Gmail, see docs/EMAIL_AND_INVOICES.md.`);
+}
+
 // 4. Google credentials for the functions to reach your Firestore and Auth
 const gac = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 if (gac) {
@@ -239,6 +254,10 @@ function startScheduledJobs() {
   const expire = () => job('job=expire', 'Unpaid-order clean-up');
   void expire();
   setInterval(expire, 10 * 60_000);
+  // Order and refund emails (status updates, the new-order alert, the tax invoice PDF when an order ships): on Blaze,
+  // Firestore triggers send them; here this checks every minute for orders and refunds changed since the backend started.
+  const since = Date.now();
+  setInterval(() => job(`job=notify&since=${since}`, 'Order emails'), 60_000);
   setInterval(() => job(`job=syncShipments&staleMs=${3 * 3600_000}`, 'Courier tracking refresh'), 3 * 3600_000);
 }
 

@@ -43,5 +43,6 @@ export const adminApi = {
   shippingSetup: callable<void, ShippingSetup>('adminShippingSetup'),
   shipmentAction: callable<{ orderId: string; action: 'label' | 'manifest' | 'pickup' | 'track' | 'cancel' }, { url?: string; ok?: boolean; status?: string }>('adminShipmentAction'),
   releaseStock: callable<{ orderId: string }, { ok: boolean }>('adminReleaseStock'),
+  sendInvoice: callable<{ orderId: string }, { status: 'sent' | 'failed' | 'skipped' | 'pending' | 'already'; to?: string; number?: string; error?: string }>('adminSendInvoice'),
   setAdminRole: callable<{ email: string; admin: boolean }, { ok: boolean }>('setAdminRole'),
 };

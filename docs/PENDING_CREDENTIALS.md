@@ -13,7 +13,7 @@ Nothing below has been invented or filled with placeholders that pretend to work
 | 7 | Shiprocket API user email + password | Serviceability, shipments, AWB, labels, pickup — **blocks Phase 7 sign-off** ([TESTING.md](TESTING.md#shiprocket-phase-7-sign-off)) | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` secrets (Spark: `backend/functions/.secret.local`, [backend/README.md Phase 4](../backend/README.md#phase-4-your-real-shiprocket-account)) | 🟡 Account created by the owner; API user and first real shipment still to do |
 | 8 | Shiprocket pickup address nickname for the Ludhiana 141008 warehouse | Shipment creation | `SHIPROCKET_PICKUP_LOCATION` param | ⏳ Pending (default `Ludhiana Warehouse` must match exactly) |
 | 9 | Shiprocket webhook token | Tracking updates (webhook URL ends in `/courierWebhook`) | `SHIPROCKET_WEBHOOK_TOKEN` secret | ⏳ Pending |
-| 10 | Email provider (Resend) API key + verified sending domain | Customer and admin emails | `EMAIL_API_KEY` secret, `EMAIL_PROVIDER=resend`, `EMAIL_FROM` | ⏳ Pending (emails are logged, not sent) |
+| 10 | Email sender: a Gmail account + App Password, or Resend API key + verified domain | Customer emails (order updates, tax invoice PDF) and admin alerts | `EMAIL_PROVIDER=smtp` + `SMTP_USER` + `EMAIL_FROM`, or `EMAIL_PROVIDER=resend`; the password/key as the `EMAIL_API_KEY` secret ([EMAIL_AND_INVOICES.md](EMAIL_AND_INVOICES.md)) | ⏳ Pending (emails are logged, not sent) |
 | 11 | Admin alert email | New-order alerts, customer support messages, low-stock digest | `ADMIN_ALERT_EMAIL` param | ⏳ Pending |
 | 12 | Domain name + DNS access | Production URL, SEO, auth domain, email | Firebase Hosting, `SITE_URL`, `VITE_SITE_URL` | ⏳ Pending |
 | 13 | Store owner's email | First owner/admin account | `backend/scripts/make-admin.mjs` | ⏳ Pending |
@@ -28,5 +28,5 @@ Nothing below has been invented or filled with placeholders that pretend to work
 These integrations are **implemented and tested only against local test doubles**. Each needs a pass with real credentials ([TESTING.md](TESTING.md)):
 - Razorpay: order creation, Checkout (UPI, cards, net banking, wallets), signature verification, payment fetch, webhooks, refunds
 - Shiprocket: auth token, serviceability, adhoc order creation, AWB assignment, label, manifest, pickup, tracking, webhook payload format, cancellation
-- Resend: email delivery and domain authentication
+- Email: delivery through the chosen sender (Gmail App Password or Resend with domain authentication); the invoice PDF arrives attached
 - Firebase phone auth (reCAPTCHA plus SMS delivery in India) and Google sign-in on the production domain

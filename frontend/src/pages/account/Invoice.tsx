@@ -7,6 +7,7 @@ import { InvoiceView } from '@/components/InvoiceView';
 import { useAuth } from '@/context/Auth';
 import { useSite } from '@/context/Settings';
 import { callable, errorMessage } from '@/lib/firebase';
+import { downloadInvoicePdf } from '@/lib/invoicePdf';
 import { Seo } from '@/components/Seo';
 
 type IssueResult = { status: 'issued'; invoice: InvoiceDoc } | { status: 'pending'; missing: string[]; preview: InvoiceDoc | null };
@@ -16,7 +17,8 @@ const issueInvoice = callable<{ orderId: string }, IssueResult>('issueInvoice');
 const NO_INVOICE = ['placed', 'payment_failed', 'cancelled', 'rto'];
 
 /**
- * The order's GST tax invoice: print it or save it as PDF from the browser's print dialog (print styles in index.css).
+ * The order's GST tax invoice: download the server-made PDF (the same file the invoice email carries), or print it
+ * from the browser (print styles in index.css).
  * The server issues it the first time it is opened (issueInvoice) once the store's business details are complete and
  * confirmed; the invoice is then stored on the order and never changes. Until then customers see an order summary and
  * admins a draft with the missing details marked "Pending".
@@ -28,6 +30,8 @@ export default function Invoice() {
   const { settings } = useSite();
   const [result, setResult] = useState<IssueResult | null>(null);
   const [error, setError] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   const eligible = !!order && (!!order.invoice || !NO_INVOICE.includes(order.status));
   useEffect(() => {
@@ -60,10 +64,17 @@ export default function Invoice() {
     <Shell>
       <Seo title={`Invoice · ${order.orderNumber}`} noindex />
       <div className="no-print mx-auto mb-5 flex max-w-[1000px] flex-wrap items-center gap-3">
-        <button type="button" className="btn-dark btn-sm" onClick={() => window.print()} disabled={!issued && !pending}>Print / save as PDF</button>
+        {issued && (
+          <button type="button" className="btn-dark btn-sm" disabled={pdfBusy} onClick={() => {
+            setPdfBusy(true); setPdfError('');
+            downloadInvoicePdf(order.id).catch((e) => setPdfError(errorMessage(e))).finally(() => setPdfBusy(false));
+          }}>{pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
+        )}
+        <button type="button" className={issued ? 'btn-outline btn-sm' : 'btn-dark btn-sm'} onClick={() => window.print()} disabled={!issued && !pending}>Print</button>
         <Link to={`/account/orders/${order.id}`} className="btn-outline btn-sm">Back to order</Link>
         {isAdmin && <Link to={`/admin/orders/${order.id}`} className="btn-outline btn-sm">Open in admin</Link>}
         {pending && !pending.preview && <p className="text-[13px] text-smoke">Your tax invoice will be available here soon.</p>}
+        {pdfError && <p role="alert" className="text-[13px] text-sale">{pdfError}</p>}
       </div>
       {body}
     </Shell>

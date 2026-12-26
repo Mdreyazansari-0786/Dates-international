@@ -26,8 +26,13 @@ export const EMAIL_API_KEY = defineSecret('EMAIL_API_KEY');
 // Non-secret configuration (backend/functions/.env, backend/functions/.env.<project>)
 export const RAZORPAY_KEY_ID = defineString('RAZORPAY_KEY_ID', { default: '' });
 export const SITE_URL = defineString('SITE_URL', { default: 'http://localhost:5173' });
-export const EMAIL_PROVIDER = defineString('EMAIL_PROVIDER', { default: 'log' }); // 'resend' | 'log'
+export const EMAIL_PROVIDER = defineString('EMAIL_PROVIDER', { default: 'log' }); // 'smtp' (e.g. Gmail) | 'resend' | 'log'
 export const EMAIL_FROM = defineString('EMAIL_FROM', { default: 'DATES <orders@dates.example>' });
+// EMAIL_PROVIDER=smtp: the mailbox that sends (for Gmail, the full Gmail address). Its password, for Gmail an
+// App Password, is the EMAIL_API_KEY secret, which holds the Resend API key when EMAIL_PROVIDER=resend.
+export const SMTP_USER = defineString('SMTP_USER', { default: '' });
+export const SMTP_HOST = defineString('SMTP_HOST', { default: 'smtp.gmail.com' });
+export const SMTP_PORT = defineString('SMTP_PORT', { default: '465' });
 export const SHIPROCKET_PICKUP_LOCATION = defineString('SHIPROCKET_PICKUP_LOCATION', { default: 'Ludhiana Warehouse' });
 export const SHIPROCKET_PICKUP_PINCODE = defineString('SHIPROCKET_PICKUP_PINCODE', { default: '141008' });
 export const ADMIN_ALERT_EMAIL = defineString('ADMIN_ALERT_EMAIL', { default: '' });

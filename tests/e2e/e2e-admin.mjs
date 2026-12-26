@@ -8,6 +8,7 @@
  *   needs: `npm run emulators:fresh`, `npm run seed`, `npm run mocks`, `npm run dev` (port 5173)
  *   run:   npm run e2e:admin        (add --headed to watch)
  */
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { initializeApp } from 'firebase-admin/app';
@@ -98,7 +99,7 @@ async function teardown() {
   }
   for (const v of created.variants) await db.collection('productVariants').doc(v).delete().catch(() => {});
   for (const id of created.orders) for (const c of ['orders', 'shipments']) await db.collection(c).doc(id).delete().catch(() => {});
-  for (const c of ['returns', 'refunds', 'payments', 'paymentAttempts'])
+  for (const c of ['returns', 'refunds', 'payments', 'paymentAttempts', 'notifications'])
     for (const id of created.orders) for (const d of (await db.collection(c).where('orderId', '==', id).get()).docs) await d.ref.delete().catch(() => {});
   if (created.uid) {
     await auth.deleteUser(created.uid).catch(() => {});
@@ -111,6 +112,12 @@ async function teardown() {
   if (created.category?.data) await db.doc(`categories/${created.category.id}`).set(created.category.data).catch(() => {});
   if (created.coupon) await db.doc(`coupons/${created.coupon}`).delete().catch(() => {});
   if (created.productId && created.uid) await db.doc(`reviews/${created.productId}_${created.uid}`).delete().catch(() => {});
+  // the seeded product marked as real goes back to demo data, as seeded
+  if (created.demo) {
+    await db.doc(`products/${created.demo.id}`).set(created.demo.data).catch(() => {});
+    for (const v of (await db.collection('productVariants').where('productId', '==', created.demo.id).get()).docs) await v.ref.update({ isDemo: true }).catch(() => {});
+    for (const c of created.demo.categories) if (c.data) await db.doc(`categories/${c.id}`).set(c.data).catch(() => {});
+  }
 }
 
 async function main() {
@@ -194,6 +201,35 @@ async function main() {
       await shop.getByRole('heading', { name: NAME }).waitFor();
       await shop.getByText('₹3,999').first().waitFor();
       await shop.locator(`img[src*="products%2F${created.productId}"]`).first().waitFor({ state: 'attached' });
+      await shop.close();
+    });
+
+    await step('a demo product is marked as real: its "Demo listing" note goes, and the demo clean-up keeps it, its sizes and its category', async () => {
+      const demo = (await db.collection('products').where('isDemo', '==', true).where('published', '==', true).limit(1).get()).docs[0];
+      if (!demo) throw new Error('no published demo product (run npm run seed)');
+      const d = demo.data();
+      const cats = [...new Set([d.categoryId, d.gender])];
+      created.demo = { id: demo.id, data: d, categories: await Promise.all(cats.map(async (id) => ({ id, data: await getDoc(`categories/${id}`) }))) };
+      const shop = await context.newPage();
+      await shop.goto(`${BASE}/product/${d.slug}`);
+      await shop.getByRole('note').filter({ hasText: 'Demo listing.' }).waitFor();
+      await page.goto(`${BASE}/admin/products/${demo.id}`);
+      const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Demo product' }) }).last();
+      await panel.getByText(/placeholder/).waitFor();
+      await panel.getByRole('button', { name: 'Mark as a real product' }).click();
+      await toast(/is now a real product/);
+      await panel.waitFor({ state: 'detached' });
+      expectEq((await getDoc(`products/${demo.id}`)).isDemo, false, 'product isDemo');
+      const vs = (await db.collection('productVariants').where('productId', '==', demo.id).get()).docs;
+      if (!vs.length || vs.some((v) => v.data().isDemo !== false)) throw new Error('its variants are still marked demo');
+      for (const c of cats) expectEq((await getDoc(`categories/${c}`)).isDemo, false, `category ${c} isDemo`);
+      // a later Save must not bring the demo flag back
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await toast(/Product saved/);
+      expectEq((await getDoc(`products/${demo.id}`)).isDemo, false, 'product isDemo after Save');
+      await shop.reload();
+      await shop.getByRole('heading', { name: d.name }).waitFor();
+      expectEq(await shop.getByText('Demo listing.').count(), 0, 'demo notes on the product page');
       await shop.close();
     });
 
@@ -381,7 +417,7 @@ async function main() {
       const total = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: o.pricing.total % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(o.pricing.total / 100);
       await inv.getByText(total).filter({ visible: true }).first().waitFor();
       await page.emulateMedia({ media: 'print' });
-      if (await page.getByRole('button', { name: 'Print / save as PDF' }).isVisible()) throw new Error('print button shows on paper');
+      for (const b of ['Print', 'Download PDF']) if (await page.getByRole('button', { name: b, exact: true }).isVisible()) throw new Error(`${b} button shows on paper`);
       const pdf = await page.pdf({ format: 'A4', printBackground: true });
       if (pdf.length < 20000) throw new Error(`PDF only ${pdf.length} bytes`);
       await page.emulateMedia({ media: 'screen' });
@@ -407,6 +443,38 @@ async function main() {
       const overflow = await cp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) throw new Error(`invoice scrolls sideways on a phone by ${overflow}px`);
       await cctx.close();
+    });
+
+    await step('the invoice downloads as a PDF; the admin emails it (PDF attached) and has a ready WhatsApp message', async () => {
+      const o = await getDoc(`orders/${pre.orderId}`);
+      const number = o.invoice.number;
+      const fileName = `DATES-invoice-${number.replace(/\//g, '-')}.pdf`;
+      await page.goto(`${BASE}/account/orders/${pre.orderId}/invoice`);
+      await page.getByText(number).filter({ visible: true }).first().waitFor();
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
+      expectEq(dl.suggestedFilename(), fileName, 'PDF file name');
+      const bytes = readFileSync(await dl.path());
+      expectEq(bytes.subarray(0, 5).toString(), '%PDF-', 'PDF header');
+      if (bytes.length < 20000) throw new Error(`PDF only ${bytes.length} bytes`);
+
+      await page.goto(`${BASE}/admin/orders/${pre.orderId}`);
+      const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Tax invoice' }) }).last();
+      await panel.getByText(number).waitFor();
+      const wa = await panel.getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
+      const waUrl = new URL(wa);
+      expectEq(`${waUrl.origin}${waUrl.pathname}`, `https://wa.me/91${o.phone.replace(/\D/g, '').slice(-10)}`, 'WhatsApp number');
+      for (const t of [number, o.orderNumber, `/account/orders/${pre.orderId}/invoice`]) if (!waUrl.searchParams.get('text').includes(t)) throw new Error(`WhatsApp message lacks ${t}`);
+      await panel.getByRole('button', { name: 'Email invoice' }).click(); // confirm() is accepted
+      // The emulator records email without sending it (EMAIL_PROVIDER=log): the admin is told so, never that it was sent.
+      await toast(/^Not sent: email sending is switched off on the backend \(EMAIL_PROVIDER=log\)/);
+      await panel.getByRole('list', { name: 'Invoice emails' }).getByText(new RegExp(`^Not sent · ${o.email.replace(/[.+]/g, '\\$&')}`)).waitFor();
+      const mail = await getDoc(`notifications/invoice_${pre.orderId}`);
+      expectEq(mail.template, 'invoice', 'notification template');
+      expectEq(mail.to, o.email, 'sent to the order email');
+      expectEq(JSON.stringify(mail.attachments), JSON.stringify([fileName]), 'PDF attached');
+      expectEq(mail.status, 'skipped', 'not claimed as sent');
+      const [dl2] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download PDF' }).click()]);
+      expectEq(dl2.suggestedFilename(), fileName, 'admin PDF file name');
     });
 
     console.log('Returns');

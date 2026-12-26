@@ -135,6 +135,27 @@ export default function ProductEditor() {
     } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
 
+  // Demo catalogue products carry isDemo: their page tells customers the price, sizes and stock are placeholders, and
+  // `seed.mjs --purge-demo` deletes them. Once the owner has entered the real details, this keeps the product for good.
+  const markReal = async () => {
+    if (!confirm(`Mark “${f.name}” as a real product?\n\nThe “Demo listing” note disappears from its page, and the demo clean-up will keep this product, its sizes and its category. Check its price, sizes and stock first.`)) return;
+    setBusy(true);
+    try {
+      const b = writeBatch(db);
+      b.update(doc(db, 'products', productId), { isDemo: false, updatedAt: Date.now() });
+      const vs = await getDocs(query(collection(db, 'productVariants'), where('productId', '==', productId)));
+      vs.docs.forEach((v) => { if (v.data().isDemo) b.update(v.ref, { isDemo: false }); });
+      const demoCats = categories.filter((c) => (c.id === f.categoryId || c.id === f.gender) && (c as Category & { isDemo?: boolean }).isDemo);
+      demoCats.forEach((c) => b.update(doc(db, 'categories', c.id), { isDemo: false }));
+      await b.commit();
+      set('isDemo', false);
+      setCategories((cs) => cs.map((c) => (demoCats.some((d) => d.id === c.id) ? { ...c, isDemo: false } : c)));
+      clearCatalogCache();
+      void loadVariants();
+      toast(`“${f.name}” is now a real product`, 'ok');
+    } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
+  };
+
   if (!loaded) return <p>Loading…</p>;
   return (
     <AdminPage title={isNew ? 'New product' : f.name || 'Edit product'} subtitle={isNew ? 'Save the product first, then add variants and stock.' : `ID ${productId}${f.isDemo ? ' · demo data' : ''}`}
@@ -184,6 +205,13 @@ export default function ProductEditor() {
           {!isNew && <Panel title="Variants & stock"><Variants productId={productId} product={f} variants={variants} reload={loadVariants} /></Panel>}
         </div>
         <div className="space-y-6">
+          {!isNew && f.isDemo && (
+            <Panel title="Demo product">
+              <p className="text-[13px] leading-relaxed text-smoke">This product came from the demo catalogue. Its page tells customers that the price, sizes and stock are placeholder data, and removing the demo catalogue would delete it.</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-smoke">Once its price, sizes and stock are real, mark it as a real product.</p>
+              <button type="button" className={`${btn} mt-4`} onClick={() => void markReal()} disabled={busy}>Mark as a real product</button>
+            </Panel>
+          )}
           <Panel title="Visibility">
             <div className="space-y-3 text-[14px]">
               {([['published', 'Published (visible in store)'], ['featured', 'Featured'], ['newArrival', 'New arrival'], ['bestSeller', 'Best seller']] as const).map(([k, l]) => (

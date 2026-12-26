@@ -260,6 +260,20 @@ export interface Invoice {
   payment: { method: Order['paymentMethod']; status: Order['paymentStatus']; reference: string | null };
 }
 
+/** HSN-wise tax summary: lines grouped by HSN and rate; shipping / COD charges count with the goods taxed at their rate. */
+export function hsnSummary(inv: Pick<Invoice, 'lines' | 'charges'>) {
+  const groups: { hsn: string; rate: number; taxable: number; cgst: number; sgst: number; igst: number }[] = [];
+  const add = (hsn: string, l: InvoiceLine) => {
+    let g = groups.find((x) => x.hsn === hsn && x.rate === l.rate);
+    if (!g) groups.push((g = { hsn, rate: l.rate, taxable: 0, cgst: 0, sgst: 0, igst: 0 }));
+    g.taxable += l.taxable; g.cgst += l.cgst; g.sgst += l.sgst; g.igst += l.igst;
+  };
+  inv.lines.forEach((l) => add(l.hsn, l));
+  inv.charges.forEach((c) => add(inv.lines.find((l) => l.rate === c.rate)?.hsn ?? '', c));
+  const total = groups.reduce((a, g) => ({ taxable: a.taxable + g.taxable, cgst: a.cgst + g.cgst, sgst: a.sgst + g.sgst, igst: a.igst + g.igst }), { taxable: 0, cgst: 0, sgst: 0, igst: 0 });
+  return { groups, total };
+}
+
 /** Indian financial year (April–March) of a date, as "26-27". */
 export function financialYear(ms: number): string {
   const d = new Date(ms + 5.5 * 3600 * 1000); // IST

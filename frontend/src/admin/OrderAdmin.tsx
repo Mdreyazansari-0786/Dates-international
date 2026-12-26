@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { ADMIN_SETTABLE, ORDER_STATUS_LABEL, canTransition, formatINR, type OrderStatus } from '@shared';
 import { db, errorMessage } from '@/lib/firebase';
+import { downloadInvoicePdf } from '@/lib/invoicePdf';
 import { useOrder } from '@/lib/useOrder';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
@@ -12,6 +13,7 @@ import { AdminPage, Field, Panel, btn, btnDanger, btnGhost, inputCls, toPaise } 
 
 interface Shipment { awb?: string; courierName?: string; status?: string; history?: { awb: string | null; courierName: string | null }[]; lastError?: string; lastStatus?: string; labelUrl?: string; manifestUrl?: string; events?: { status: string; at: number; location?: string }[]; shipmentId?: string }
 interface Refund { id: string; amount: number; status: string; provider: string; providerRefundId: string | null; createdAt: number; by: string; note: string | null }
+interface InvoiceMail { id: string; to: string; status: 'queued' | 'sent' | 'failed' | 'skipped'; error: string | null; createdAt: number }
 
 export default function OrderAdmin() {
   const { id = '' } = useParams();
@@ -25,6 +27,7 @@ export default function OrderAdmin() {
   const [refundAmt, setRefundAmt] = useState('');
   const [refundNote, setRefundNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [invoiceMails, setInvoiceMails] = useState<InvoiceMail[]>([]);
 
   useEffect(() => onSnapshot(doc(db, 'shipments', id), (s) => setShipment(s.exists() ? (s.data() as Shipment) : null), () => {}), [id]);
   const loadMoney = () => {
@@ -32,6 +35,8 @@ export default function OrderAdmin() {
     getDocs(query(collection(db, 'payments'), where('orderId', '==', id))).then((s) => setPayments(s.docs.map((d) => ({ id: d.id, ...(d.data() as { amount: number; status: string; method: string; source: string; at?: number }) })))).catch(() => {});
   };
   useEffect(loadMoney, [id]);
+  useEffect(() => onSnapshot(query(collection(db, 'notifications'), where('orderId', '==', id), where('template', '==', 'invoice')),
+    (s) => setInvoiceMails(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<InvoiceMail, 'id'>) })).sort((a, b) => b.createdAt - a.createdAt)), () => {}), [id]);
 
   if (order === undefined) return <p>Loading…</p>;
   if (!order) return <p className="text-sale">{error || 'Order not found.'}</p>;
@@ -127,6 +132,7 @@ export default function OrderAdmin() {
           <Panel title="Customer">
             <div className="space-y-1 text-[14px]"><p>{order.email}</p><p>{order.phone}</p><Link to={`/admin/customers?uid=${order.userId}`} className="text-[12px] link">Customer profile</Link></div>
           </Panel>
+          <InvoicePanel order={order} mails={invoiceMails} busy={busy} run={run} />
           <Panel title="Ship to"><OrderAddress order={order} /><p className="mt-2 text-[13px]">Method: {order.shippingMethod}</p></Panel>
           <Panel title="History">
             <ol className="space-y-2 text-[13px]">{[...order.statusHistory].reverse().map((e, i) => <li key={i}><strong>{ORDER_STATUS_LABEL[e.status]}</strong> · {formatDate(e.at, true)} · {e.by}{e.note ? <span className="block text-smoke">{e.note}</span> : null}</li>)}</ol>
@@ -187,5 +193,56 @@ function ShipmentCreator({ orderId, express, cod, busy, run, previous, lastError
         {busy === 'ship' ? 'Creating…' : 'Create shipment & AWB'}
       </button>
     </div>
+  );
+}
+
+const MAIL_STATUS: Record<InvoiceMail['status'], string> = { queued: 'Sending…', sent: 'Emailed', failed: 'Not delivered', skipped: 'Not sent' };
+
+/**
+ * The tax invoice: issued state, the emails sent with it (the customer gets it automatically when the order ships),
+ * and ways to send it now: email with the PDF attached, a WhatsApp chat with the invoice link, or the PDF to download.
+ */
+function InvoicePanel({ order, mails, busy, run }: {
+  order: NonNullable<ReturnType<typeof useOrder>['order']>; mails: InvoiceMail[]; busy: string;
+  run: (label: string, fn: () => Promise<unknown>, ok: string) => Promise<unknown>;
+}) {
+  const canInvoice = Boolean(order.invoice) || !['placed', 'payment_failed', 'cancelled', 'rto'].includes(order.status);
+  const digits = order.phone.replace(/\D/g, '');
+  const waNumber = digits.length === 10 ? `91${digits}` : digits;
+  const link = `${window.location.origin}/account/orders/${order.id}/invoice`;
+  const name = (order.invoice?.buyer.name || order.shippingAddress.name || '').trim().split(/\s+/)[0];
+  const waText = order.invoice
+    ? `Hello${name ? ` ${name}` : ''}, thank you for shopping with DATES. Your tax invoice ${order.invoice.number} for order ${order.orderNumber} (${formatINR(order.invoice.totals.total)}) is ready. You can view and download it here: ${link}`
+    : '';
+  const send = () => {
+    if (!confirm(`Email the tax invoice (PDF) to ${order.email}?`)) return;
+    void run('invoice-email', async () => {
+      const r = await adminApi.sendInvoice({ orderId: order.id });
+      if (r.status === 'skipped') throw new Error(/EMAIL_PROVIDER=log/.test(r.error ?? '') ? 'Not sent: email sending is switched off on the backend (EMAIL_PROVIDER=log). docs/EMAIL_AND_INVOICES.md shows how to send from Gmail.' : `Not sent: ${r.error ?? 'email is not set up on the backend yet'}.`);
+      if (r.status === 'failed') throw new Error(`The email could not be sent: ${r.error ?? 'unknown error'}`);
+      return r;
+    }, `Invoice emailed to ${order.email}`);
+  };
+  return (
+    <Panel title="Tax invoice">
+      <div className="space-y-3 text-[14px]">
+        {order.invoice
+          ? <p>Invoice <strong>{order.invoice.number}</strong> · issued {formatDate(order.invoice.issuedAt, true)}</p>
+          : <p className="text-[13px] text-smoke">{canInvoice ? 'Not issued yet. It is issued and emailed to the customer when the order ships, or now if you email or open it.' : 'An invoice is available once the order is confirmed.'}</p>}
+        {mails.length > 0 && (
+          <ul className="space-y-1 text-[12px]" aria-label="Invoice emails">
+            {mails.map((m) => <li key={m.id} className={m.status === 'failed' ? 'text-sale' : m.status === 'sent' ? '' : 'text-smoke'}>{MAIL_STATUS[m.status]} · {m.to} · {formatDate(m.createdAt, true)}{m.status !== 'sent' && m.error ? ` — ${/EMAIL_PROVIDER=log/.test(m.error) ? 'email sending is off' : m.error}` : ''}</li>)}
+          </ul>
+        )}
+        {canInvoice && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn} disabled={Boolean(busy)} onClick={send}>{busy === 'invoice-email' ? 'Sending…' : mails.some((m) => m.status === 'sent') ? 'Email invoice again' : 'Email invoice'}</button>
+            {order.invoice && <button type="button" className={btnGhost} disabled={Boolean(busy)} onClick={() => void run('invoice-pdf', () => downloadInvoicePdf(order.id), 'Invoice PDF downloaded')}>{busy === 'invoice-pdf' ? 'Preparing…' : 'Download PDF'}</button>}
+            {order.invoice && waNumber.length >= 10 && <a className={btnGhost} href={`https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+          </div>
+        )}
+        {canInvoice && <p className="text-[12px] text-smoke">Email sends the PDF to {order.email}. WhatsApp opens a chat with {order.phone} and a ready message with the invoice link (the customer signs in to open it); to send the PDF itself, download it and attach it in the chat.</p>}
+      </div>
+    </Panel>
   );
 }

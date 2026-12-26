@@ -7,6 +7,9 @@
 //   unbroken series per financial year (counters/invoice-<FY>, e.g. DI/26-27/00001), with the seller details and every
 //   line's tax worked out, all stored on the order. Issuing is idempotent: an issued invoice never changes, and
 //   later edits to the settings only apply to new invoices.
+// - The customer gets the invoice by email as a PDF when the order ships (deliverInvoice, called from onOrderWritten
+//   and, on the Spark local backend, from devTools?job=notify). Admins can email it again from the order page, and
+//   anyone who can open the invoice can download the same PDF (invoicePdf).
 // - Until the details are complete and confirmed, no number is used: the caller gets status "pending" and the page
 //   shows an order summary with the missing details marked "Pending".
 // - Order totals are never recalculated: the invoice splits what the customer paid (prices include GST) into taxable
@@ -14,10 +17,12 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { REGION, db, parse, requireAdmin, requireAuth, rateLimit, logger } from './lib/core';
+import { REGION, EMAIL_SECRETS, SITE_URL, cfg, db, parse, requireAdmin, requireAuth, rateLimit, logger } from './lib/core';
 import { ordersCol } from './lib/orders';
+import { esc, layout, sendMessage } from './lib/email';
+import { invoicePdfName, renderInvoicePdf } from './lib/invoicePdf';
 import {
-  DEFAULT_INVOICE_SETTINGS, GST_STATE_CODES, PAN_RE, buildInvoice, financialYear, formatInvoiceNumber, gstinValid,
+  DEFAULT_INVOICE_SETTINGS, GST_STATE_CODES, PAN_RE, buildInvoice, financialYear, formatINR, formatInvoiceNumber, gstinValid,
   invoiceSettingsMissing, type Coupon, type Invoice, type InvoiceSettings, type Order, type OrderStatus,
 } from '../../../shared';
 
@@ -84,24 +89,15 @@ export const adminSaveInvoiceSettings = onCall({ region: REGION }, async (req) =
   return { ok: true, missing: invoiceSettingsMissing(next) };
 });
 
-/**
- * Customer (own order) or admin: the order's tax invoice. Issues it on first call once the business details are
- * complete and confirmed. Returns { status: 'issued', invoice } or { status: 'pending', missing, preview }; `missing`
- * and `preview` (a draft built from the details entered so far, no number used) are for admins only.
- */
-export const issueInvoice = onCall({ region: REGION }, async (req) => {
-  const auth = requireAuth(req);
-  await rateLimit(`invoice_${auth.uid}`, 30, 60);
-  const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
-  const admin = await isAdminCaller(req);
-  const ref = ordersCol().doc(orderId);
+type IssueResult = { status: 'issued'; invoice: Invoice } | { status: 'pending'; missing: string[]; preview: Invoice | null };
 
-  const first = await ref.get();
-  if (!first.exists) throw new HttpsError('not-found', 'Order not found.');
-  const o = { id: first.id, ...(first.data() as Omit<Order, 'id'>) } as Order;
-  if (!admin && o.userId !== auth.uid) throw new HttpsError('not-found', 'Order not found.');
-  if (o.invoice) return { status: 'issued' as const, invoice: o.invoice };
-  if (NO_INVOICE.includes(o.status)) throw new HttpsError('failed-precondition', 'An invoice is available once the order is confirmed.');
+/**
+ * The order's invoice, issuing it now if it has none and the business details are complete and confirmed.
+ * `admin` adds what is missing and a draft preview to a pending result. Callers check NO_INVOICE first.
+ */
+async function ensureInvoice(o: Order, admin: boolean): Promise<IssueResult> {
+  if (o.invoice) return { status: 'issued', invoice: o.invoice };
+  const ref = ordersCol().doc(o.id);
 
   // which lines the coupon applied to (its category / product scope), to share the discount across those lines only
   let eligible: boolean[] | undefined;
@@ -113,10 +109,12 @@ export const issueInvoice = onCall({ region: REGION }, async (req) => {
     }
   }
 
-  const result = await db.runTransaction(async (tx) => {
+  let fresh = false;
+  const result = await db.runTransaction(async (tx): Promise<IssueResult> => {
+    fresh = false;
     const snap = await tx.get(ref);
     const order = { id: snap.id, ...(snap.data() as Omit<Order, 'id'>) } as Order;
-    if (order.invoice) return { status: 'issued' as const, invoice: order.invoice };
+    if (order.invoice) return { status: 'issued', invoice: order.invoice };
     const settings = await readSettings(tx);
     const missing = invoiceSettingsMissing(settings);
     if (missing.length) {
@@ -124,7 +122,7 @@ export const issueInvoice = onCall({ region: REGION }, async (req) => {
       if (admin) {
         try { preview = buildInvoice(order, settings ?? DEFAULT_INVOICE_SETTINGS, { number: '', issuedAt: Date.now(), eligible }); } catch { preview = null; }
       }
-      return { status: 'pending' as const, missing: admin ? missing : [], preview };
+      return { status: 'pending', missing: admin ? missing : [], preview };
     }
     const now = Date.now();
     const fy = financialYear(now);
@@ -134,8 +132,106 @@ export const issueInvoice = onCall({ region: REGION }, async (req) => {
     const invoice = buildInvoice(order, settings!, { number: formatInvoiceNumber(settings!.invoicePrefix, fy, seq), issuedAt: now, eligible });
     tx.set(cRef, { next: seq, updatedAt: now });
     tx.update(ref, { invoice });
-    return { status: 'issued' as const, invoice };
+    fresh = true;
+    return { status: 'issued', invoice };
   });
-  if (result.status === 'issued' && !o.invoice) logger.info('invoice issued', { orderId, number: result.invoice.number });
+  if (fresh && result.status === 'issued') logger.info('invoice issued', { orderId: o.id, number: result.invoice.number });
   return result;
+}
+
+async function readOrderFor(req: Parameters<typeof requireAuth>[0], orderId: string) {
+  const auth = requireAuth(req);
+  const admin = await isAdminCaller(req);
+  const snap = await ordersCol().doc(orderId).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Order not found.');
+  const o = { id: snap.id, ...(snap.data() as Omit<Order, 'id'>) } as Order;
+  if (!admin && o.userId !== auth.uid) throw new HttpsError('not-found', 'Order not found.');
+  return { o, admin };
+}
+
+/**
+ * Customer (own order) or admin: the order's tax invoice. Issues it on first call once the business details are
+ * complete and confirmed. Returns { status: 'issued', invoice } or { status: 'pending', missing, preview }; `missing`
+ * and `preview` (a draft built from the details entered so far, no number used) are for admins only.
+ */
+export const issueInvoice = onCall({ region: REGION }, async (req) => {
+  const auth = requireAuth(req);
+  await rateLimit(`invoice_${auth.uid}`, 30, 60);
+  const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
+  const { o, admin } = await readOrderFor(req, orderId);
+  if (o.invoice) return { status: 'issued' as const, invoice: o.invoice };
+  if (NO_INVOICE.includes(o.status)) throw new HttpsError('failed-precondition', 'An invoice is available once the order is confirmed.');
+  return ensureInvoice(o, admin);
+});
+
+/** Customer (own order) or admin: the issued invoice as an A4 PDF, the same file the invoice email carries. */
+export const invoicePdf = onCall({ region: REGION, memory: '512MiB' }, async (req) => {
+  const auth = requireAuth(req);
+  await rateLimit(`invoice_pdf_${auth.uid}`, 20, 60);
+  const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
+  const { o } = await readOrderFor(req, orderId);
+  if (!o.invoice) throw new HttpsError('failed-precondition', 'The invoice has not been issued yet.');
+  const pdf = await renderInvoicePdf(o.invoice);
+  return { filename: invoicePdfName(o.invoice), pdf: pdf.toString('base64') };
+});
+
+/** Orders that have left the warehouse: the point at which the customer is emailed their invoice. */
+export const INVOICE_EMAIL_STATUSES: OrderStatus[] = ['shipped', 'out_for_delivery', 'delivered'];
+
+export type InvoiceDelivery = { status: 'sent' | 'failed' | 'skipped' | 'pending' | 'already'; to?: string; number?: string; error?: string };
+
+function invoiceEmailHtml(o: Order, inv: Invoice) {
+  const site = cfg(SITE_URL);
+  const first = (inv.buyer.name || '').trim().split(/\s+/)[0];
+  const date = new Date(inv.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return layout('Your tax invoice', `<p style="font-size:14px;line-height:1.6">${first ? `Hi ${esc(first)}, thank` : 'Thank'} you for shopping with DATES. Your tax invoice <b>${esc(inv.number)}</b> for order <b>${esc(o.orderNumber)}</b> is attached to this email as a PDF.</p>
+    <p style="font-size:13px;color:#777">Invoice date ${date} · Total ${formatINR(inv.totals.total)} (GST included)</p>
+    <p style="margin-top:24px"><a href="${site}/account/orders/${o.id}/invoice" style="background:#0b0b0b;color:#fff;padding:12px 22px;text-decoration:none;font-size:13px;letter-spacing:1px">VIEW INVOICE ONLINE</a></p>
+    <p style="font-size:12px;color:#777;margin-top:20px">Keep this invoice for returns, exchanges and warranty claims.</p>`);
+}
+
+/**
+ * Emails the customer their tax invoice as a PDF, issuing it first if needed. `auto` (the order shipped): at most
+ * once per order, whatever happens later. Not auto (an admin pressed "Email invoice"): always sends again.
+ * Returns 'pending' without sending when the business details are not complete yet.
+ */
+export async function deliverInvoice(orderId: string, opts: { auto: boolean }): Promise<InvoiceDelivery> {
+  const snap = await ordersCol().doc(orderId).get();
+  if (!snap.exists) return { status: 'skipped', error: 'Order not found' };
+  const o = { id: snap.id, ...(snap.data() as Omit<Order, 'id'>) } as Order;
+  if (!o.invoice && NO_INVOICE.includes(o.status)) return { status: 'skipped', error: 'An invoice is available once the order is confirmed.' };
+  const firstKey = `invoice_${o.id}`;
+  const earlier = await db.collection('notifications').doc(firstKey).get();
+  if (opts.auto && earlier.exists) return { status: 'already' };
+  const issued = await ensureInvoice(o, false);
+  if (issued.status !== 'issued') {
+    if (opts.auto) logger.warn('invoice not emailed: the business details in Invoice settings are not complete', { orderId });
+    return { status: 'pending' };
+  }
+  const inv = issued.invoice;
+  const pdf = await renderInvoicePdf(inv);
+  const r = await sendMessage({
+    to: o.email, userId: o.userId, orderId: o.id, template: 'invoice',
+    dedupeKey: earlier.exists ? `${firstKey}_${Date.now()}` : firstKey,
+    subject: `Tax invoice ${inv.number} · Order ${o.orderNumber}`,
+    html: invoiceEmailHtml(o, inv),
+    attachments: [{ filename: invoicePdfName(inv), content: pdf, contentType: 'application/pdf' }],
+  });
+  const status = r.status === 'skipped' && r.error === 'duplicate' ? 'already' : r.status;
+  return { status, to: o.email, number: inv.number, ...(r.error ? { error: r.error } : {}) };
+}
+
+/** Admin: email the customer their tax invoice (PDF attached) now, again if it was sent before. */
+export const adminSendInvoice = onCall({ region: REGION, secrets: EMAIL_SECRETS, memory: '512MiB' }, async (req) => {
+  const a = await requireAdmin(req);
+  await rateLimit(`invoice_send_${a.uid}`, 30, 3600);
+  const { orderId } = parse(z.object({ orderId: z.string().min(1).max(64) }), req.data);
+  const snap = await ordersCol().doc(orderId).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Order not found.');
+  const o = snap.data() as Order;
+  if (!o.invoice && NO_INVOICE.includes(o.status)) throw new HttpsError('failed-precondition', 'An invoice is available once the order is confirmed.');
+  const r = await deliverInvoice(orderId, { auto: false });
+  if (r.status === 'pending') throw new HttpsError('failed-precondition', 'The invoice cannot be issued yet: finish and confirm the business details in Invoice settings first.');
+  logger.info('invoice email requested', { orderId, by: a.uid, status: r.status });
+  return r;
 });

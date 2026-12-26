@@ -47,7 +47,9 @@ Demo accounts (emulator only): `customer@dates.test` / `dates-customer-123`, and
 - [docs/INSTALL.md](docs/INSTALL.md): local setup and project layout
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data model, order/payment/shipping flows, security model
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): API and environment configuration (Firebase, Razorpay, Shiprocket, email)
+- [docs/GO_LIVE_CHECKLIST.md](docs/GO_LIVE_CHECKLIST.md): everything left before taking real orders, in order
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): going live on Firebase
+- [docs/EMAIL_AND_INVOICES.md](docs/EMAIL_AND_INVOICES.md): order emails and the tax invoice PDF (Gmail set-up, WhatsApp link)
 - [docs/TESTING.md](docs/TESTING.md): automated suite and manual pre-launch checklist
 - [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md): latest test results, speed scores and what is not tested yet
 - [docs/DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md](docs/DATES_FINAL_FUNCTIONAL_AUDIT_REPORT.md): functional audit of the order flow (December 2026): root cause of the failed checkout, repairs, results, go-live actions

@@ -27,8 +27,10 @@ Put these in `backend/functions/.env.<project-id>` (template: `backend/functions
 | --- | --- | --- |
 | `RAZORPAY_KEY_ID` | `rzp_live_xxxxxxxx` | Public key id (use `rzp_test_…` while testing) |
 | `SITE_URL` | `https://www.dates.in` | Links in emails, sitemap, canonical URLs |
-| `EMAIL_PROVIDER` | `resend` | `resend` sends real email. `log` only records to `notifications` with status `skipped`. |
-| `EMAIL_FROM` | `DATES <orders@dates.in>` | Must be a domain verified with the email provider |
+| `EMAIL_PROVIDER` | `resend` | `resend` or `smtp` (e.g. Gmail) sends real email. `log` only records to `notifications` with status `skipped`. |
+| `EMAIL_FROM` | `DATES <orders@dates.in>` | Resend: an address on a domain verified with Resend. Gmail: the Gmail address itself |
+| `SMTP_USER` | `yourstore@gmail.com` | `smtp` only: the account that sends (its password is the `EMAIL_API_KEY` secret: a Gmail App Password) |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `465` | `smtp` only; the defaults are Gmail's |
 | `ADMIN_ALERT_EMAIL` | `ops@dates.in` | Store-team inbox: new-order alerts, customer support messages (contact form and help chat) and the daily low-stock digest |
 | `SHIPROCKET_PICKUP_LOCATION` | `Ludhiana Warehouse` | Must match the pickup location **nickname** in Shiprocket exactly |
 | `SHIPROCKET_PICKUP_PINCODE` | `141008` | Origin for serviceability checks |
@@ -68,10 +70,13 @@ On the Spark plan (backend on your computer), follow [backend/README.md, Phase 4
    - If a webhook is missed, the `syncShipments` job refreshes tracking for active shipments every 3 hours.
 4. Until Shiprocket is configured, checkout still works. The PIN check reports "couriers not configured", and admin shipping actions explain what is missing.
 
-## 6. Email (Resend)
+## 6. Email (Resend or Gmail)
 1. Create a Resend account and verify the sending domain (SPF/DKIM DNS records).
 2. Set `EMAIL_PROVIDER=resend`, `EMAIL_FROM`, and the `EMAIL_API_KEY` secret.
-3. Emails sent to customers: welcome, order confirmation, payment failed, packed, shipped (with tracking), out for delivery, delivered, cancelled, returned to origin, every refund with its amount (full or partial), return updates and courier pickup details, support message confirmation (with a reference), abandoned cart (opt-in only). To `ADMIN_ALERT_EMAIL`: new-order alert, support messages, low-stock digest.
+
+Or send from a Gmail account (simplest; about 500 emails a day): `EMAIL_PROVIDER=smtp`, `SMTP_USER`, `EMAIL_FROM`, and a Gmail App Password as the `EMAIL_API_KEY` secret. Step by step: [EMAIL_AND_INVOICES.md](EMAIL_AND_INVOICES.md).
+
+3. Emails sent to customers: welcome, order confirmation, payment failed, packed, shipped (with tracking), the GST tax invoice as a PDF attachment (when the order ships, and on demand from the admin order page), out for delivery, delivered, cancelled, returned to origin, every refund with its amount (full or partial), return updates and courier pickup details, support message confirmation (with a reference), abandoned cart (opt-in only). To `ADMIN_ALERT_EMAIL`: new-order alert, support messages, low-stock digest.
 4. Abandoned-cart emails carry a one-click unsubscribe link (`/unsubscribe?t=…`, served by the `unsubscribe` function through the Hosting rewrite in `firebase.json`) and the `List-Unsubscribe` headers Gmail and Yahoo require for bulk senders. Order and delivery emails are not affected by unsubscribing.
 
 ## 7. Firebase Authentication providers

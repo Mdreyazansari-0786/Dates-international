@@ -1,4 +1,5 @@
-import { db, cfg, EMAIL_API_KEY, EMAIL_FROM, EMAIL_PROVIDER, SITE_URL, logger } from './core';
+import { createTransport } from 'nodemailer';
+import { db, cfg, EMAIL_API_KEY, EMAIL_FROM, EMAIL_PROVIDER, SITE_URL, SMTP_HOST, SMTP_PORT, SMTP_USER, logger } from './core';
 import { formatINR, ORDER_STATUS_LABEL, type Order } from '../../../../shared';
 
 export type Channel = 'email' | 'sms' | 'whatsapp';
@@ -13,7 +14,11 @@ export interface OutboundMessage {
   dedupeKey?: string; // prevents sending the same message twice
   /** Marketing email only: one-click unsubscribe link (also sent as the List-Unsubscribe header). */
   unsubscribeUrl?: string;
+  /** Files sent with the email (the tax invoice PDF). Only their names are recorded in notifications. */
+  attachments?: Attachment[];
 }
+
+export interface Attachment { filename: string; content: Buffer; contentType: string }
 
 interface ProviderResult {
   status: 'sent' | 'failed' | 'skipped';
@@ -37,6 +42,7 @@ const resend: MessageProvider = {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: cfg(EMAIL_FROM), to: [msg.to], subject: msg.subject, html: msg.html,
+        ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content.toString('base64'), content_type: a.contentType })) } : {}),
         ...(msg.unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${msg.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
       }),
       signal: AbortSignal.timeout(15_000),
@@ -48,17 +54,61 @@ const resend: MessageProvider = {
   },
 };
 
+export interface SmtpOptions { host: string; port: number; user: string; pass: string; from: string; secure?: boolean }
+
+/**
+ * Sends one email through an SMTP mailbox (Gmail: smtp.gmail.com, port 465, the Gmail address and an App Password).
+ * "sent" means the mail server accepted the message for delivery.
+ */
+export async function smtpSend(msg: OutboundMessage, o: SmtpOptions): Promise<ProviderResult> {
+  const transport = createTransport({
+    host: o.host, port: o.port, secure: o.secure ?? o.port === 465,
+    ...(o.user ? { auth: { user: o.user, pass: o.pass } } : {}),
+    connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+  });
+  try {
+    const info = await transport.sendMail({
+      from: o.from, to: msg.to, subject: msg.subject, html: msg.html,
+      attachments: msg.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
+      ...(msg.unsubscribeUrl ? { list: { unsubscribe: { url: msg.unsubscribeUrl } }, headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
+    });
+    if (info.accepted.length) return { status: 'sent', providerMessageId: info.messageId };
+    return { status: 'failed', error: `Rejected by the mail server: ${String(info.response ?? '').slice(0, 200)}` };
+  } finally {
+    transport.close();
+  }
+}
+
+/** Gmail only sends as the signed-in address, so the placeholder sender becomes "DATES <that address>". */
+export function smtpFrom(from: string, user: string) {
+  const name = from.match(/^\s*"?([^"<]*?)"?\s*</)?.[1]?.trim() || 'DATES';
+  return !from || /@dates\.example>?\s*$/i.test(from) ? `${name} <${user}>` : from;
+}
+
+const smtp: MessageProvider = {
+  channel: 'email',
+  async send(msg) {
+    const user = cfg(SMTP_USER);
+    const host = cfg(SMTP_HOST) || 'smtp.gmail.com';
+    // Google shows App Passwords in groups of four ("abcd efgh ijkl mnop"); the spaces are not part of the password.
+    const pass = host === 'smtp.gmail.com' ? cfg(EMAIL_API_KEY).replace(/\s+/g, '') : cfg(EMAIL_API_KEY);
+    if (!user || !pass) return { status: 'skipped', error: 'SMTP_USER or the EMAIL_API_KEY password is not configured' };
+    return smtpSend(msg, { host, port: Number(cfg(SMTP_PORT)) || 465, user, pass, from: smtpFrom(cfg(EMAIL_FROM), user) });
+  },
+};
+
 // Development provider: records the message but never claims it was delivered.
 const logOnly: MessageProvider = {
   channel: 'email',
   async send(msg) {
-    logger.info('[email:log] not sent (EMAIL_PROVIDER=log)', { to: msg.to, subject: msg.subject });
+    logger.info('[email:log] not sent (EMAIL_PROVIDER=log)', { to: msg.to, subject: msg.subject, attachments: msg.attachments?.map((a) => a.filename) });
     return { status: 'skipped', error: 'EMAIL_PROVIDER=log (development): message recorded, not sent' };
   },
 };
 
 function provider(): MessageProvider {
-  return cfg(EMAIL_PROVIDER) === 'resend' ? resend : logOnly;
+  const p = cfg(EMAIL_PROVIDER);
+  return p === 'resend' ? resend : p === 'smtp' ? smtp : logOnly;
 }
 
 export async function sendMessage(msg: OutboundMessage): Promise<ProviderResult> {
@@ -82,6 +132,7 @@ export async function sendMessage(msg: OutboundMessage): Promise<ProviderResult>
     result = { status: 'failed', error: (e as Error).message };
   }
   await ref.update({ status: result.status, providerMessageId: result.providerMessageId ?? null, error: result.error ?? null, updatedAt: Date.now() });
+  if (result.status !== 'skipped') logger.info(`email ${result.status}: ${msg.template}`, { orderId: msg.orderId ?? null, ...(result.error ? { error: result.error } : {}) });
   return result;
 }
 
@@ -91,6 +142,7 @@ function base(msg: OutboundMessage) {
     to: msg.to,
     subject: msg.subject,
     template: msg.template,
+    ...(msg.attachments?.length ? { attachments: msg.attachments.map((a) => a.filename) } : {}),
     userId: msg.userId ?? null,
     orderId: msg.orderId ?? null,
     createdAt: Date.now(),

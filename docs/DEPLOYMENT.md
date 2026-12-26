@@ -26,7 +26,7 @@ Before every deploy, run the local checks (they need no credentials; see [TESTIN
 ```bash
 npm run install:all
 npm run typecheck
-npm test                            # 80 server, rules and integration tests on the emulators
+npm test                            # 103 server, rules and integration tests on the emulators
 # with `npm run emulators:fresh`, `npm run seed`, `npm run mocks` and `npm run dev` running:
 npm run e2e && npm run e2e:auth && npm run e2e:shipping && npm run e2e:admin && npm run e2e:extras && npm run e2e:journey && npm run e2e:defects
 npm run audit:site                  # broken links/images, sideways scrolling, errors, SEO tags, accessibility
@@ -51,7 +51,7 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json node backend/script
 3. Sign out and back in, then open `/admin`. Further admins are added from **Admin → Content, SEO & team** (owner only).
 
 ## 5. Catalogue
-- **Recommended:** add real products in **Admin → Products** (images upload to Storage).
+- **Recommended:** add real products in **Admin → Products** (images upload to Storage). To keep a demo product (it uses the DATES photos), enter its real price, sizes and stock, then press **Mark as a real product** on its page: the "Demo listing" note goes and the purge below keeps it.
 - To preview with the demo catalogue on a staging project:
   `GOOGLE_APPLICATION_CREDENTIALS=… node backend/scripts/seed.mjs --project <id> --allow-production`. Every demo document is flagged `isDemo: true`. Remove them before launch with `node backend/scripts/seed.mjs --purge-demo --project <id> --allow-production`.
 - Review **Admin → Store settings**: shipping fees, COD limit and fee, return window, support email and phone, announcement, and SEO defaults.
@@ -67,6 +67,8 @@ Firebase console → Hosting → Add custom domain → follow the DNS steps. The
 - submit `https://<domain>/sitemap.xml` in Google Search Console.
 
 ## 8. Go live
+The whole list, in order, with what can be done before Blaze: [GO_LIVE_CHECKLIST.md](GO_LIVE_CHECKLIST.md).
+
 1. Run the full [TESTING.md](TESTING.md) checklist with **Razorpay test keys** on the deployed site.
 2. Complete Razorpay KYC and activate live mode. Replace `RAZORPAY_KEY_ID` (param) and `RAZORPAY_KEY_SECRET` (secret), and add a **live** webhook with its own secret.
 3. Place a real low-value order with live keys, then refund it from the admin panel.
