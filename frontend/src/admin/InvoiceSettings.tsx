@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import {
-  GST_STATE_CODES, HSN_HEADINGS, INDIAN_STATES, PAN_RE, gstinValid, invoiceSettingsMissing, suggestedHsn, type InvoiceSettings,
+  GST_STATE_CODES, HSN_HEADINGS, INDIAN_STATES, PAN_RE, gstinValid, invoiceSettingsMissing, parseBusinessDetails, stateForGstin, suggestedHsn,
+  type InvoiceSettings, type PastedBusinessDetails,
 } from '@shared';
 import { callable, db, errorMessage } from '@/lib/firebase';
 import { useAuth } from '@/context/Auth';
@@ -10,6 +11,10 @@ import { formatDate } from '@/lib/util';
 import { Field, Panel, btn, btnGhost, inputCls, toPaise, toRupees } from './ui';
 
 type Cat = { id: string; name: string; gender: string; parentId: string | null; order: number };
+const PASTED_LABELS: Record<keyof PastedBusinessDetails, string> = {
+  legalName: 'legal name', tradeName: 'trade name', address: 'address', state: 'state', pan: 'PAN', gstin: 'GSTIN',
+  signatory: 'signatory', supportEmail: 'email', supportPhone: 'phone', invoicePrefix: 'invoice prefix',
+};
 const GENDER_GROUPS = [['men', 'Men'], ['women', 'Women'], ['kids', 'Kids']] as const;
 
 type Loaded = { settings: InvoiceSettings; missing: string[] };
@@ -21,6 +26,8 @@ const saveSettings = callable<Omit<InvoiceSettings, 'stateCode' | 'updatedAt' | 
  * Stored in adminConfig/invoice (admins can read it, customers cannot); only the store owner can change it, through
  * the adminSaveInvoiceSettings function, which validates PAN and GSTIN (check digit, PAN inside the GSTIN, state code).
  * No value is filled in for the owner: invoices are only issued once every required detail is entered and confirmed.
+ * "Paste details" fills the form from a "Label: value" list or the text of the GST certificate (parseBusinessDetails);
+ * a valid GSTIN also fills an empty PAN and state, since both are part of it.
  */
 export function InvoiceSettingsPanel() {
   const toast = useToast();
@@ -30,9 +37,11 @@ export function InvoiceSettingsPanel() {
   const [cats, setCats] = useState<Cat[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [paste, setPaste] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
 
   useEffect(() => {
-    getSettings().then((r) => { setV(r.settings); setThreshold(toRupees(r.settings.gst.threshold)); }, (e) => setError(errorMessage(e)));
+    getSettings().then((r) => { setV(r.settings); setThreshold(toRupees(r.settings.gst.threshold)); setPasteOpen(!r.settings.legalName.trim()); }, (e) => setError(errorMessage(e)));
     getDocs(collection(db, 'categories')).then((q) => setCats(q.docs.map((d) => {
       const c = d.data();
       return { id: d.id, name: String(c.name ?? d.id), gender: String(c.gender ?? ''), parentId: (c.parentId as string | null) ?? null, order: Number(c.order ?? 0) };
@@ -53,16 +62,35 @@ export function InvoiceSettingsPanel() {
     ...GENDER_GROUPS.map(([g, label]) => ({ label, items: subcats.filter((c) => c.gender === g) })),
     { label: 'Other', items: subcats.filter((c) => !GENDER_GROUPS.some(([g]) => g === c.gender)) },
   ].filter((g) => g.items.length > 0);
-  const fillSuggested = () => {
-    const h = { ...v.hsnByCategory };
+  const withSuggestedHsn = (current: Record<string, string>) => {
+    const h = { ...current };
     let n = 0;
     for (const c of subcats) {
       const sug = suggestedHsn(c.id);
       if (sug && !h[c.id]) { h[c.id] = sug.code; n += 1; }
     }
+    return { h, n };
+  };
+  const fillSuggested = () => {
+    const { h, n } = withSuggestedHsn(v.hsnByCategory);
     if (!n) return toast('Every category already has an HSN code.');
     set('hsnByCategory', h);
     toast(`Filled ${n} HSN code${n === 1 ? '' : 's'}. Check them, then save.`);
+  };
+  const applyPaste = () => {
+    const found = parseBusinessDetails(paste);
+    const keys = (Object.keys(PASTED_LABELS) as (keyof PastedBusinessDetails)[]).filter((k) => found[k] !== undefined); // in form order
+    if (!keys.length) return toast('No details found. Paste lines such as "Legal name: …" and "GSTIN: …", or the text of the GST certificate.', 'error');
+    const { h, n } = withSuggestedHsn(v.hsnByCategory);
+    setV({ ...v, ...found, hsnByCategory: h, confirmed: false });
+    setPaste('');
+    setPasteOpen(false);
+    toast(`Filled ${keys.map((k) => PASTED_LABELS[k]).join(', ')}${n ? ` and ${n} HSN code${n === 1 ? '' : 's'}` : ''}. Check them, tick the confirmation, then save.`);
+  };
+  const setGstin = (raw: string) => {
+    const g = raw.toUpperCase().replace(/\s/g, '');
+    const ok = gstinValid(g);
+    setV({ ...v, gstin: g, confirmed: false, ...(ok && !v.pan ? { pan: g.slice(2, 12) } : {}), ...(ok && !v.state ? { state: stateForGstin(g) } : {}) });
   };
   const setHsn = (id: string, raw: string) => {
     const h = { ...v.hsnByCategory };
@@ -102,6 +130,16 @@ export function InvoiceSettingsPanel() {
         </div>
         {ro && <p className="text-smoke">Only the store owner can change these details.</p>}
 
+        {!ro && (
+          <details className="rounded-lg border border-line bg-paper px-4 py-3" open={pasteOpen} onToggle={(e) => setPasteOpen(e.currentTarget.open)}>
+            <summary className="cursor-pointer font-medium">Paste details</summary>
+            <p className="mt-2 text-[13px] text-smoke">Paste a list with one detail per line (for example <span className="whitespace-nowrap">&quot;Legal name: …&quot;</span>, <span className="whitespace-nowrap">&quot;GSTIN: …&quot;</span>), or the text copied from your GST registration certificate. The form below is filled in, and empty HSN codes get the suggested ones. Nothing is saved until you check the form, tick the confirmation and save.</p>
+            <textarea aria-label="Paste details" rows={5} className="field mt-3 min-h-[120px] py-2 text-[14px]" value={paste} onChange={(e) => setPaste(e.target.value)}
+              placeholder={'Legal name: …\nTrade name: …\nRegistered address: …\nGSTIN: …'} spellCheck={false} />
+            <button type="button" className={`${btnGhost} mt-3`} disabled={!paste.trim()} onClick={applyPaste}>Fill the form</button>
+          </details>
+        )}
+
         <fieldset disabled={ro} className="grid gap-4 md:grid-cols-2">
           <Field label="Legal name (as on the GST certificate)" hint="For a proprietorship this is the proprietor's own name; the shop name goes under trade name.">
             <input className={inputCls} value={v.legalName} onChange={(e) => set('legalName', e.target.value)} autoComplete="off" />
@@ -121,8 +159,8 @@ export function InvoiceSettingsPanel() {
           <Field label="PAN" hint={panBad ? 'PAN is 10 characters: 5 letters, 4 digits, 1 letter.' : undefined}>
             <input className={inputCls} value={v.pan} maxLength={10} onChange={(e) => set('pan', e.target.value.toUpperCase().trim())} aria-invalid={panBad} autoComplete="off" spellCheck={false} />
           </Field>
-          <Field label="GSTIN" hint={gstBad ? 'This GSTIN is not valid: check each character.' : 'Checked for typing mistakes (check digit, PAN and state code).'}>
-            <input className={inputCls} value={v.gstin} maxLength={15} onChange={(e) => set('gstin', e.target.value.toUpperCase().trim())} aria-invalid={gstBad} autoComplete="off" spellCheck={false} />
+          <Field label="GSTIN" hint={gstBad ? 'This GSTIN is not valid: check each character.' : 'Checked for typing mistakes (check digit, PAN and state code). A valid GSTIN fills in an empty PAN and state.'}>
+            <input className={inputCls} value={v.gstin} maxLength={15} onChange={(e) => setGstin(e.target.value)} aria-invalid={gstBad} autoComplete="off" spellCheck={false} />
           </Field>
           <Field label="Authorised signatory (optional)" hint="Printed under the signature line, e.g. Proprietor.">
             <input className={inputCls} value={v.signatory} onChange={(e) => set('signatory', e.target.value)} />

@@ -309,6 +309,31 @@ async function main() {
       if ((await getDoc(`orders/${pre.orderId}`)).invoice) throw new Error('an invoice was issued without business details');
     });
 
+    await step('pasting the GST certificate text fills the form; nothing is saved until Save', async () => {
+      await page.goto(`${BASE}/admin/settings`);
+      const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Invoice & business details' }) }).last();
+      await panel.getByText('Tax invoices are not being issued yet').waitFor();
+      await panel.getByLabel('Paste details').fill([
+        `Registration Number :${TEST_GSTIN}`, '1. Legal Name Test Proprietor', '2. Trade Name, if any Test Traders',
+        '3. Constitution of Business Proprietorship', '4. Address of Principal Place of', 'Business', '1 Test Street, Model Town,',
+        'Ludhiana, Punjab, 141001', '5. Date of Liability',
+      ].join('\n'));
+      await panel.getByRole('button', { name: 'Fill the form' }).click();
+      await page.getByText(/^Filled legal name, .*GSTIN and \d+ HSN codes?\. Check them, tick the confirmation, then save\.$/).first().waitFor();
+      expectEq(await panel.getByLabel('Legal name (as on the GST certificate)').inputValue(), 'Test Proprietor', 'pasted legal name');
+      expectEq(await panel.getByLabel('Trade name (optional)').inputValue(), 'Test Traders', 'pasted trade name');
+      expectEq(await panel.getByLabel('Registered address (principal place of business)').inputValue(), '1 Test Street, Model Town,\nLudhiana, Punjab, 141001', 'pasted address');
+      expectEq(await panel.getByLabel(/^State/).inputValue(), 'Punjab', 'state from the GSTIN');
+      expectEq(await panel.getByLabel('PAN', { exact: true }).inputValue(), 'ABCDE1234F', 'PAN from the GSTIN');
+      expectEq(await panel.getByLabel(/^GSTIN/).inputValue(), TEST_GSTIN, 'pasted GSTIN');
+      expectEq(await panel.getByLabel('HSN: Men · Jackets').inputValue(), '6201', 'suggested HSN filled with the paste');
+      if (await panel.getByLabel(/I have checked these details/).isChecked()) throw new Error('confirmation ticked by the paste');
+      await page.reload();
+      await panel.getByText('Tax invoices are not being issued yet').waitFor();
+      expectEq(await panel.getByLabel('Legal name (as on the GST certificate)').inputValue(), '', 'nothing saved by the paste');
+      if (await getDoc('adminConfig/invoice')) throw new Error('the paste saved the settings');
+    });
+
     await step('the owner enters the business details; a mistyped GSTIN is caught', async () => {
       await page.goto(`${BASE}/admin/settings`);
       const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Invoice & business details' }) }).last();

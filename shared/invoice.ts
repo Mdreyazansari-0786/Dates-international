@@ -95,6 +95,90 @@ export function invoiceSettingsMissing(settings: InvoiceSettings | null | undefi
   return m;
 }
 
+// ---------------------------------------------------------------- pasting the business details
+// Admin → Settings → Invoice & business details has a "Paste details" box, so the owner can fill the form in one go
+// from a "Label: value" list or from text copied out of the GST registration certificate (Form GST REG-06). Nothing
+// is saved by this: the owner checks the filled form, ticks the confirmation and saves it as usual.
+
+const STATE_BY_CODE: Record<string, string> = Object.fromEntries(Object.entries(GST_STATE_CODES).map(([s, c]) => [c, s]));
+/** The state a valid GSTIN is registered in (its first two digits), or ''. */
+export const stateForGstin = (g: string) => (gstinValid(g) ? STATE_BY_CODE[g.slice(0, 2)] ?? '' : '');
+
+export type PastedBusinessDetails = Partial<Pick<InvoiceSettings,
+  'legalName' | 'tradeName' | 'address' | 'state' | 'pan' | 'gstin' | 'signatory' | 'supportEmail' | 'supportPhone' | 'invoicePrefix'>>;
+type PasteField = keyof PastedBusinessDetails;
+
+const OPT_NOTE = String.raw`(?:\s*\([^)]*\))?`; // "(optional)", "(as on the GST certificate)"
+const PASTE_LABELS: [PasteField, RegExp][] = ([
+  ['legalName', String.raw`legal\s+name`],
+  ['tradeName', String.raw`trade\s+name(?:\s*,?\s*if\s+any)?`],
+  ['address', String.raw`(?:registered\s+address|address\s+of\s+(?:the\s+)?principal\s+place\s+of(?:\s+business)?|principal\s+place\s+of\s+business|business\s+address|address)`],
+  ['state', String.raw`state(?!\s+code)`],
+  ['pan', String.raw`pan(?:\s+(?:no\.?|number))?`],
+  ['gstin', String.raw`(?:gstin(?:\s+(?:no\.?|number))?|gst\s*(?:no\.?|number)|registration\s+number)`],
+  ['signatory', String.raw`(?:authori[sz]ed\s+)?signatory`],
+  ['supportEmail', String.raw`(?:contact\s+)?e-?mail(?:\s+(?:id|address))?(?:\s+on\s+invoices)?`],
+  ['supportPhone', String.raw`(?:contact\s+)?(?:phone|mobile|mob\.?|telephone|tel\.?)(?:\s+(?:no\.?|number))?(?:\s+on\s+invoices)?`],
+  ['invoicePrefix', String.raw`invoice\s+(?:number\s+)?prefix`],
+] as [PasteField, string][]).map(([f, re]) => [f, new RegExp(`^${re}${OPT_NOTE}(?=\\s|:|-|–|=|$)`, 'i')]);
+/** Certificate lines that end an address running over several lines. */
+const PASTE_STOP = /^(?:constitution|date\s+of|type\s+of|annexure|details\s+of|particulars|signature|designation|jurisdictional|note\b|total\s+number)/i;
+const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const GSTIN_ANYWHERE = /\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g;
+
+/**
+ * Reads the seller's details out of pasted text. Returns only what it found; PAN and state are worked out from a
+ * valid GSTIN when the text does not give them.
+ */
+export function parseBusinessDetails(text: string): PastedBusinessDetails {
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\u00a0/g, ' ').trim().replace(/^\d{1,2}\s*[.)]\s*/, ''));
+  const labelOf = (l: string) => {
+    for (const [f, re] of PASTE_LABELS) { const m = re.exec(l); if (m) return { f, label: m[0] }; }
+    return null;
+  };
+  const clean = (v: string) => v.replace(/^\s*[:\-–=]\s*/, '').replace(/\s{2,}/g, ' ').trim();
+  const out: PastedBusinessDetails = {};
+  for (let i = 0; i < lines.length; i += 1) {
+    const hit = labelOf(lines[i]);
+    if (!hit || out[hit.f] !== undefined) continue;
+    let value = clean(lines[i].slice(hit.label.length));
+    if (hit.f === 'address') {
+      // the certificate wraps its label ("Address of Principal Place of" / "Business") and the address itself
+      const wrappedLabel = /of$/i.test(hit.label);
+      for (let j = i + 1; j < lines.length; j += 1) {
+        let next = lines[j];
+        if (wrappedLabel && j === i + 1) next = next.replace(/^business\b\s*/i, '');
+        if (!next) { if (value) break; continue; }
+        if (labelOf(next) || PASTE_STOP.test(next) || /^\d{1,2}\s*[.)]\s/.test(lines[j])) break;
+        value = value ? `${value}${/,$/.test(value) ? '\n' : ' '}${clean(next)}` : clean(next);
+      }
+    } else if (!value) {
+      const next = lines.slice(i + 1).find((l) => l);
+      if (next && !labelOf(next) && !PASTE_STOP.test(next)) value = clean(next);
+    }
+    if (!value) continue;
+    if (hit.f === 'gstin') { const g = value.toUpperCase().replace(/\s/g, ''); if (gstinValid(g)) out.gstin = g; continue; }
+    if (hit.f === 'pan') { const p = value.toUpperCase().replace(/\s/g, ''); if (PAN_RE.test(p)) out.pan = p; continue; }
+    if (hit.f === 'state') {
+      const name = Object.keys(GST_STATE_CODES).sort((a, b) => b.length - a.length).find((s) => value.toLowerCase().includes(s.toLowerCase()));
+      if (name) out.state = name;
+      continue;
+    }
+    if (hit.f === 'supportEmail') { const m = EMAIL_RE.exec(value); if (m) out.supportEmail = m[0]; continue; }
+    if (hit.f === 'supportPhone') { if (value.replace(/\D/g, '').length >= 10) out.supportPhone = value; continue; }
+    if (hit.f === 'invoicePrefix') { const p = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (p) out.invoicePrefix = p; continue; }
+    out[hit.f] = value;
+  }
+  if (!out.gstin) out.gstin = (text.toUpperCase().match(GSTIN_ANYWHERE) ?? []).find(gstinValid);
+  if (!out.gstin) delete out.gstin;
+  if (out.gstin) {
+    if (!out.pan) out.pan = out.gstin.slice(2, 12);
+    if (!out.state) out.state = stateForGstin(out.gstin);
+  }
+  if (!out.supportEmail) { const m = EMAIL_RE.exec(text); if (m) out.supportEmail = m[0]; }
+  return out;
+}
+
 // ---------------------------------------------------------------- suggested HSN codes
 // Suggestions only: Admin → Settings → Invoice & business details offers to fill them in, and the owner saves them
 // (they can change any of them). 4-digit headings, which GST requires on invoices for a turnover up to ₹5 crore.

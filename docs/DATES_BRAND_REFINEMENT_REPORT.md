@@ -254,6 +254,8 @@ The owner has shared the GST registration certificate (Form GST REG-06: a regula
 4. **GST rates.** 5% / 18% with the ₹2,500 limit are the defaults. Please confirm them with your accountant.
 5. **Contact email and phone for invoices.** Use the ones you want customers to see.
 
+**Paste details.** So the owner does not have to type each field, the panel has a **Paste details** box. It takes either a list with one detail per line ("Legal name: …", "GSTIN: …", "Contact phone: …") or the text copied out of the GST registration certificate. **Fill the form** fills the legal name, trade name, address, GSTIN, signatory, email, phone and prefix that it finds. It works out PAN and state from the GSTIN and gives empty categories the suggested HSN codes. Nothing is saved: the owner checks the form, ticks the confirmation and saves. A valid GSTIN typed by hand also fills an empty PAN and state. The parser is `parseBusinessDetails` in `shared/invoice.ts`. It is tested with a list and with the certificate's text in three layouts, using made-up details. An order placed before the details were saved gets its numbered invoice the first time it is opened after saving.
+
 ### 7a. Update: a more detailed invoice layout
 
 The invoice now follows the usual GST layout:

@@ -5,7 +5,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { doc, getDoc } from 'firebase/firestore';
 import { newClient, cleanup, makeProduct, address, key, orderDoc, adb, simulatePay } from './helpers';
 import {
-  allocate, amountInWords, buildInvoice, financialYear, gstinCheckDigit, gstinValid, invoiceSettingsMissing, stateCodeFor, suggestedHsn,
+  allocate, amountInWords, buildInvoice, financialYear, gstinCheckDigit, gstinValid, invoiceSettingsMissing, parseBusinessDetails, stateCodeFor, stateForGstin, suggestedHsn,
   DEFAULT_INVOICE_SETTINGS, type InvoiceSettings,
 } from '../../../../shared/invoice';
 import type { Order } from '../../../../shared/types';
@@ -115,6 +115,34 @@ describe('invoice maths (shared/invoice.ts)', () => {
     expect(suggestedHsn('women-caps')?.code).toBe('6505');
     expect(suggestedHsn('men')).toBeNull();
     expect(suggestedHsn('women-sarees')).toBeNull();
+  });
+
+  it('reads pasted business details: a labelled list, or the text of the GST certificate', () => {
+    const g = gstinFor('03');
+    expect(parseBusinessDetails([
+      'Legal name (as on the GST certificate): Test Proprietor', 'Trade name: Test Traders',
+      'Registered address: 1 Test Street, Ludhiana, Punjab 141001', 'State: Punjab (code 03)', `PAN: ${PAN}`, `GSTIN: ${g}`,
+      'Authorised signatory: Test Proprietor (Proprietor)', 'Contact email: owner@test.dates', 'Contact phone: +91 90000 00000', 'Invoice prefix: tt',
+    ].join('\n'))).toEqual({
+      legalName: 'Test Proprietor', tradeName: 'Test Traders', address: '1 Test Street, Ludhiana, Punjab 141001', state: 'Punjab', pan: PAN,
+      gstin: g, signatory: 'Test Proprietor (Proprietor)', supportEmail: 'owner@test.dates', supportPhone: '+91 90000 00000', invoicePrefix: 'TT',
+    });
+    // Form GST REG-06 as copied out of the PDF: numbered items, a label that wraps, an address over two lines
+    const cert = [
+      'Form GST REG-06', `Registration Number :${g}`, '1. Legal Name Test Proprietor', '2. Trade Name, if any Test Traders',
+      '3. Constitution of Business Proprietorship', '4. Address of Principal Place of', 'Business', '1 Test Street, Model Town, New',
+      'Colony, Ludhiana, Punjab, 141001', '5. Date of Liability', '6. Date of Validity From 01/04/2020 To Not Applicable',
+    ].join('\n');
+    expect(parseBusinessDetails(cert)).toEqual({
+      gstin: g, legalName: 'Test Proprietor', tradeName: 'Test Traders', address: '1 Test Street, Model Town, New Colony, Ludhiana, Punjab, 141001',
+      pan: PAN, state: 'Punjab', // both worked out from the GSTIN
+    });
+    // the same certificate laid out in columns
+    expect(parseBusinessDetails('1.     Legal Name                    Test Proprietor\n4.     Address of Principal Place of      1 Test Street, New\n       Business                      Colony, Ludhiana, Punjab, 141001\n\n5. Date of Liability').address)
+      .toBe('1 Test Street, New Colony, Ludhiana, Punjab, 141001');
+    expect(parseBusinessDetails('GSTIN: 03ABCDE1234F1ZX')).toEqual({}); // wrong check digit: ignored
+    expect(parseBusinessDetails('hello')).toEqual({});
+    expect(stateForGstin(gstinFor('27'))).toBe('Maharashtra');
   });
 
   it('refuses to produce an invoice that does not reconcile', () => {
