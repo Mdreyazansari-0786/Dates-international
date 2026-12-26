@@ -14,7 +14,7 @@ An honest list of gaps and trade-offs.
 - Product images are processed by the browser upload only. There is no automatic resizing or WebP conversion in Storage (add the Firebase "Resize Images" extension).
 
 ## Commerce and compliance
-- **GST invoice**: the printable invoice shows totals inclusive of GST but no GSTIN or HSN-wise tax breakup until business details are provided.
+- **GST invoice**: until the owner enters and confirms the business details in Admin → Settings, customers see an order summary (no GSTIN, no tax breakup). HSN codes are set per category (suggested 4-digit headings, which GST allows on invoices for a turnover up to ₹5 crore); a category holds one code, so a garment that needs a different heading (for example a real-leather jacket, 4203) needs its own category. The owner should confirm the codes and the rates (5 % up to ₹2,500 per piece, 18 % above) with their CA.
 - Legal pages (privacy, terms, returns) are drafts and need review by the business.
 - Prices are INR only; shipping is India only.
 - Stock is reserved at order creation. Unpaid online orders hold stock for up to 30 minutes before the expiry job releases it.

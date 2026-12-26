@@ -95,6 +95,47 @@ export function invoiceSettingsMissing(settings: InvoiceSettings | null | undefi
   return m;
 }
 
+// ---------------------------------------------------------------- suggested HSN codes
+// Suggestions only: Admin → Settings → Invoice & business details offers to fill them in, and the owner saves them
+// (they can change any of them). 4-digit headings, which GST requires on invoices for a turnover up to ₹5 crore.
+// Garments that cannot be told apart as men's or women's (unisex kids' wear) go under the women's or girls' heading
+// (Note 9 to Chapters 61 and 62 of the customs tariff). Leather garments belong under 4203 and blazers under 6203 /
+// 6204; put those in their own category if the store sells them. The owner should confirm the codes with their CA.
+
+/** HSN headings used by the suggestions, with what each covers. */
+export const HSN_HEADINGS: Record<string, string> = {
+  '6109': 'T-shirts, knitted',
+  '6110': 'Hoodies, sweatshirts, sweaters and cardigans, knitted',
+  '6201': "Men's or boys' coats, jackets and windcheaters",
+  '6202': "Women's or girls' coats, jackets and windcheaters",
+  '6203': "Men's or boys' trousers and jeans",
+  '6204': "Women's or girls' trousers, jeans and co-ord sets",
+  '6205': "Men's or boys' shirts",
+  '6206': "Women's or girls' shirts and blouses",
+  '6505': 'Caps and hats',
+};
+
+type ByGender = { men: string; women: string; kids: string };
+const same = (code: string): ByGender => ({ men: code, women: code, kids: code });
+const outer: ByGender = { men: '6201', women: '6202', kids: '6202' };
+const bottoms: ByGender = { men: '6203', women: '6204', kids: '6204' };
+const SUGGESTED_BY_TYPE: Record<string, ByGender> = {
+  jackets: outer, coats: outer, windcheaters: outer, parkas: outer, puffers: outer,
+  hoodies: same('6110'), sweatshirts: same('6110'), knitwear: same('6110'), sweaters: same('6110'), cardigans: same('6110'),
+  't-shirts': same('6109'), shirts: { men: '6205', women: '6206', kids: '6206' },
+  jeans: bottoms, pants: bottoms, trousers: bottoms, capri: bottoms, 'cord-sets': bottoms,
+  caps: same('6505'),
+};
+
+/** Suggested HSN heading for a category id such as "men-jackets" (gender-type), or null when there is none. */
+export function suggestedHsn(categoryId: string): { code: string; covers: string } | null {
+  const m = /^(men|women|kids)-(.+)$/.exec(categoryId);
+  const byGender = m ? SUGGESTED_BY_TYPE[m[2]] : undefined;
+  if (!m || !byGender) return null;
+  const code = byGender[m[1] as keyof ByGender];
+  return { code, covers: HSN_HEADINGS[code] };
+}
+
 export interface InvoiceLine {
   description: string;
   sku: string;

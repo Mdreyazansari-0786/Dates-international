@@ -244,15 +244,40 @@ The coin is cropped edge to edge with a transparent background, like the old bad
   - customers see an **Order summary**, with the GST columns and the seller's tax details marked "Pending";
   - admins see a **Draft** that lists what is missing.
 
-## 7. Business details still required
+## 7. Business details
 
-The owner shared the registration details in chat. They are **not** committed to this public repository; enter them once in Admin → Settings → Invoice & business details. Before ticking the confirmation, please check these points against the GST registration certificate:
+The owner has shared the GST registration certificate (Form GST REG-06: a regular registration for a proprietorship, with the legal name and the trade name "DATES INTERNATIONAL"). The details are **not** committed to this public repository: the owner enters them once in Admin → Settings → Invoice & business details, which keeps them in Firestore (adminConfig/invoice, readable by admins only). Then:
 
-1. **Legal name.** The PAN's fourth letter shows a proprietorship. For a proprietorship, the GST "legal name" is the proprietor's own name, and "DATES INTERNATIONAL" is the trade name. Please enter the legal name exactly as printed on the certificate. It was not provided.
-2. **Authorised signatory.** The name or designation to print (e.g. "Proprietor"). Optional.
-3. **HSN codes.** Optional, but recommended. Please confirm them with your accountant.
+1. **Legal name / trade name.** For a proprietorship the legal name is the proprietor's own name, exactly as on the certificate; "DATES INTERNATIONAL" goes under trade name. The invoice prints the trade name first, with "Legal name: …" under it, and is signed "For DATES INTERNATIONAL".
+2. **Authorised signatory.** For example the proprietor's name with "(Proprietor)". Optional.
+3. **HSN codes.** **Fill suggested HSN codes** fills every empty category with a 4-digit heading (enough for a turnover up to ₹5 crore). The headings are 6201 for men's jackets, coats and windcheaters, and 6202 for women's and unisex kids' ones. Hoodies, sweatshirts and knitwear are 6110, T-shirts 6109, trousers and jeans 6203 / 6204, shirts 6205 / 6206 and caps 6505. Please confirm them with your accountant.
 4. **GST rates.** 5% / 18% with the ₹2,500 limit are the defaults. Please confirm them with your accountant.
 5. **Contact email and phone for invoices.** Use the ones you want customers to see.
+
+### 7a. Update: a more detailed invoice layout
+
+The invoice now follows the usual GST layout:
+
+- "Tax Invoice · Original for recipient";
+- an invoice-details strip (invoice no., invoice date, order no., order date, place of supply with state code, reverse charge);
+- Sold by with the trade name and legal name, GSTIN, PAN and state code;
+- state codes for bill-to and ship-to;
+- quantities in PCS;
+- an **HSN-wise tax summary**: shipping and the COD fee are counted with the goods, as part of the same supply;
+- total GST in the totals box;
+- terms (prices include GST, reverse charge No, B2C supply, computer-generated, E. & O.E.) and "For <trade name>" above the signatory.
+
+It still calculates no tax in the browser: it shows what the server stored when the invoice was issued. An ordinary order prints on one A4 page. Checked with the certificate's details in the emulator, through the real admin form, for an order within Punjab (CGST + SGST) and one to Maharashtra (IGST), at 390, 768 and 1280 px and as a PDF.
+
+Tests for this update:
+
+| Check | Result |
+| --- | --- |
+| `npm test` (backend integration, incl. a new test of the suggested HSN codes) | 96 passed |
+| e2e:admin (now presses Fill suggested HSN codes, checks the saved codes, the line's HSN and the new invoice sections) | 31 passed |
+| e2e:auth, e2e, e2e:journey, e2e:orders, e2e:shipping, e2e:extras | 10, 13, 13, 23, 6, 12 passed |
+| e2e:defects | 22 passed, 0 failed |
+| audit:site | 87 pages, no issues |
 
 ## 8. Admin
 

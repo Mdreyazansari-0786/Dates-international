@@ -5,7 +5,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { doc, getDoc } from 'firebase/firestore';
 import { newClient, cleanup, makeProduct, address, key, orderDoc, adb, simulatePay } from './helpers';
 import {
-  allocate, amountInWords, buildInvoice, financialYear, gstinCheckDigit, gstinValid, invoiceSettingsMissing, stateCodeFor,
+  allocate, amountInWords, buildInvoice, financialYear, gstinCheckDigit, gstinValid, invoiceSettingsMissing, stateCodeFor, suggestedHsn,
   DEFAULT_INVOICE_SETTINGS, type InvoiceSettings,
 } from '../../../../shared/invoice';
 import type { Order } from '../../../../shared/types';
@@ -98,6 +98,23 @@ describe('invoice maths (shared/invoice.ts)', () => {
     expect(inv.lines[1].discount).toBe(50000);
     expect(inv.totals.cgst + inv.totals.sgst).toBe(0);
     expect(inv.totals.total).toBe(o.pricing.total);
+  });
+
+  it('suggests HSN headings by product type and gender (unisex kids wear under the girls heading)', () => {
+    expect(suggestedHsn('men-jackets')?.code).toBe('6201');
+    expect(suggestedHsn('men-windcheaters')?.code).toBe('6201');
+    expect(suggestedHsn('women-coats')?.code).toBe('6202');
+    expect(suggestedHsn('kids-jackets')?.code).toBe('6202');
+    expect(suggestedHsn('women-hoodies')?.code).toBe('6110');
+    expect(suggestedHsn('kids-sweatshirts')?.code).toBe('6110');
+    expect(suggestedHsn('men-knitwear')?.code).toBe('6110');
+    expect(suggestedHsn('men-t-shirts')?.code).toBe('6109');
+    expect(suggestedHsn('men-jeans')?.code).toBe('6203');
+    expect(suggestedHsn('women-cord-sets')?.code).toBe('6204');
+    expect(suggestedHsn('men-shirts')?.code).toBe('6205');
+    expect(suggestedHsn('women-caps')?.code).toBe('6505');
+    expect(suggestedHsn('men')).toBeNull();
+    expect(suggestedHsn('women-sarees')).toBeNull();
   });
 
   it('refuses to produce an invoice that does not reconcile', () => {

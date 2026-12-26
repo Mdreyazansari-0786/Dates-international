@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import {
-  GST_STATE_CODES, INDIAN_STATES, PAN_RE, gstinValid, invoiceSettingsMissing, type InvoiceSettings,
+  GST_STATE_CODES, HSN_HEADINGS, INDIAN_STATES, PAN_RE, gstinValid, invoiceSettingsMissing, suggestedHsn, type InvoiceSettings,
 } from '@shared';
 import { callable, db, errorMessage } from '@/lib/firebase';
 import { useAuth } from '@/context/Auth';
 import { useToast } from '@/context/Toast';
 import { formatDate } from '@/lib/util';
-import { Field, Panel, btn, inputCls, toPaise, toRupees } from './ui';
+import { Field, Panel, btn, btnGhost, inputCls, toPaise, toRupees } from './ui';
+
+type Cat = { id: string; name: string; gender: string; parentId: string | null; order: number };
+const GENDER_GROUPS = [['men', 'Men'], ['women', 'Women'], ['kids', 'Kids']] as const;
 
 type Loaded = { settings: InvoiceSettings; missing: string[] };
 const getSettings = callable<void, Loaded>('adminGetInvoiceSettings');
@@ -24,13 +27,16 @@ export function InvoiceSettingsPanel() {
   const { isOwner } = useAuth();
   const [v, setV] = useState<InvoiceSettings | null>(null);
   const [threshold, setThreshold] = useState('');
-  const [cats, setCats] = useState<{ id: string; name: string }[]>([]);
+  const [cats, setCats] = useState<Cat[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     getSettings().then((r) => { setV(r.settings); setThreshold(toRupees(r.settings.gst.threshold)); }, (e) => setError(errorMessage(e)));
-    getDocs(collection(db, 'categories')).then((q) => setCats(q.docs.map((d) => ({ id: d.id, name: String(d.data().name ?? d.id) })).sort((a, b) => a.name.localeCompare(b.name))), () => setCats([]));
+    getDocs(collection(db, 'categories')).then((q) => setCats(q.docs.map((d) => {
+      const c = d.data();
+      return { id: d.id, name: String(c.name ?? d.id), gender: String(c.gender ?? ''), parentId: (c.parentId as string | null) ?? null, order: Number(c.order ?? 0) };
+    }).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))), () => setCats([]));
   }, []);
 
   if (error) return <Panel title="Invoice & business details"><p className="text-[14px] text-sale">{error}</p></Panel>;
@@ -41,6 +47,36 @@ export function InvoiceSettingsPanel() {
   const code = v.state ? GST_STATE_CODES[v.state] ?? '' : '';
   const missing = invoiceSettingsMissing({ ...v, stateCode: code, gst: { ...v.gst, threshold: toPaise(threshold || '0') } });
   const panBad = v.pan !== '' && !PAN_RE.test(v.pan);
+  // products always sit in a sub-category (e.g. men-jackets), so those are the ones that need an HSN code
+  const subcats = cats.filter((c) => c.parentId);
+  const groups = [
+    ...GENDER_GROUPS.map(([g, label]) => ({ label, items: subcats.filter((c) => c.gender === g) })),
+    { label: 'Other', items: subcats.filter((c) => !GENDER_GROUPS.some(([g]) => g === c.gender)) },
+  ].filter((g) => g.items.length > 0);
+  const fillSuggested = () => {
+    const h = { ...v.hsnByCategory };
+    let n = 0;
+    for (const c of subcats) {
+      const sug = suggestedHsn(c.id);
+      if (sug && !h[c.id]) { h[c.id] = sug.code; n += 1; }
+    }
+    if (!n) return toast('Every category already has an HSN code.');
+    set('hsnByCategory', h);
+    toast(`Filled ${n} HSN code${n === 1 ? '' : 's'}. Check them, then save.`);
+  };
+  const setHsn = (id: string, raw: string) => {
+    const h = { ...v.hsnByCategory };
+    const val = raw.replace(/\D/g, '').slice(0, 8);
+    if (val) h[id] = val; else delete h[id];
+    set('hsnByCategory', h);
+  };
+  const hsnHint = (id: string) => {
+    const cur = v.hsnByCategory[id] ?? '';
+    const sug = suggestedHsn(id);
+    if (cur && HSN_HEADINGS[cur]) return HSN_HEADINGS[cur] + (sug && sug.code !== cur ? ` · suggested ${sug.code}` : '');
+    if (sug) return `Suggested ${sug.code}: ${sug.covers}`;
+    return undefined;
+  };
   const gstBad = v.gstin !== '' && !gstinValid(v.gstin);
 
   const save = async () => {
@@ -108,13 +144,23 @@ export function InvoiceSettingsPanel() {
             <Field label="Higher rate (%)"><input inputMode="decimal" className={inputCls} value={v.gst.highRate} onChange={(e) => set('gst', { ...v.gst, highRate: Number(e.target.value) || 0 })} /></Field>
             <Field label="Default HSN code" hint="4, 6 or 8 digits. Used where a category has none."><input inputMode="numeric" className={inputCls} value={v.defaultHsn} onChange={(e) => set('defaultHsn', e.target.value.replace(/\D/g, ''))} /></Field>
           </div>
-          {cats.length > 0 && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {cats.map((c) => (
-                <Field key={c.id} label={`HSN: ${c.name}`}>
-                  <input inputMode="numeric" className={inputCls} value={v.hsnByCategory[c.id] ?? ''}
-                    onChange={(e) => { const h = { ...v.hsnByCategory }; const val = e.target.value.replace(/\D/g, ''); if (val) h[c.id] = val; else delete h[c.id]; set('hsnByCategory', h); }} />
-                </Field>
+          {groups.length > 0 && (
+            <div className="mt-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[13px] text-smoke">HSN code per category. Suggested codes are 4-digit headings (enough on invoices for a turnover up to ₹5 crore); unisex kids&apos; wear goes under the women&apos;s / girls&apos; heading.</p>
+                {!ro && <button type="button" className={`${btnGhost} shrink-0`} onClick={fillSuggested}>Fill suggested HSN codes</button>}
+              </div>
+              {groups.map((g) => (
+                <div key={g.label}>
+                  <p className="label mb-2">{g.label}</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {g.items.map((c) => (
+                      <Field key={c.id} label={`HSN: ${g.label === 'Other' ? '' : `${g.label} · `}${c.name}`} hint={hsnHint(c.id)}>
+                        <input inputMode="numeric" className={inputCls} value={v.hsnByCategory[c.id] ?? ''} onChange={(e) => setHsn(c.id, e.target.value)} />
+                      </Field>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           )}

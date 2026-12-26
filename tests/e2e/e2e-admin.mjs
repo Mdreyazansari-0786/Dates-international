@@ -323,6 +323,11 @@ async function main() {
       await panel.getByLabel(/^GSTIN/).fill(TEST_GSTIN);
       await panel.getByLabel('Authorised signatory (optional)').fill('Proprietor');
       await panel.getByLabel('Default HSN code').fill('6201');
+      await panel.getByRole('button', { name: 'Fill suggested HSN codes' }).click();
+      await page.getByText(/^Filled \d+ HSN codes?\. Check them, then save\.$/).first().waitFor();
+      expectEq(await panel.getByLabel('HSN: Men · Jackets').inputValue(), '6201', "men's jackets HSN");
+      expectEq(await panel.getByLabel('HSN: Women · Coats').inputValue(), '6202', "women's coats HSN");
+      expectEq(await panel.getByLabel('HSN: Kids · Hoodies').inputValue(), '6110', "kids' hoodies HSN");
       await panel.getByLabel(/I have checked these details/).check();
       await panel.getByRole('button', { name: 'Save invoice details' }).click();
       await toast('Saved. New invoices use these details.');
@@ -330,6 +335,7 @@ async function main() {
       const cfg = await getDoc('adminConfig/invoice');
       expectEq(cfg.stateCode, '03', 'state code');
       expectEq(cfg.confirmed, true, 'confirmed');
+      expectEq(cfg.hsnByCategory['men-jackets'], '6201', 'saved HSN for men-jackets');
     });
 
     await step('the tax invoice: numbered, seller and buyer details, IGST for another state, totals match the order, prints to PDF', async () => {
@@ -340,7 +346,11 @@ async function main() {
       expectEq(o.invoice.totals.total, o.pricing.total, 'invoice total');
       expectEq(o.invoice.interState, true, 'Maharashtra is inter-state');
       const inv = page.locator('article.invoice');
-      for (const t of [o.invoice.number, 'Test Proprietor', TEST_GSTIN, 'ABCDE1234F', 'Riya Kapoor', 'Maharashtra (27)', '6201', 'IGST', 'Authorised signatory', 'Proprietor'])
+      const cat = (await getDoc(`products/${created.productId}`)).categoryId;
+      const hsn = (await getDoc('adminConfig/invoice')).hsnByCategory[cat];
+      if (!/^\d{4}$/.test(hsn ?? '')) throw new Error(`no HSN saved for ${cat}`);
+      expectEq(o.invoice.lines[0].hsn, hsn, 'line HSN from its category');
+      for (const t of [o.invoice.number, 'Test Proprietor', 'Test Traders', TEST_GSTIN, 'ABCDE1234F', 'Riya Kapoor', 'Maharashtra (27)', hsn, 'IGST', 'HSN-wise tax summary', 'Original for recipient', 'Authorised signatory', 'Proprietor'])
         await inv.getByText(t).filter({ visible: true }).first().waitFor();
       await inv.getByText(/^Rupees .* Only$/).waitFor();
       const total = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: o.pricing.total % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(o.pricing.total / 100);

@@ -230,7 +230,17 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   .invoice > header, .invoice > section, .invoice > footer { padding: 10px 2px !important; }
   .invoice table { font-size: 9.5px; }
   .invoice th { letter-spacing: 0.02em !important; white-space: nowrap; }
-  .invoice td:nth-child(2) { min-width: 170px; }
+  .invoice .inv-lines td:nth-child(2) { min-width: 170px; }
+  .invoice .inv-hsn { font-size: 9.5px; }
+  /* compact enough that an ordinary order fits on one page */
+  .invoice { line-height: 1.42; }
+  .invoice > header img { width: 46px; height: 46px; }
+  .invoice > .inv-meta { padding: 0 !important; }
+  .invoice > .inv-meta > div { padding: 5px 8px; }
+  .invoice .inv-lines td, .invoice .inv-lines th { padding-top: 5px !important; padding-bottom: 5px !important; }
+  .invoice .inv-hsn td, .invoice .inv-hsn th { padding-top: 3px !important; padding-bottom: 3px !important; }
+  .invoice .inv-sign { height: 30px; margin: 6px 0; }
+  .invoice > .inv-thanks { padding: 6px 2px !important; }
 }
 
 /* ---------------------------------------------------------------------------------------------
